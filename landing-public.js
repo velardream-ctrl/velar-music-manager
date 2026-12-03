@@ -330,7 +330,105 @@
      (' '+first.className+' ').indexOf(' spotify-embed-viewport ')>=0&&
      first.firstChild&&first.firstChild.tagName==='iframe');
  }
+ var activeReleaseAudio=null;
+ var expandedRelease=null;
+ function closeReleaseWithin(host){
+   if(activeReleaseAudio&&host.contains(activeReleaseAudio)){
+     activeReleaseAudio.pause();
+     activeReleaseAudio=null;
+   }
+   if(expandedRelease&&host.contains(expandedRelease.cover)){
+     expandedRelease.setExpanded(false);
+     expandedRelease=null;
+   }
+ }
+ function releaseClock(time){
+   if(!isFinite(time)||time<0)return '—:—';
+   var seconds=Math.floor(time);
+   return Math.floor(seconds/60)+':'+('0'+seconds%60).slice(-2);
+ }
+ function releaseAudio(item,source,cover,actions,initiallyOpen){
+   var widget=create('div','cms-mp3-player');
+   var audio=create('audio','cms-release-audio');
+   audio.preload='none';
+   audio.src=source;
+   var play=create('button','cms-mp3-play');
+   play.type='button';
+   var seek=create('input','cms-mp3-seek');
+   seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.disabled=true;
+   seek.setAttribute('aria-label','Перемотка: '+item.title);
+   var elapsed=create('span','','0:00'),total=create('span','','—:—');
+   var time=create('div','cms-mp3-time');
+   time.appendChild(elapsed);time.appendChild(total);
+   var timeline=create('div','cms-mp3-timeline');
+   timeline.appendChild(seek);timeline.appendChild(time);
+   var toggle=create('button','cms-mp3-toggle');
+   toggle.type='button';
+   var error=create('p','cms-release-description','Аудио недоступно. Попробуй позже.');
+   error.setAttribute('role','status');error.hidden=true;
+   var expanded=false,scrubbing=false;
+   var handle={cover:cover,setExpanded:setExpanded};
+   function setExpanded(open){
+     expanded=open;cover.hidden=!open;
+     toggle.setAttribute('aria-expanded',open?'true':'false');
+     toggle.textContent=open?'Свернуть обложку':'Показать обложку';
+   }
+   function expand(){
+     if(expandedRelease&&expandedRelease!==handle)expandedRelease.setExpanded(false);
+     expandedRelease=handle;
+     setExpanded(true);
+   }
+   function update(){
+     var playing=!audio.paused&&!audio.ended;
+     play.setAttribute('aria-label',(playing?'Пауза: ':'Слушать релиз: ')+item.title);
+     play.setAttribute('data-playing',playing?'true':'false');
+     var duration=audio.duration;
+     seek.disabled=!(isFinite(duration)&&duration>0);
+     if(!scrubbing){
+       elapsed.textContent=releaseClock(audio.currentTime);
+       seek.value=seek.disabled?'0':String(Math.round(audio.currentTime/duration*1000));
+     }
+     total.textContent=releaseClock(duration);
+     seek.setAttribute('aria-valuetext',elapsed.textContent+' из '+total.textContent);
+   }
+   toggle.onclick=function(){
+     if(expanded){setExpanded(false);if(expandedRelease===handle)expandedRelease=null;}
+     else expand();
+   };
+   play.onclick=function(){
+     if(!audio.paused){audio.pause();return;}
+     error.hidden=true;
+     expand();
+     if(activeReleaseAudio!==audio)pauseOtherEmbeds();
+     activeReleaseAudio=audio;
+     var pending=audio.play();
+     if(pending&&pending.catch)pending.catch(function(err){
+       if(!err||err.name!=='AbortError')error.hidden=false;
+     });
+   };
+   seek.oninput=function(){
+     scrubbing=true;
+     elapsed.textContent=releaseClock(Number(seek.value)/1000*audio.duration);
+     seek.setAttribute('aria-valuetext',elapsed.textContent+' из '+total.textContent);
+   };
+   seek.onchange=function(){
+     var duration=audio.duration;
+     if(isFinite(duration)&&duration>0)audio.currentTime=Number(seek.value)/1000*duration;
+     scrubbing=false;update();
+   };
+   ['play','pause','ended','loadedmetadata','durationchange','timeupdate','seeked'].forEach(function(event){
+     audio.addEventListener(event,update);
+   });
+   audio.addEventListener('error',function(){error.hidden=false;update();});
+   widget.appendChild(play);widget.appendChild(timeline);widget.appendChild(toggle);
+   widget.appendChild(audio);widget.appendChild(error);actions.appendChild(widget);
+   setExpanded(false);
+   if(initiallyOpen&&!expandedRelease)expand();
+   update();
+ }
+
  function pauseOtherEmbeds(){
+   if(activeReleaseAudio)activeReleaseAudio.pause();
    if(window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.closeActive)window.VELAR_PUBLIC_SONGS.closeActive();
    // Remove any previous external embed instead of starting parallel players.
    // Cross-origin APIs must not be used to simulate streams or playback.
@@ -555,17 +653,26 @@
    document.addEventListener('keydown',onKey);
    if(close.focus)close.focus();
  }
- function releaseCard(item,feature,index){
+ function releaseCard(item,feature,index,initiallyOpen){
    index=typeof index==='number'?index:0;
-   var isVideo=item.kind==='video';
-   var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':''));
+   var isVideo=item.kind==='video',isMp3=item.mediaProvider==='mp3';
+   var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':'')+(isMp3?' cms-release-card--mp3':''));
    card.setAttribute('data-song-url',item.mediaUrl||'');
    var art=create('div','cms-release-art'+(isVideo?' cms-release-art--video':''));
+   if(isMp3)art.className='cms-mp3-cover cms-mp3-cover--'+item.mp3View;
    if(item.imageData||item.imageUrl){
      var image=create('img','cms-release-cover');
      setImageLoading(image,index);image.decoding='async';image.referrerPolicy='no-referrer';
      image.alt='Обложка: '+item.title;image.src=item.imageData||item.imageUrl;
      art.appendChild(image);
+     if(isMp3)image.onerror=function(){
+       image.onerror=null;image.className='cms-mp3-crystal';image.alt='';
+       image.src='assets/velardream-symbol.svg';
+     };
+   }else if(isMp3){
+     var crystal=create('img','cms-mp3-crystal');
+     crystal.src='assets/velardream-symbol.svg';crystal.alt='';
+     art.appendChild(crystal);
    }else if(isVideo&&item.mediaProvider==='youtube'&&item.mediaUrl){
      var video=window.VMM_LANDING_SCHEMA.releaseMediaUrl(item.mediaUrl,'youtube');
      if(video){
@@ -607,7 +714,7 @@
    var player=create('div','cms-release-player');
    // The existing cover is the video/player stage: do not add another
    // expanding row after the text of the release.
-   art.appendChild(player);
+   if(!isMp3)art.appendChild(player);
    if(media){
      var listen=create('button','cms-release-listen');
      listen.type='button';
@@ -654,7 +761,11 @@
      expand.onclick=function(){pauseOtherEmbeds();empty(player);listen.setAttribute('aria-pressed','false');showLegacyVideoModal(media,item.title);};
      actions.appendChild(expand);
    }
-   var external=item.url||item.mediaUrl;
+   if(isMp3){
+     var source=window.VMM_LANDING_SCHEMA.releaseMediaUrl(item.mediaUrl,'mp3');
+     if(source)releaseAudio(item,source,art,actions,initiallyOpen);
+   }
+   var external=item.url||(item.mediaProvider!=='mp3'?item.mediaUrl:'');
    if(external&&!isVideo){
      var link=create('a','cms-card-link','На музыкальной площадке');
      link.href=external;link.rel='noopener noreferrer';link.target='_blank';actions.appendChild(link);
@@ -667,7 +778,11 @@
    if(!target)return;
    if(!original['public-releases-cards'])original['public-releases-cards']={
      markup:target.innerHTML,css:target.className};
+   closeReleaseWithin(target);
    var shown=value.cards.filter(function(item){return item.visible===true;});
+   var mp3s=shown.filter(function(item){return item.mediaProvider==='mp3';});
+   var initial=mp3s.filter(function(item){return item.mp3InitiallyOpen;})[0]||
+     mp3s.filter(function(item){return item.mp3View==='large';})[0];
    if(!shown.length){
      target.className=original['public-releases-cards'].css;
      target.innerHTML=original['public-releases-cards'].markup;
@@ -681,17 +796,17 @@
      if(useRail&&item.kind==='video'){clips.push(item);return;}
      var slot=item.spotlight;
      if((slot==='music'||slot==='video')&&!spotlight[slot]){
-       spotlight[slot]=true;features.appendChild(releaseCard(item,true));
+       spotlight[slot]=true;features.appendChild(releaseCard(item,true,0,item===initial));
      }else others.push(item);
    });
    if(features.children&&features.children.length)target.appendChild(features);
    // Featured releases stay pinned, regular release cards default to A–Я.
-   others.sort(compareSong);
+   others.sort(function(a,b){return Number(b===initial)-Number(a===initial)||compareSong(a,b);});
    var filters=create('div','cms-release-filters');
    filters.setAttribute('role','group');filters.setAttribute('aria-label','Фильтровать релизы');
    var grid=create('div','cms-release-grid'),more=create('button','cms-release-more','Показать ещё');
    more.type='button';
-   var mode='all',limit=6,buttons=[];
+   var mode='all',limit=6,buttons=[],firstPaint=true;
    [['all','Все'],['single','Синглы'],['album','Альбомы'],['video','Видеоклипы']].forEach(function(pair){
      var b=create('button','cms-release-filter',pair[1]);b.type='button';
      b.setAttribute('aria-pressed',pair[0]==='all'?'true':'false');
@@ -702,6 +817,7 @@
    });
    function paint(){
      buttons.forEach(function(b){b.setAttribute('aria-pressed',b.value===mode?'true':'false');});
+     closeReleaseWithin(grid);
      empty(grid);empty(clipHost);
      var showClips=clips.length&&(mode==='all'||mode==='video');
      clipHost.hidden=!showClips;
@@ -717,9 +833,10 @@
        });
      }
      var matches=others.filter(function(item){return mode==='all'||item.kind===mode;});
-     matches.slice(0,limit).forEach(function(item,index){grid.appendChild(releaseCard(item,false,index));});
-     more.textContent='Показать ещё ('+(matches.length-limit)+')';
-     more.className='cms-release-more'+(matches.length>limit?'':' hidden');
+     matches.slice(0,limit).forEach(function(item,index){grid.appendChild(releaseCard(item,false,index,firstPaint&&item===initial));});
+     firstPaint=false;
+     more.hidden=matches.length<=limit;
+     more.textContent=more.hidden?'Показать ещё':'Показать ещё ('+(matches.length-limit)+')';
      if(!matches.length&&!showClips)
        grid.appendChild(create('p','cms-release-empty','Пока нет релизов в этой категории.'));
    }

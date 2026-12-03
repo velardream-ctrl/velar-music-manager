@@ -47,6 +47,20 @@ assert.throws(()=>api.normalize({...d,releases:{...d.releases,cards:[release({
 assert.throws(()=>api.normalize({...d,releases:{...d.releases,cards:[release({
  kind:'video',mediaProvider:'spotify'
 })]}}),/YouTube/);
+const mp3='/release-audio/joulu-2026.mp3';
+assert.equal(api.releaseMediaUrl('https://velardream.com'+mp3,'mp3'),mp3);
+for(const unsafe of ['//velardream.com'+mp3,'https://drive.google.com/secret.mp3',
+  '/studio/private.mp3','/release-audio/../private.mp3','/release-audio/%2e%2e/private.mp3',mp3+'?token=private']){
+  assert.equal(api.releaseMediaUrl(unsafe,'mp3'),'');
+}
+const normalizeMp3=card=>api.normalize({...d,releases:{...d.releases,cards:[release({
+  mediaProvider:'mp3',mediaUrl:mp3,...card
+})]}}).releases.cards[0];
+assert.equal(normalizeMp3({lyrics:'private',driveFileId:'secret',catalogId:'private-id'}).mediaUrl,mp3);
+for(const key of ['lyrics','driveFileId','catalogId'])assert.equal(normalizeMp3({[key]:'private'})[key],undefined);
+assert.equal(normalizeMp3({visible:false,mediaUrl:''}).mediaUrl,'');
+assert.throws(()=>normalizeMp3({mediaUrl:''}),/публичный MP3/);
+assert.throws(()=>normalizeMp3({kind:'video'}),/музыкальному релизу/);
 const map={};
 function el(tag='div'){
  const n={tagName:tag,children:[],className:'',textContent:'',style:{},attributes:{},
@@ -281,9 +295,9 @@ assert.match(css,/.cms-release-art::before/);
 assert.match(css,/\.velar-radio--bubble/);
 assert.match(css,/min-height:200px/);
 assert.match(html,/universe\.js\?v=7/);
-assert.match(html,/style\.css\?v=86/);
-assert.match(sw,/CACHE_PREFIX \+ 'v100'/);
-assert.match(sw,/STUDIO_PREFIX\+'v64'/);
+assert.match(html,/style\.css\?v=88/);
+assert.match(sw,/CACHE_PREFIX \+ 'v102'/);
+assert.match(sw,/STUDIO_PREFIX\+'v66'/);
 assert.match(admin,/function releaseCatalogPicker/);
 assert.match(admin,/function playAndFollowEditor/);
 console.log('PASS: RUN-069/070 safe releases, Spotify playlists, subscribers, opt-in radio, one active iframe and lazy 2.5D universe');

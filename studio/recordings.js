@@ -11,6 +11,7 @@
   var db=null,user=null,driveToken='',driveFolderId='',busy=false,active=false,listenersAttached=false,suggestOpen=false;
   var catalog=[],lyrics=[],recordings=[],saved=[],songId='',audioFileId='',audioURL='',mode='a4',textVisible=false,uploadMessage='',editOpen=false,playRequestId=0,formSongId='',playerVisible=false,playerScrub=false,playerPending=false,compactListenerAttached=false,cloudPins=[],cloudPinsLoaded=false,cloudSyncPromise=null,cloudDownloadPromise=null,cloudGeneration=0,cloudStatus='',cloudResyncRequested=false;
   var currentAudioBlob=null,offlineSaving=Object.create(null),cacheReadSequence=0;
+  var lyricId='',loadGeneration=0;
   var MAX=50*1024*1024,DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file',FOLDER='VELARDREAM RECORDS - Фонограммы';
   function id(s){return document.getElementById(s);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','&quot;':'&quot;',"'":'&#39;'}[c];});}
@@ -199,7 +200,8 @@
       '<div class="vmm-r-upload"><label for="vmm-r-variant">Вариант фонограммы</label><input id="vmm-r-variant" type="text" maxlength="80" value="Минусовка" placeholder="Минусовка, оригинал, бэк-вокал…">'+
       '<label for="vmm-r-file" class="vmm-r-file-label">Загрузить MP3 или FLAC (до 50 МБ)</label><input id="vmm-r-file" type="file" accept=".mp3,.flac,audio/mpeg,audio/flac,audio/x-flac">'+
       '<p class="sync-note">Файл переименуется латиницей по названию песни и сохранится в твою закрытую папку Google Drive. Доступ к файлам остаётся личным.</p></div>'+
-      '<div id="vmm-r-records" class="vmm-r-records"></div></div>'+
+      '<div id="vmm-r-records" class="vmm-r-records"></div>'+
+      '<details><summary>Посмотреть текст песни</summary><div id="vmm-r-upload-lyrics"></div></details></div>'+
       '<div id="vmm-r-player-section" class="hidden">'+
       '<span id="vmm-r-player-sentinel" aria-hidden="true"></span>'+
       '<div id="vmm-r-player-card" class="vmm-r-player"><div class="vmm-r-player-head"><button type="button" id="vmm-r-toggle-text" class="vmm-r-player-title" aria-expanded="false"><strong>Прослушивание</strong><span id="vmm-r-toggle-text-label">Показать текст</span></button>'+
@@ -318,7 +320,7 @@
   // from an offline card or cloud recording opens the player.
   function setSong(key,forPlayback){
     var next=String(key||''),playback=!!forPlayback;
-    if(songId!==next){clearAudio();textVisible=false;editOpen=false;playRequestId++;}
+    if(songId!==next){clearAudio();textVisible=false;editOpen=false;lyricId='';playRequestId++;}
     songId=next;formSongId=playback?'':next;playerVisible=!!next&&playback;
     if(playback){
       suggestOpen=false;
@@ -339,8 +341,9 @@
     if(!t)return[];
     var matching=lyrics.filter(function(l){
       var sameTitle=norm(l.title)===norm(t.title);
-      return sameTitle&&((clean(l.catalogRow)&&clean(t.sourceRow)&&clean(l.catalogRow)===clean(t.sourceRow))||
-        (clean(l.upc)&&clean(t.upc)&&clean(l.upc)===clean(t.upc)));
+      var sameRow=clean(l.catalogRow)&&clean(t.sourceRow)&&clean(l.catalogRow)===clean(t.sourceRow);
+      return (sameRow&&(t.origin==='studio-manual'||sameTitle))||
+        (sameTitle&&clean(l.upc)&&clean(t.upc)&&clean(l.upc)===clean(t.upc));
     });
     if(!matching.length){
       var offline=saved.filter(function(s){return s.catalogId===t.id&&s.lyrics;});
@@ -364,12 +367,28 @@
     return out.join('');
   }
   function renderLyrics(){
-    var t=song(),el=id('vmm-r-lyrics');if(!el||!t)return;
-    var versions=matchingLyrics(t),current=versions[0];
-    if(!current){el.innerHTML='<p class="sync-note">Текст для этой песни ещё не сохранён. Его можно добавить в разделе «Тексты песен».</p>';return;}
-    el.className='vmm-r-lyrics '+(mode==='large'?'vmm-r-large':'vmm-r-a4');
-    el.innerHTML='<div class="vmm-r-text-title"><strong>'+esc(t.title)+'</strong><span>'+esc(current.language||'')+(current.version?' · '+esc(current.version):'')+'</span></div>'+
+    var t=song(),target=id(playerVisible?'vmm-r-lyrics':'vmm-r-upload-lyrics');
+    if(!t||!target)return;
+    var versions=matchingLyrics(t);
+    var current=versions.filter(function(v){return v.id===lyricId;})[0]||versions[0];
+    target.className='vmm-r-lyrics '+(mode==='large'?'vmm-r-large':'vmm-r-a4');
+    if(!current){
+      target.innerHTML='<p class="sync-note">Текст можно добавить в разделе «Тексты песен».</p>';
+      return;
+    }
+    target.innerHTML='<div class="vmm-r-text-title"><strong>'+esc(t.title)+'</strong><span>'+esc(current.language||'')+(current.version?' · '+esc(current.version):'')+'</span></div>'+
       '<div class="vmm-r-text-content">'+rowsHTML(current.text)+'</div>';
+    if(versions.length>1){
+      var select=document.createElement('select');
+      select.setAttribute('aria-label','Версия текста');
+      versions.forEach(function(v){
+        var option=document.createElement('option');
+        option.value=v.id;option.textContent=[v.language,v.version].filter(Boolean).join(' · ');
+        option.selected=v===current;select.appendChild(option);
+      });
+      select.onchange=function(){lyricId=select.value;renderLyrics();};
+      target.insertBefore(select,target.firstChild);
+    }
   }
   function toggleText(yes){
     textVisible=!!yes;
@@ -633,7 +652,8 @@
       if(!s.exists||!s.data()||s.data().enabled!==true)throw new Error('Нет подтверждённых прав владельца.');
     });
   }
-  function load(){
+  function load(trackId,preferredLyric){
+    var generation=++loadGeneration;
     msg(uploadMessage||'Открываем репертуар…');
     var errors=[],lastPinned='';
     return verify().then(function(){
@@ -646,15 +666,16 @@
           window.VMM_OFFLINE.lastSelection(user.uid).catch(function(){return '';}):Promise.resolve('')
       ]);
     }).then(function(result){
-      var current=songId;
+      if(!active||generation!==loadGeneration)return;
       catalog=unique(result[0].concat(catalog),function(x){return x.id;});
       lyrics=result[1];
       recordings=unique(result[2].filter(function(x){return x.driveFileId&&x.catalogId;}).concat(recordings),function(x){return x.driveFileId;});
       catalog.sort(function(a,b){return clean(a.title).localeCompare(clean(b.title),'ru');});
       lastPinned=result[4]||'';
-      // Offline choices remain visible; neither the upload form nor the stage
-      // player opens automatically after a refresh.
-      renderSongs();renderOfflineList();setSong('');
+      // The upload form opens only when Lyrics passed a specific track.
+      renderSongs();renderOfflineList();
+      setSong(catalog.some(function(t){return t.id===trackId;})?trackId:'');
+      if(songId&&preferredLyric){lyricId=preferredLyric;renderLyrics();}
       // The page can show cloud-pinned titles without Drive permission.
       // Actual downloads start automatically only when a valid Drive token is available.
       if(navigator.onLine)refreshCloudPins();
@@ -663,13 +684,14 @@
          (errors.length?' · Не удалось прочитать '+errors.join('; '):'')+
          (!catalog.length?' · Каталог пуст: поиск пока невозможен.':'')));
       return db.collection('vmm_recordings').doc('__audio_settings').get().then(function(d){
+        if(generation!==loadGeneration)return;
         if(d.exists&&d.data())driveFolderId=String(d.data().folderId||'');
         renderFolder();
       }).catch(function(){});
-    }).catch(function(e){msg('Ошибка репертуара: '+e.message);});
+    }).catch(function(e){if(generation===loadGeneration)msg('Ошибка репертуара: '+e.message);});
   }
-  function open(){
-    if(active){show(panel,true);updateMiniPlayer();return;}
+  function open(trackId,preferredLyric){
+    if(active&&!trackId){show(panel,true);updateMiniPlayer();return;}
     suggestOpen=false;textVisible=false;playerVisible=false;formSongId='';
     active=true;header();
     if(window.VMM_STUDIO&&window.VMM_STUDIO.rememberPanel)window.VMM_STUDIO.rememberPanel('recordings');
@@ -677,9 +699,9 @@
     var tabs=document.querySelectorAll('#workspace [data-panel]');
     for(var i=0;i<tabs.length;i++)tabs[i].className=tabs[i].getAttribute('data-panel')==='recordings'?'nav-active':'';
     show(id('panel-lyrics'),false);show(id('panel-future'),false);show(id('panel-data'),false);show(id('vmm-workflows'),false);show(panel,true);
-    load();
+    load(trackId,preferredLyric);
   }
-  function hide(){active=false;editOpen=false;renderPlayerEditor();show(panel,false);updateMiniPlayer();}
+  function hide(){active=false;loadGeneration++;editOpen=false;renderPlayerEditor();show(panel,false);updateMiniPlayer();}
   function connect(force){
     if(!navigator.onLine)return Promise.reject(new Error('Для подключения Google Drive нужен интернет.'));
     if(driveToken&&!force)return Promise.resolve(driveToken);

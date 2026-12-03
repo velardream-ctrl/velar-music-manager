@@ -2,6 +2,9 @@ const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const origin='http://127.0.0.1:8705';
+const releasePath='/release-audio/jouluyo.mp3';
+const frameSample=Buffer.from(fs.readFileSync('tests/silent-release-fixture.mp3.base64','utf8'),'base64');
+const silentMp3=Buffer.concat(Array(20).fill(frameSample));
 const vm=require('node:vm');
 const schemaContext={window:{}};
 vm.runInNewContext(fs.readFileSync('landing-schema.js','utf8'),schemaContext);
@@ -21,7 +24,15 @@ delete previous.content.hero.crystalJourney;
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const url=route.request().url();
-   if(url.startsWith(origin))return route.continue();
+   if(url===origin+releasePath){
+    const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
+    const start=range?Number(range[1]):0;
+    const end=range&&range[2]?Math.min(Number(range[2]),silentMp3.length-1):silentMp3.length-1;
+    const headers={'accept-ranges':'bytes','content-type':'audio/mpeg'};
+    if(range)headers['content-range']='bytes '+start+'-'+end+'/'+silentMp3.length;
+    return route.fulfill({status:range?206:200,headers,body:silentMp3.subarray(start,end+1)});
+   }
+   if(url.startsWith(origin)||url.startsWith('blob:'+origin+'/'))return route.continue();
    if(url.includes('open.spotify.com/embed'))return route.fulfill({body:'<p>Spotify fixture</p>',contentType:'text/html'});
    if(url.includes('gstatic.com/firebasejs')||url.includes('googleapis.com')||url.includes('fonts.gstatic.com')||url.includes('youtube'))return route.fulfill({body:'',contentType:route.request().resourceType()==='script'?'application/javascript':'text/plain'});
    return route.fulfill({status:204});
@@ -33,7 +44,15 @@ delete previous.content.hero.crystalJourney;
    const user=admin?{uid:'fixture-owner',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
    const db={
     collection(name){return {
-     limit(){return {get:async()=>({forEach(){}})};},
+     limit(){return {get:async()=>({forEach(fn){
+      const song={origin:'studio-manual',title:'Jouluyö',artist:'Velar',sourceRow:1000001,releaseStatus:'draft'};
+      const rows=name==='vmm_catalog'?[['christmas-track',song]]:
+        name==='vmm_lyrics'?[
+          ['fi-lyrics',{title:song.title,catalogRow:'1000001',language:'Финский',text:'Jouluyö, juhlayö'}],
+          ['ru-lyrics',{title:song.title,catalogRow:'1000001',language:'Русский',text:'Тихая ночь'}]
+        ]:[];
+      rows.forEach(([id,data])=>fn({id,data:()=>({...data})}));
+     }})};},
      doc(id){const key=name+'/'+id;return {key,get:async()=>name==='vmm_admins'?{exists:true,data:()=>({enabled:admin})}:read(key),
       onSnapshot(fn){queueMicrotask(()=>fn(read(key)));window.addEventListener('storage',e=>{if(e.key===key)fn(read(key));});return ()=>{};} };}
     };},
@@ -49,7 +68,16 @@ delete previous.content.hero.crystalJourney;
   },{admin,previous,origin});
   return context;
  }
- function observe(page){page.on('pageerror',e=>unexpected.push(String(e)));page.on('console',m=>{if(m.type()==='error')unexpected.push(m.text());});}
+ function observe(page){
+  page.on('pageerror',e=>unexpected.push(String(e)));
+  page.on('console',message=>{
+   if(message.type()!=='error')return;
+   const value=message.text();
+   // Linux WebKit headless has no Adwaita icon assets for native media controls.
+   if(engine===webkit&&/^Button failed to load, iconName = [\w-]+, layoutTraits = \[AdwaitaLayoutTraits Inline\], src = blob:http:\/\/127\.0\.0\.1:8705\/[\w-]+$/.test(value))return;
+   unexpected.push(value);
+  });
+ }
  const admin=await setup({},true);
  await admin.route('**/studio/studio.js?*',route=>route.fulfill({body:'',contentType:'application/javascript'}));
  const studio=await admin.newPage(); observe(studio);studio.on('dialog',d=>d.accept());
@@ -137,6 +165,72 @@ delete previous.content.hero.crystalJourney;
  await studio.locator('#landing-publish').click();
  await published.waitForFunction(value=>document.querySelector('#vd-feature-title').textContent===value,initialPlaylist);
  console.log('PASS mode-specific editor, catalog playlist selection, draft reload and independent public modes.');
+ await tab('releases');
+ await studio.getByLabel('Песни в каталоге').selectOption('unreleased');
+ await studio.getByRole('button',{name:'+ Выбрать релиз',exact:true}).click();
+ const release=studio.locator('.landing-card').filter({has:studio.getByLabel('Источник воспроизведения')}).last();
+ await release.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
+ assert.equal(await release.getByLabel('Предпрослушивание публичного MP3').getAttribute('src'),releasePath);
+ await save();
+ await studio.locator('#landing-publish').click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('Опубликовано!'));
+ assert.equal(await studio.evaluate(()=>JSON.parse(localStorage.getItem('vmm_public_pages/landing')).content.releases.cards.some(c=>c.title==='Jouluyö')),false);
+ await release.getByLabel('Вид MP3-плеера').selectOption('large');
+ await release.getByLabel('Раскрыть обложку при входе без автозапуска').check();
+ await release.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
+ await studio.getByRole('button',{name:'+ Добавить релиз',exact:true}).click();
+ const second=studio.locator('.landing-card').last();
+ await second.getByLabel('Название релиза').fill('Joulun valo');
+ await second.getByLabel('Источник воспроизведения').selectOption('mp3');
+ await second.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
+ await second.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
+ await save();
+ await studio.locator('#landing-publish').click();
+ const firstCard=published.locator('.cms-release-card').filter({has:published.getByRole('heading',{name:'Jouluyö',exact:true})});
+ const secondCard=published.locator('.cms-release-card').filter({has:published.getByRole('heading',{name:'Joulun valo',exact:true})});
+ const firstAudio=firstCard.locator('audio');
+ const secondAudio=secondCard.locator('audio');
+ const firstCover=firstCard.locator('.cms-mp3-cover');
+ const secondCover=secondCard.locator('.cms-mp3-cover');
+ await firstCover.waitFor({state:'visible'});
+ assert.match(await firstCover.getAttribute('class'),/cms-mp3-cover--large/);
+ assert.equal(await firstCover.locator('img').getAttribute('src'),'assets/velardream-symbol.svg');
+ assert.equal(await secondCover.isVisible(),false);
+ assert.deepEqual(await firstAudio.evaluate(a=>[a.getAttribute('src'),a.preload,a.paused]),[releasePath,'none',true]);
+ assert.equal(await published.getByRole('button',{name:/Показать ещё/}).count(),0);
+ await firstCard.getByRole('button',{name:'Слушать релиз: Jouluyö'}).click();
+ await published.waitForFunction(()=>document.querySelector('.cms-release-audio').currentTime>0);
+ await firstCard.getByRole('button',{name:'Свернуть обложку'}).click();
+ assert.equal(await firstCover.isVisible(),false);
+ assert.equal(await firstAudio.evaluate(a=>a.paused),false);
+ await firstCard.getByRole('button',{name:'Показать обложку'}).click();
+ await firstCover.waitFor({state:'visible'});
+ await secondCard.getByRole('button',{name:'Слушать релиз: Joulun valo'}).click();
+ await secondCover.waitFor({state:'visible'});
+ assert.equal(await firstCover.isVisible(),false);
+ assert.equal(await firstAudio.evaluate(a=>a.paused),true);
+ await secondCard.getByRole('button',{name:'Пауза: Joulun valo'}).waitFor();
+ const controls=secondCard.locator('.cms-mp3-player');
+ assert.equal(await controls.evaluate(el=>{
+  const play=el.querySelector('button').getBoundingClientRect();
+  const seek=el.querySelector('input').getBoundingClientRect();
+  return play.right<seek.left&&play.bottom>seek.top;
+ }),true);
+ const slider=secondCard.getByRole('slider');
+ await slider.evaluate(el=>{el.value='500';el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));});
+ assert.ok(await secondAudio.evaluate(a=>a.currentTime>=a.duration*.45));
+ await secondCard.getByRole('button',{name:'Пауза: Joulun valo'}).click();
+ assert.equal(await secondAudio.evaluate(a=>a.paused),true);
+
+ await studio.evaluate(()=>{window.VMM_LANDING.hide();window.VMM_RECORDINGS.open('christmas-track','fi-lyrics');});
+ await studio.locator('#vmm-r-file').waitFor({state:'visible'});
+ assert.equal(await studio.locator('#vmm-r-song-title').textContent(),'Jouluyö');
+ await studio.getByText('Посмотреть текст песни',{exact:true}).click();
+ await studio.getByText('Jouluyö, juhlayö',{exact:true}).waitFor();
+ await studio.getByLabel('Версия текста').selectOption('ru-lyrics');
+ await studio.getByText('Тихая ночь',{exact:true}).waitFor();
+ console.log('PASS unreleased song MP3 draft, explicit public publication and private recordings form with selectable lyrics.');
+
  // Real IndexedDB test: exercise Safari's FileReader path and verify both records.
  await studio.evaluate(async()=>{
    const store=window.VMM_OFFLINE,uid='fixture-offline-owner';
@@ -236,6 +330,7 @@ delete previous.content.hero.crystalJourney;
     assert.equal(landscape.layout,'grid','Landscape phone uses side-by-side card layout');
     assert.ok(landscape.left<landscape.right&&!landscape.overflow,'Landscape card fits');
     await p.setViewportSize({width:414,height:896});
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.cms-playlists-shared-art')).display==='block');
     const portrait=await p.evaluate(()=>{
       const card=document.querySelector('#public-playlists-cards .cms-playlist-card');
       return {

@@ -38,7 +38,9 @@ assert.match(rec,/function toggleText\(yes\)/);
 assert.match(rec,/textVisible=false/);
 assert.match(rec,/data-r-action="offline-play"/);
 assert.match(rec,/window\.VMM_OFFLINE\.rememberSelection\(user\.uid,t\.id\)/);
-assert.match(rec,/renderSongs\(\);renderOfflineList\(\);setSong\(''\)/,'On refresh only the offline list opens; playback requires a click');
+assert.match(rec,/setSong\(catalog\.some\(function\(t\)\{return t\.id===trackId;\}\)\?trackId:''\)/,'Normal entry opens no song; a link from Lyrics opens the upload form, without playback');
+assert.match(rec,/if\(songId&&preferredLyric\)\{lyricId=preferredLyric;renderLyrics\(\);\}/);
+assert.match(read('studio/studio.js'),/VMM_RECORDINGS\.open\(selected\.track\.id,selectedRecord&&selectedRecord\.id\)/);
 assert.match(rec,/toggleText\(true\)/);
 assert.match(rec,/id\('vmm-r-toggle-text'\)\.onclick/);
 assert.match(rec,/function connect\(force\)/);
@@ -50,13 +52,13 @@ assert.match(css,/#workspace \.sidebar\{\s*position:fixed;left:0;right:0;top:aut
 assert.match(css,/env\(safe-area-inset-bottom,0px\)/);
 assert.match(recordingsCss,/vmm-r-pinned/);
 assert.match(recordingsCss,/vmm-r-player-title/);
-assert.ok(html.includes('src="studio.js?v=20"'));
+assert.ok(html.includes('src="studio.js?v=21"'));
 assert.ok(html.includes('src="workflows.js?v=12"'));
-assert.ok(html.includes('src="recordings.js?v=13"'));
+assert.ok(html.includes('src="recordings.js?v=14"'));
 assert.ok(html.includes('src="offline-repertoire.js?v=4"'));
 assert.ok(html.includes('href="studio.css?v=31"'));
 assert.ok(html.includes('href="recordings.css?v=14"'));
-assert.ok(sw.includes("STUDIO_PREFIX+'v64'"));
+assert.ok(sw.includes("STUDIO_PREFIX+'v66'"));
 
 // Live behavior: exercise controller view and pin behavior, without OAuth.
 const elems={};

@@ -46,7 +46,7 @@
     // Never match by UPC alone: several songs can belong to one album.
     for(var i=0;i<catalog.length;i++){
       var t=catalog[i],row=name(t.sourceRow),oldRow=name(x.catalogRow);
-      if(row&&oldRow&&row===oldRow&&titleKey(t.title)===titleKey(x.title))return t;
+      if(row&&oldRow&&row===oldRow&&(t.origin==='studio-manual'||titleKey(t.title)===titleKey(x.title)))return t;
       if(name(t.upc)&&name(t.upc)===name(x.upc)&&titleKey(t.title)===titleKey(x.title))return t;
     }
     return null;
@@ -171,6 +171,10 @@
     return selectedRecord||selectedDraft||song||null;
   }
   function refreshToolbar(){
+    var selected=songByKey(songKey);
+    var recordingsButton=el('lyric-recordings');
+    if(recordingsButton)recordingsButton.disabled=!selected||!selected.track;
+
     var disabled=!(selectedRecord||selectedDraft)||saveBusy;
     el('save-lyric').disabled=disabled||!isDirty()||!body().value.trim();
     el('new-lyric').disabled=!songKey||saveBusy;
@@ -596,6 +600,13 @@
     }
   };
   el('new-lyric').onclick=newVersion;
+  el('lyric-recordings').onclick=function(){
+    var selected=songByKey(songKey);
+    if(!authorized||!selected||!selected.track||!window.VMM_RECORDINGS)return;
+    if(!confirmDiscard())return;
+    selectPanel('recordings');
+    window.VMM_RECORDINGS.open(selected.track.id,selectedRecord&&selectedRecord.id);
+  };
   el('lyrics-export-offline').onclick=function(){
     if(!user||!authorized||!window.VMM_OFFLINE_ADMIN){
       text(el('lyrics-offline-status'),'Войди в личный кабинет перед экспортом.');return;
@@ -673,7 +684,7 @@
         var catalogSong=null;
         for(var i=0;i<songs.length;i++){
           var s=songs[i];
-          if(!s.legacy&&((t.id&&s.track.id===t.id)||(String(s.sourceRow)&&String(s.sourceRow)===String(t.sourceRow)&&titleKey(s.title)===titleKey(t.title)))){
+          if(!s.legacy&&((t.id&&s.track.id===t.id)||(name(s.sourceRow)&&name(s.sourceRow)===name(t.sourceRow)&&titleKey(s.title)===titleKey(t.title)))){
             catalogSong=s;break;
           }
         }

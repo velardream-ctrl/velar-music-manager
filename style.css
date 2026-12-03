@@ -283,6 +283,26 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
 .cms-release-artist{color:#d4bd91;font-size:.84rem;margin:2px 0 8px}
 .cms-release-description,.cms-playlist-copy p{font-size:.88rem;color:#bac7d9;line-height:1.55;margin:8px 0 13px}
 .cms-release-actions,.cms-playlist-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.cms-release-card--mp3{align-self:start}
+.cms-mp3-cover{position:relative;width:calc(100% - 38px);max-width:190px;margin:19px auto 0;
+ border:1px solid #827356;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#485775,#222e49 55%,#11192d)}
+.cms-mp3-cover::before{content:'';display:block;padding-top:100%}
+.cms-mp3-cover--large{max-width:285px}
+.cms-mp3-cover .cms-release-cover{object-fit:cover}
+.cms-mp3-crystal{position:absolute;left:35%;top:16%;width:30%;height:68%;object-fit:contain}
+.cms-mp3-player{display:flex;align-items:center;flex-wrap:wrap;width:100%;min-width:0}
+.cms-mp3-play{display:inline-flex;align-items:center;justify-content:center;flex:0 0 46px;width:46px;height:46px;
+ border:1px solid #f6d8a3;border-radius:50%;background:#e7c890;color:#182641;cursor:pointer;margin-right:12px;padding:0}
+.cms-mp3-play::before{content:'';border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:12px solid currentColor;margin-left:3px}
+.cms-mp3-play[data-playing=true]::before{width:13px;height:15px;box-sizing:border-box;border:0;border-left:4px solid currentColor;border-right:4px solid currentColor;margin:0}
+.cms-mp3-timeline{flex:1;min-width:0}
+.cms-mp3-seek{display:block;width:100%;height:22px;margin:0;accent-color:#e7c890;cursor:pointer}
+.cms-mp3-time{display:flex;justify-content:space-between;color:#c4cce0;font-size:.73rem;font-variant-numeric:tabular-nums}
+.cms-mp3-toggle{flex:0 0 100%;min-height:44px;text-align:left;background:none;border:0;color:#e9d4ae;padding:0;
+ margin-top:4px;font:inherit;font-size:.82rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cms-mp3-play:focus-visible,.cms-mp3-seek:focus-visible,.cms-mp3-toggle:focus-visible{outline:2px solid #ffe3ac;outline-offset:3px}
+.cms-mp3-cover[hidden],.cms-mp3-player [hidden],.cms-release-more[hidden]{display:none}
+.cms-release-audio{display:none}
 .cms-release-listen,.cms-playlist-actions button{
  display:inline-flex;align-items:center;gap:9px;min-height:44px;background:#e7c890;color:#182641;
  font:700 .84rem -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
