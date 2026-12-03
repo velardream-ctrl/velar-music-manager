@@ -20,3 +20,10 @@ new_sqlite_classes = ["ReleaseAudioWrites"]
 pattern = "audio.velardream.com"
 zone_name = "velardream.com"
 custom_domain = true
+
+[[ratelimits]]
+name = "RELEASE_AUDIO_RATE_LIMIT"
+namespace_id = "24101"
+  [ratelimits.simple]
+  limit = 90
+  period = 60

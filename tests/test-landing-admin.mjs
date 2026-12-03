@@ -609,11 +609,11 @@ assert.equal(genreDraft[7].songIds[0],genreDraft[0].songIds[0],
  'One catalog song can belong to two genres without entering links twice');
 assert.equal(genreDraft[0].tracks.length,0,
  'Draft stores a single song ID, not independently edited platform links');
-assert.equal(records.get('vmm_public_pages/landing').content.genres.entries.length,7,
+assert.equal(records.get('vmm_public_pages/landing').content.genres.entries.length,0,
  'Genre edits stay draft-only until manual publication');
 get('landing-publish').onclick();await flush();
 const liveGenres=records.get('vmm_public_pages/landing').content.genres.entries;
-assert.equal(liveGenres.length,8);
+assert.equal(liveGenres.length,2);
 assert.equal(liveGenres[0].label,'Новая опера');
 assert.equal(liveGenres[0].tracks.length,1);
 assert.equal(liveGenres[0].tracks[0].provider,'spotify');
@@ -621,9 +621,9 @@ assert.equal(liveGenres[0].tracks[0].alternateProvider,'youtube');
 assert.equal(liveGenres[0].tracks[0].thirdProvider,'appleMusic',
  'Apple Music is attached automatically at publication');
 assert.match(liveGenres[0].tracks[0].thirdUrl,/^https:\/\/music\.apple\.com/);
-assert.equal(liveGenres[7].tracks.length,1);
-assert.equal(liveGenres[0].songIds.length,1,
- 'The same selected catalog song is never duplicated inside a genre');
+assert.equal(liveGenres[1].tracks.length,1);
+assert.equal(liveGenres[0].songIds,undefined,'Private genre IDs never enter the public snapshot');
+assert.equal(genreDraft[0].songIds.length,1,'Private assignments remain in the draft');
 
 // Remote write must never be overwritten by stale admin tab.
 nav[0].onclick();

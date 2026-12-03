@@ -1,4 +1,4 @@
-const {chromium,webkit,devices}=require('playwright');
+const {chromium,webkit,firefox,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const origin='http://127.0.0.1:8705';
@@ -20,12 +20,14 @@ delete previous.content.hero.crystalJourney;
  let storageUsed=9000000000;
  let uploaded=false;
  let removed=false;
- const engine=process.env.RUN205_ENGINE==='webkit'?webkit:chromium;
+ const engine={webkit,chromium,firefox}[process.env.RUN205_ENGINE]||chromium;
  const browser=await engine.launch();
  try {
  let unexpected=[];
  async function setup(options,admin=false){
-  const context=await browser.newContext({...options,serviceWorkers:'block'});
+  const browserOptions={...options,serviceWorkers:'block'};
+  if(engine===firefox)delete browserOptions.isMobile;
+  const context=await browser.newContext(browserOptions);
   await context.route('**/*',route=>{
    const url=route.request().url();
    if(url.startsWith('https://audio.velardream.com/api/files')){
@@ -332,6 +334,11 @@ delete previous.content.hero.crystalJourney;
     const wide=innerWidth>=640;
     assert(getComputedStyle(sharedArt).display===(wide?'none':'block'),'shared art visibility at '+innerWidth);
     assert(getComputedStyle(cardArt).display===(wide?'block':'none'),'per-card art visibility at '+innerWidth);
+    const art=wide?cardArt:sharedArt.querySelector('.cms-playlist-art');
+    const crystal=art.querySelector('.playlist-resonance-crystal');
+    const parent=art.getBoundingClientRect(),symbol=crystal.getBoundingClientRect();
+    assert(symbol.top>=parent.top-1&&symbol.bottom<=parent.bottom+1,'Full playlist crystal fits vertically');
+    assert(symbol.left>=parent.left-1&&symbol.right<=parent.right+1,'Full playlist crystal fits horizontally');
     assert(getComputedStyle(document.querySelector('#public-playlists-cards')).flexDirection==='column','playlist cards must stack vertically');
     assert(playlist.getBoundingClientRect().right<=innerWidth+1,'playlist width');
     assert(playlist.scrollWidth<=playlist.clientWidth+1,'playlist horizontal overflow');
@@ -394,6 +401,18 @@ delete previous.content.hero.crystalJourney;
     assert.equal(portrait.card,'block','Portrait phone keeps compact cards');
   }
   console.log('PASS '+name+' 1/3/12 stages, viewport pin, two skins, dedup, visibility and URL. Scene heights: '+result.join(', '));
+  if(name.startsWith('Legacy iPad')){
+   const colors=await p.locator('#playlists .cms-playlist-card').first().evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]);
+   await p.addStyleTag({content:'#playlists .cms-playlist-card { display:flex !important } #playlists .playlist-resonance-crystal { transform:none !important }'});
+   const fitted=await p.locator('#playlists .cms-playlist-card').first().evaluate(el=>{
+    const a=el.querySelector('.cms-playlist-art').getBoundingClientRect();
+    const c=el.querySelector('.playlist-resonance-crystal').getBoundingClientRect();
+    return {fits:c.top>=a.top&&c.bottom<=a.bottom&&c.left>=a.left&&c.right<=a.right,
+     colors:[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]};
+   });
+   assert.ok(fitted.fits,'Crystal is centered without CSS grid or transform');
+   assert.deepEqual(fitted.colors,colors,'Legacy playlist layout keeps its colors');
+  }
   await c.close();
  }
  // Verify the real player stylesheet without relying on flex-gap support.

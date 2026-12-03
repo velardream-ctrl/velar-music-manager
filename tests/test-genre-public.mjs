@@ -64,6 +64,6 @@ assert.equal(nodes['public-genre-detail'].children[0].textContent,'Поп');
 assert.equal(nodes['public-genre-detail'].children[2].children.length,1);
 assert.match(read('studio/landing-editor.js'),/genreEditor\(panel\)/);
 assert.match(read('studio/landing-editor.js'),/songIds\.push\(song\.id\)/);
-assert.match(read('index.html'),/genres-public\.js\?v=1/);
-assert.match(read('sw.js'),/genres-public\.js\?v=1/);
+assert.match(read('index.html'),/genres-public\.js\?v=2/);
+assert.match(read('sw.js'),/genres-public\.js\?v=2/);
 console.log('PASS: genre checkboxes, legacy tag migration, renaming and automatic Spotify/YouTube/Apple Music playback');

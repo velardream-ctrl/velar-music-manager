@@ -1969,7 +1969,9 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
 .playlist-resonance-spark--two{top:75%;left:77%}
 .playlist-resonance-spark--three{top:32%;left:84%}
 .playlist-resonance-crystal{position:absolute;left:50%;top:50%;width:90px;height:158px;
- transform:translate(-50%,-50%) scale(var(--resonance-pulse,1));
+ margin-left:-45px;margin-top:-79px;
+ -webkit-transform:scale(1);transform:scale(1);
+ transform:scale(var(--resonance-pulse,1));
  filter:drop-shadow(0 0 22px rgba(237,198,141,.62));pointer-events:none}
 .playlist-resonance-symbol{display:block;width:100%;height:100%;object-fit:contain}
 .playlist-resonance-wave{position:absolute;left:50%;top:50%;width:180px;height:180px;
@@ -2583,31 +2585,33 @@ html.legacy-ipad-crystal [data-many-stages][data-journey-phase] .crystal-journey
 @media (min-width:640px){
   #playlists .cms-playlists-shared-art{display:none}
   #playlists .cms-playlist-card{
-    display:grid;
-    grid-template-columns:minmax(185px,31%) minmax(0,1fr);
-    grid-template-rows:auto auto;
-    column-gap:0;
-    align-items:stretch;
+    display:flex;flex-wrap:wrap;align-items:stretch;
   }
   #playlists .cms-playlist-card > .cms-playlist-art--resonance{
     display:block;
     box-sizing:border-box;
-    width:100%;
+    flex:0 0 31%;
+    min-width:185px;
     min-height:245px;
-    height:100%;
+    height:auto;
     align-self:stretch;
     border-right:1px solid rgba(223,192,139,.28);
   }
   #playlists .cms-playlist-card > .cms-playlist-copy{
     padding:18px 22px;
+    flex:1 1 0%;
     align-self:center;
     min-width:0;
   }
   #playlists .cms-playlist-card > .cms-playlist-player{
-    grid-column:1 / -1;
-    min-width:0;
+    flex:0 0 100%;min-width:0;
+  }
+  @supports (display:grid){
+    #playlists .cms-playlist-card{display:grid;grid-template-columns:minmax(185px,31%) minmax(0,1fr);grid-template-rows:auto auto;column-gap:0}
+    #playlists .cms-playlist-card > .cms-playlist-player{grid-column:1 / -1}
   }
 }
+#genres[hidden],.site-nav a[hidden]{display:none}
 @media (max-width:639px){
   #playlists .cms-playlists-shared-art{display:block}
   #playlists .cms-playlist-card{display:block}

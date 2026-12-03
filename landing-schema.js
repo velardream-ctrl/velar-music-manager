@@ -1231,6 +1231,41 @@
     if(JSON.stringify(result).length>780000)throw new Error('Изображений слишком много: уменьшай фотографии или используй меньше карточек (ограничение размера страницы).');
     return result;
   }
+  function publicSnapshot(data){
+    var result=JSON.parse(JSON.stringify(data));
+    function visible(row){return row.visible===true;}
+    result.artists.cards=result.artists.cards.filter(visible);
+    result.releases.cards=result.releases.cards.filter(visible);
+    result.albums.entries=result.albums.entries.filter(visible);
+    result.genres.entries=result.genres.entries.filter(function(genre){
+      return visible(genre)&&genre.tracks.length>0;
+    });
+    result.genres.tags=result.genres.entries.map(function(genre){return genre.label;});
+    result.genres.entries.forEach(function(genre){delete genre.songIds;});
+    return result;
+  }
+  function restorePrivateSelections(published,draft){
+    var result=JSON.parse(JSON.stringify(published));
+    [['artists','cards'],['releases','cards'],['albums','entries']].forEach(function(pair){
+      var group=pair[0],field=pair[1],limit=group==='albums'?8:12;
+      var hidden=draft[group][field].filter(function(row){
+        return !row.visible&&!result[group][field].some(function(item){
+          return !item.visible&&JSON.stringify(item)===JSON.stringify(row);
+        });
+      });
+      if(result[group][field].length+hidden.length>limit)
+        throw new Error('В черновике не хватает места, чтобы сохранить скрытые карточки.');
+      result[group][field]=result[group][field].concat(hidden);
+    });
+    var known=Object.create(null);
+    result.genres.entries.forEach(function(genre){
+      known[genre.id]=true;
+      var existing=draft.genres.entries.filter(function(item){return item.id===genre.id;})[0];
+      if(existing&&existing.songIds.length)genre.songIds=existing.songIds.slice();
+    });
+    result.genres.entries=result.genres.entries.concat(draft.genres.entries.filter(function(genre){return !known[genre.id];}));
+    return normalize(result);
+  }
   function homepageSongs(data){
     var songs=[],byLink=Object.create(null);
     function collect(rows,artistTracks){
@@ -1290,7 +1325,7 @@
       {enabled:false,title:'',description:'',url:''};
   }
   function blankCard(){return {title:'',subtitle:'',description:'',url:'',imageUrl:'',visible:false};}
-  window.VMM_LANDING_SCHEMA={homepagePlaylist:homepagePlaylist,homepageSongs:homepageSongs,featuredSourceSongs:featuredSourceSongs,featuredSourceGroups:featuredSourceGroups,defaults:defaults,normalize:normalize,blankCard:blankCard,
+  window.VMM_LANDING_SCHEMA={publicSnapshot:publicSnapshot,restorePrivateSelections:restorePrivateSelections,homepagePlaylist:homepagePlaylist,homepageSongs:homepageSongs,featuredSourceSongs:featuredSourceSongs,featuredSourceGroups:featuredSourceGroups,defaults:defaults,normalize:normalize,blankCard:blankCard,
     songUrl:songUrl,featuredTrack:featuredTrack,featuredTracks:featuredTracks,
     releaseMediaUrl:releaseMediaUrl,playlistUrl:playlistUrl,radioConfig:radioConfig,radioCatalog:radioCatalog,
     albumsConfig:albumsConfig,albumEntry:albumEntry,

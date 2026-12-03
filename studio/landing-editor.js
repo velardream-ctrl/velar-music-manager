@@ -3291,6 +3291,46 @@
    });section.appendChild(exportBtn);
    var label=document.createElement('label');label.className='landing-field';label.textContent='Загрузить готовый файл описаний';var input=document.createElement('input');input.type='file';input.accept='.json,application/json';label.appendChild(input);section.appendChild(label);
    var result=document.createElement('div');section.appendChild(result);
+   var suggestions=button('Предложить темы по текстам',function(){
+     if(!loaded||!uid||!db||busy)return;
+     var account=uid,generation=loadGeneration;suggestions.disabled=true;
+     note.textContent='Сверяем тексты и опубликованные песни…';
+     authorized().then(function(a){
+       if(a.user.uid!==account)throw Error('Учётная запись изменилась.');
+       return Promise.all([a.db.collection('vmm_catalog').limit(1200).get({source:'server'}),
+         a.db.collection('vmm_lyrics').limit(1000).get({source:'server'})]);
+     }).then(function(parts){
+       if(uid!==account||loadGeneration!==generation)throw Error('Сессия изменилась.');
+       var lists=parts.map(function(snapshot){
+         var rows=[];snapshot.forEach(function(doc){var row=doc.data();row.id=doc.id;rows.push(row);});return rows;
+       });
+       if(lists[0].length>=1200||lists[1].length>=1000)throw Error('Достигнут лимит чтения.');
+       var proposal=engine.suggest(data,lists[0],lists[1],API),choices=[];
+       clear(result);note.textContent='Предложения: '+proposal.length+'. Проверь темы и поправь описание перед применением.';
+       proposal.forEach(function(row){
+         var wrap=document.createElement('div');wrap.className='landing-card';result.appendChild(wrap);
+         var select=document.createElement('label'),check=document.createElement('input');check.type='checkbox';
+         select.appendChild(check);select.appendChild(document.createTextNode(' '+row.title+' · '+row.artist));wrap.appendChild(select);
+         field(wrap,'Краткое описание',row.description,function(value){row.description=value.slice(0,420);},true);
+         var topics=document.createElement('p');topics.textContent=row.topics.map(function(slug){
+           return data.genres.topics.entries.filter(function(topic){return topic.slug===slug;})[0].label;
+         }).join(', ');wrap.appendChild(topics);choices.push({row:row,check:check});
+       });
+       if(!choices.length)return;
+       result.appendChild(button('Применить отмеченное в черновик',function(){
+         if(uid!==account||loadGeneration!==generation||busy)return;
+         try{
+           var picked=choices.filter(function(choice){return choice.check.checked&&choice.row.description.trim();});
+           var applied=engine.apply(picked.map(function(choice){return choice.row;}),data,API,true);
+           data.hero.songStories.entries=applied.hero.entries;data.genres.topics=applied.topics;
+           clear(result);note.textContent='В черновике: описаний '+applied.added+' · тем '+applied.assigned+'.';
+           refresh();redraw();updateButtons();
+         }catch(e){note.textContent='Ничего не применено: '+e.message;}
+       }));
+     }).catch(function(e){note.textContent='Не удалось проверить тексты: '+e.message;}).then(function(){suggestions.disabled=false;});
+   });
+   section.insertBefore(suggestions,result);
+
    input.onchange=function(){var file=this.files&&this.files[0];this.value='';if(!file)return;if(file.size>2000000){note.textContent='Файл слишком большой (до 2 МБ).';return;}
      var account=uid,generation=loadGeneration,reader=new FileReader();reader.onerror=function(){note.textContent='Не удалось прочитать файл.';};reader.onload=function(){try{
        if(uid!==account||loadGeneration!==generation||!loaded)throw Error('Сессия изменилась.');
@@ -3844,12 +3884,7 @@
      return readCoverage(db,liveData).then(function(c){liveData=clone(liveData);liveData.about.progress.coverage=c;liveData=API.normalize(liveData);});
    }).then(function(){
      if(uid!==account)throw new Error('Учётная запись изменилась.');
-     if(liveData.releases.cards.some(function(card){return card.mediaProvider==='mp3'&&!card.visible;})){
-       liveData=clone(liveData);
-       liveData.releases.cards=liveData.releases.cards.filter(function(card){
-         return card.mediaProvider!=='mp3'||card.visible;
-       });
-     }
+     liveData=API.publicSnapshot(liveData);
      var r=refs();
      return db.runTransaction(function(tx){
        return tx.get(r.draft).then(function(s){
@@ -3925,7 +3960,9 @@
  id('landing-reload').onclick=function(){load(true);};
  id('landing-restore').onclick=function(){
    if(!published||!canLeave())return;
-   data=clone(published);tab='publish';render();
+   try{data=API.restorePrivateSelections(published,data);}
+   catch(e){info('Не удалось вернуть опубликованную версию: '+e.message);return;}
+   tab='publish';render();
    info('Последняя опубликованная версия возвращена в редактор. Сохрани как черновик, если нужно продолжить работу.');
  };
  id('landing-export-offline').onclick=function(){
