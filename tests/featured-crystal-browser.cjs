@@ -21,7 +21,7 @@ delete previous.content.hero.crystalJourney;
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const url=route.request().url();
-   if(url.startsWith(origin))return route.continue();
+   if(url.startsWith(origin)||url.startsWith('blob:'+origin+'/'))return route.continue();
    if(url.includes('open.spotify.com/embed'))return route.fulfill({body:'<p>Spotify fixture</p>',contentType:'text/html'});
    if(url.includes('gstatic.com/firebasejs')||url.includes('googleapis.com')||url.includes('fonts.gstatic.com')||url.includes('youtube'))return route.fulfill({body:'',contentType:route.request().resourceType()==='script'?'application/javascript':'text/plain'});
    return route.fulfill({status:204});
@@ -57,7 +57,16 @@ delete previous.content.hero.crystalJourney;
   },{admin,previous,origin});
   return context;
  }
- function observe(page){page.on('pageerror',e=>unexpected.push(String(e)));page.on('console',m=>{if(m.type()==='error')unexpected.push(m.text());});}
+ function observe(page){
+  page.on('pageerror',e=>unexpected.push(String(e)));
+  page.on('console',message=>{
+   if(message.type()!=='error')return;
+   const value=message.text();
+   // Linux WebKit headless has no Adwaita icon assets for native media controls.
+   if(engine===webkit&&/^Button failed to load, iconName = [\w-]+, layoutTraits = \[AdwaitaLayoutTraits Inline\], src = blob:http:\/\/127\.0\.0\.1:8705\/[\w-]+$/.test(value))return;
+   unexpected.push(value);
+  });
+ }
  const admin=await setup({},true);
  await admin.route('**/studio/studio.js?*',route=>route.fulfill({body:'',contentType:'application/javascript'}));
  const studio=await admin.newPage(); observe(studio);studio.on('dialog',d=>d.accept());
