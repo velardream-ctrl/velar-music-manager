@@ -656,7 +656,7 @@
  function releaseCard(item,feature,index,initiallyOpen){
    index=typeof index==='number'?index:0;
    var isVideo=item.kind==='video',isMp3=item.mediaProvider==='mp3';
-   var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':''));
+   var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':'')+(isMp3?' cms-release-card--mp3':''));
    card.setAttribute('data-song-url',item.mediaUrl||'');
    var art=create('div','cms-release-art'+(isVideo?' cms-release-art--video':''));
    if(isMp3)art.className='cms-mp3-cover cms-mp3-cover--'+item.mp3View;

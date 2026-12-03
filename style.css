@@ -283,6 +283,7 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
 .cms-release-artist{color:#d4bd91;font-size:.84rem;margin:2px 0 8px}
 .cms-release-description,.cms-playlist-copy p{font-size:.88rem;color:#bac7d9;line-height:1.55;margin:8px 0 13px}
 .cms-release-actions,.cms-playlist-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.cms-release-card--mp3{align-self:start}
 .cms-mp3-cover{position:relative;width:calc(100% - 38px);max-width:190px;margin:19px auto 0;
  border:1px solid #827356;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#485775,#222e49 55%,#11192d)}
 .cms-mp3-cover::before{content:'';display:block;padding-top:100%}
