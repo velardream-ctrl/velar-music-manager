@@ -774,10 +774,30 @@
    copy.appendChild(actions);card.appendChild(copy);
    return card;
  }
- function releaseGallery(value,storyEntries){
+ function releaseGallery(value,storyEntries,publishedSongs){
    var target=byId('public-releases-cards');
    var stories=Object.create(null);
    (storyEntries||[]).forEach(function(story){if(story.description)stories[story.url]=story.description;});
+   function identity(title,artist){
+     return String(title||'').trim().toLowerCase()+'\n'+String(artist||'').trim().toLowerCase();
+   }
+   var bySong=Object.create(null);
+   (publishedSongs||[]).forEach(function(song){
+     if(!song.artist)return;
+     var key=identity(song.title,song.artist);
+     if(!bySong[key])bySong[key]=[];
+     bySong[key].push(song);
+   });
+   value.cards.forEach(function(card){
+     if(!card.visible||card.description||card.kind==='album'||!card.subtitle)return;
+     var link=card.mediaUrl||card.url;
+     if(!link||stories[link])return;
+     var rows=bySong[identity(card.title,card.subtitle)]||[];
+     if(rows.length!==1)return;
+     var song=rows[0],texts=[song.url,song.alternateUrl,song.thirdUrl].map(function(url){return stories[url];})
+       .filter(function(value,i,list){return value&&list.indexOf(value)===i;});
+     if(texts.length===1)stories[link]=texts[0];
+   });
    if(!target)return;
    if(!original['public-releases-cards'])original['public-releases-cards']={
      markup:target.innerHTML,css:target.className};
@@ -1555,7 +1575,7 @@
    });
    section('artists',function(){cards('public-artists-cards',value.artists.cards,'artists',value.artists.featuredView,value.albums,value.artists.songViewMode||value.genres.songViewMode);});
    section('albums',function(){if(window.VELAR_ALBUMS&&window.VELAR_ALBUMS.render)window.VELAR_ALBUMS.render(value.albums);});
-   section('releases',function(){releaseGallery(value.releases,value.hero.songStories.entries);});
+   section('releases',function(){releaseGallery(value.releases,value.hero.songStories.entries,window.VMM_LANDING_SCHEMA.homepageSongs(value));});
    section('playlists',function(){playlistGallery(value.releases);});
    // A new snapshot of another section must never restart an active radio iframe.
    var radioSignature=radioPlaybackSignature(value.releases.radio);
