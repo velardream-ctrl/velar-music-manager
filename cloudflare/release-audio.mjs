@@ -4,6 +4,8 @@ const DATABASE = 'https://firestore.googleapis.com/v1/projects/velardream-record
 export const LIMIT = 9_000_000_000;
 export const WARNING = 8_000_000_000;
 const MAX_FILE = 25_000_000;
+const DAILY_PUBLIC_LIMIT = 50_000;
+const SNAPSHOT_TTL = 15;
 const KEY = /^studio-[0-9a-f]{32}\.mp3$/;
 const cors = {
   'Access-Control-Allow-Origin': ORIGIN,
@@ -48,6 +50,18 @@ async function publishedKeys() {
     fields?.visible?.booleanValue === true && fields.mediaProvider?.stringValue === 'mp3'
   ).map(fields => fields.mediaUrl?.stringValue);
   return new Set(paths);
+}
+
+async function publicKeys(ctx) {
+  if (!ctx || !globalThis.caches?.default) return publishedKeys();
+  const key = new Request(MEDIA_ORIGIN + '/internal/published-mp3');
+  const cache = caches.default;
+  const cached = await cache.match(key);
+  if (cached) return new Set(await cached.json());
+  const paths = await publishedKeys();
+  const response = Response.json([...paths], { headers: { 'Cache-Control': 'max-age=' + SNAPSHOT_TTL } });
+  ctx.waitUntil(cache.put(key, response).catch(() => {}));
+  return paths;
 }
 
 async function inventory(bucket) {
@@ -104,7 +118,18 @@ export class ReleaseAudioWrites {
     this.bucket = env.RELEASE_AUDIO;
   }
   async fetch(request) {
-    const key = new URL(request.url).pathname.split('/').pop();
+    const path = new URL(request.url).pathname;
+    const key = path.split('/').pop();
+    if (request.method === 'POST' && path === '/internal/playback-budget') {
+      const day = new Date().toISOString().slice(0, 10);
+      return this.state.blockConcurrencyWhile(async () => {
+        const previous = await this.state.storage.get('playback');
+        const count = previous?.day === day ? previous.count : 0;
+        if (count >= DAILY_PUBLIC_LIMIT) return new Response(null, { status: 429 });
+        await this.state.storage.put('playback', { day, count: count + 1 });
+        return new Response(null, { status: 204 });
+      });
+    }
     if (request.method === 'POST') {
       let name;
       try {
@@ -166,7 +191,7 @@ async function serveAudio(request, bucket, key) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     try {
       if (path === '/api/files' || path.startsWith('/api/files/')) {
@@ -189,7 +214,16 @@ export default {
       }
       const key = path.slice('/release-audio/'.length);
       if (!path.startsWith('/release-audio/') || !KEY.test(key) || !['HEAD', 'GET'].includes(request.method)) return new Response(null, { status: 404 });
-      if (!(await publishedKeys()).has(mediaUrl(key))) return new Response(null, { status: 404 });
+      const client = request.headers.get('CF-Connecting-IP');
+      if (client && env.RELEASE_AUDIO_RATE_LIMIT) {
+        const allowed = await env.RELEASE_AUDIO_RATE_LIMIT.limit({ key: client });
+        if (!allowed.success) return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+      }
+      if (!(await publicKeys(ctx)).has(mediaUrl(key))) return new Response(null, { status: 404 });
+      const budget = env.RELEASE_AUDIO_WRITES.get(env.RELEASE_AUDIO_WRITES.idFromName('release-audio-playback'));
+      const reservation = await budget.fetch(new Request(MEDIA_ORIGIN + '/internal/playback-budget', { method: 'POST' }));
+      if (reservation.status === 429) return new Response(null, { status: 429 });
+      if (reservation.status !== 204) throw new Error('Public request budget unavailable');
       return await serveAudio(request, env.RELEASE_AUDIO, key);
     } catch {
       return json({ error: 'Хранилище временно недоступно. Попробуй позже.' }, 503);

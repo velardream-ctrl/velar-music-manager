@@ -99,7 +99,7 @@
  }
  function renderMoods(){
    var host=byId('public-moods'),cfg=moodConfig(),api=window.VMM_LANDING_SCHEMA;if(!host)return;
-   clear(host);moodButtons=[];var rows=cfg&&cfg.enabled?cfg.entries.filter(function(m){return m.visible;}):[];
+   clear(host);moodButtons=[];var rows=cfg&&cfg.enabled?cfg.entries.filter(function(m){return m.visible&&(!api||!api.moodTracks||api.moodTracks(data,m).length>0);}):[];
    host.hidden=!rows.length;if(!rows.length){closeMood();return;}
    var title=el('h3','velar-moods-title',cfg.heading);host.appendChild(title);
    var grid=el('div','velar-moods-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Музыка по настроению');host.appendChild(grid);

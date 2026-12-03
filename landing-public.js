@@ -653,7 +653,7 @@
    document.addEventListener('keydown',onKey);
    if(close.focus)close.focus();
  }
- function releaseCard(item,feature,index,initiallyOpen){
+ function releaseCard(item,feature,index,initiallyOpen,stories){
    index=typeof index==='number'?index:0;
    var isVideo=item.kind==='video',isMp3=item.mediaProvider==='mp3';
    var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':'')+(isMp3?' cms-release-card--mp3':''));
@@ -709,7 +709,8 @@
    copy.appendChild(create('span','cms-release-type',isVideo?'Видеоклип':item.kind==='album'?'Альбом':'Сингл'));
    copy.appendChild(create('h3','',item.title));
    if(item.subtitle)copy.appendChild(create('p','cms-release-artist',item.subtitle));
-   if(item.description)copy.appendChild(create('p','cms-release-description',item.description));
+   var description=item.description||stories[item.mediaUrl]||stories[item.url];
+   if(description)copy.appendChild(create('p','cms-release-description',description));
    var actions=create('div','cms-release-actions'),media=officialEmbed(item.mediaUrl,item.mediaProvider,'release');
    var player=create('div','cms-release-player');
    // The existing cover is the video/player stage: do not add another
@@ -773,8 +774,30 @@
    copy.appendChild(actions);card.appendChild(copy);
    return card;
  }
- function releaseGallery(value){
+ function releaseGallery(value,storyEntries,publishedSongs){
    var target=byId('public-releases-cards');
+   var stories=Object.create(null);
+   (storyEntries||[]).forEach(function(story){if(story.description)stories[story.url]=story.description;});
+   function identity(title,artist){
+     return String(title||'').trim().toLowerCase()+'\n'+String(artist||'').trim().toLowerCase();
+   }
+   var bySong=Object.create(null);
+   (publishedSongs||[]).forEach(function(song){
+     if(!song.artist)return;
+     var key=identity(song.title,song.artist);
+     if(!bySong[key])bySong[key]=[];
+     bySong[key].push(song);
+   });
+   value.cards.forEach(function(card){
+     if(!card.visible||card.description||card.kind==='album'||!card.subtitle)return;
+     var link=card.mediaUrl||card.url;
+     if(!link||stories[link])return;
+     var rows=bySong[identity(card.title,card.subtitle)]||[];
+     if(rows.length!==1)return;
+     var song=rows[0],texts=[song.url,song.alternateUrl,song.thirdUrl].map(function(url){return stories[url];})
+       .filter(function(value,i,list){return value&&list.indexOf(value)===i;});
+     if(texts.length===1)stories[link]=texts[0];
+   });
    if(!target)return;
    if(!original['public-releases-cards'])original['public-releases-cards']={
      markup:target.innerHTML,css:target.className};
@@ -796,7 +819,7 @@
      if(useRail&&item.kind==='video'){clips.push(item);return;}
      var slot=item.spotlight;
      if((slot==='music'||slot==='video')&&!spotlight[slot]){
-       spotlight[slot]=true;features.appendChild(releaseCard(item,true,0,item===initial));
+       spotlight[slot]=true;features.appendChild(releaseCard(item,true,0,item===initial,stories));
      }else others.push(item);
    });
    if(features.children&&features.children.length)target.appendChild(features);
@@ -829,11 +852,11 @@
        });
        window.VELAR_PUBLIC_SONGS.mount(list,sorted,{prefix:'video',forceView:value.videoView,
          keepOrder:true,batch:sorted.length,motion:value.videoMotion,
-         renderCard:function(item,i){return releaseCard(item,item.spotlight==='video',i);}
+         renderCard:function(item,i){return releaseCard(item,item.spotlight==='video',i,false,stories);}
        });
      }
      var matches=others.filter(function(item){return mode==='all'||item.kind===mode;});
-     matches.slice(0,limit).forEach(function(item,index){grid.appendChild(releaseCard(item,false,index,firstPaint&&item===initial));});
+     matches.slice(0,limit).forEach(function(item,index){grid.appendChild(releaseCard(item,false,index,firstPaint&&item===initial,stories));});
      firstPaint=false;
      more.hidden=matches.length<=limit;
      more.textContent=more.hidden?'Показать ещё':'Показать ещё ('+(matches.length-limit)+')';
@@ -1552,7 +1575,7 @@
    });
    section('artists',function(){cards('public-artists-cards',value.artists.cards,'artists',value.artists.featuredView,value.albums,value.artists.songViewMode||value.genres.songViewMode);});
    section('albums',function(){if(window.VELAR_ALBUMS&&window.VELAR_ALBUMS.render)window.VELAR_ALBUMS.render(value.albums);});
-   section('releases',function(){releaseGallery(value.releases);});
+   section('releases',function(){releaseGallery(value.releases,value.hero.songStories.entries,window.VMM_LANDING_SCHEMA.homepageSongs(value));});
    section('playlists',function(){playlistGallery(value.releases);});
    // A new snapshot of another section must never restart an active radio iframe.
    var radioSignature=radioPlaybackSignature(value.releases.radio);

@@ -36,7 +36,8 @@ const bucket = {
   }
 };
 let operation = Promise.resolve();
-const state = { blockConcurrencyWhile(fn) {
+const ledger = new Map();
+const state = { storage:{get:async key=>ledger.get(key),put:async (key,value)=>ledger.set(key,value)},blockConcurrencyWhile(fn) {
   const result = operation.then(fn);
   operation = result.catch(() => {});
   return result;
@@ -65,6 +66,10 @@ try {
   assert.equal(range.status, 206);
   assert.equal(range.headers.get('Content-Range'), 'bytes 1-2/6');
   assert.deepEqual(new Uint8Array(await range.arrayBuffer()), audio.slice(1, 3));
+  assert.equal(ledger.get('playback').count,1);
+  ledger.get('playback').count=50_000;
+  assert.equal((await call('/release-audio/' + key, 'GET')).status,429);
+  ledger.clear();
   assert.equal((await call('/release-audio/' + key, 'GET', { Range: 'bytes=7-' })).status, 416);
   published = false;
   assert.equal((await call('/api/files/' + key, 'DELETE', admin)).status, 200);

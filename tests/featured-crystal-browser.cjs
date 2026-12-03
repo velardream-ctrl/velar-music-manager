@@ -1,4 +1,4 @@
-const {chromium,webkit,devices}=require('playwright');
+const {chromium,webkit,firefox,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const origin='http://127.0.0.1:8705';
@@ -20,12 +20,14 @@ delete previous.content.hero.crystalJourney;
  let storageUsed=9000000000;
  let uploaded=false;
  let removed=false;
- const engine=process.env.RUN205_ENGINE==='webkit'?webkit:chromium;
+ const engine={webkit,chromium,firefox}[process.env.RUN205_ENGINE]||chromium;
  const browser=await engine.launch();
  try {
  let unexpected=[];
  async function setup(options,admin=false){
-  const context=await browser.newContext({...options,serviceWorkers:'block'});
+  const browserOptions={...options,serviceWorkers:'block'};
+  if(engine===firefox)delete browserOptions.isMobile;
+  const context=await browser.newContext(browserOptions);
   await context.route('**/*',route=>{
    const url=route.request().url();
    if(url.startsWith('https://audio.velardream.com/api/files')){
@@ -184,6 +186,11 @@ delete previous.content.hero.crystalJourney;
  console.log('PASS mode-specific editor, catalog playlist selection, draft reload and independent public modes.');
  await tab('releases');
  await studio.getByLabel('Песни в каталоге').selectOption('unreleased');
+ const songChoice=studio.getByLabel('Песня для добавления');
+ assert.equal(await songChoice.inputValue(),'');
+ assert.equal(await songChoice.locator('option:checked').textContent(),'Выбери песню');
+ assert.equal(await studio.getByRole('button',{name:'+ Выбрать релиз',exact:true}).isDisabled(),true);
+ await songChoice.selectOption({label:'Jouluyö · Velar'});
  await studio.getByRole('button',{name:'+ Выбрать релиз',exact:true}).click();
  const release=studio.locator('.landing-card').filter({has:studio.getByLabel('Источник воспроизведения')}).last();
  await release.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
@@ -195,7 +202,10 @@ delete previous.content.hero.crystalJourney;
  await release.getByLabel('Вид MP3-плеера').selectOption('large');
  await release.getByLabel('Раскрыть обложку при входе без автозапуска').check();
  await release.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
- await studio.getByRole('button',{name:'+ Добавить релиз',exact:true}).click();
+ await studio.getByLabel('Найти песню в каталоге').fill('нет такой песни');
+ assert.equal(await songChoice.isDisabled(),true);
+ await studio.getByText('Можно создать новый MP3-релиз без записи в каталоге.').waitFor();
+ await studio.getByRole('button',{name:'+ Новый MP3-релиз',exact:true}).click();
  const second=studio.locator('.landing-card').last();
  const firstSummary=studio.getByRole('button',{name:/Релиз 1 · Jouluyö/});
  const secondSummary=second.locator('.landing-release-summary');
@@ -203,7 +213,7 @@ delete previous.content.hero.crystalJourney;
  assert.equal(await secondSummary.getAttribute('aria-expanded'),'true');
  assert.equal(await second.getByLabel('Название релиза').evaluate(el=>el===document.activeElement),true);
  await second.getByLabel('Название релиза').fill('Joulun valo');
- await second.getByLabel('Источник воспроизведения').selectOption('mp3');
+ assert.equal(await second.getByLabel('Источник воспроизведения').inputValue(),'mp3');
  await second.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
  await second.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
  assert.match(await secondSummary.textContent(),/Релиз 2 · Joulun valo.*Показ включён/);
@@ -303,7 +313,8 @@ delete previous.content.hero.crystalJourney;
   ['Desktop '+engine.name(), {viewport:{width:1440,height:900}}],
   ['iPhone 11 UA / viewport',devices['iPhone 11']],
   ['Modern iPad UA / viewport',devices['iPad Pro 11']],
-  ['Legacy iPad Safari 12 UA / viewport',{...devices['iPad (gen 7)'],viewport:{width:768,height:1024},userAgent:'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1'}]
+  ['Legacy iPad Safari 12 UA / viewport',{...devices['iPad (gen 7)'],viewport:{width:768,height:1024},userAgent:'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1'}],
+  ['Legacy iPad 3 iOS 9 UA / viewport',{viewport:{width:768,height:1024},deviceScaleFactor:2,hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X) AppleWebKit/601.1.46 (KHTML, like Gecko) Version/9.0 Mobile/13G36 Safari/601.1'}]
  ];
  for(const [name,opts] of profiles){
   const c=await setup(opts);const p=await c.newPage();observe(p);await p.goto(origin);
@@ -332,6 +343,11 @@ delete previous.content.hero.crystalJourney;
     const wide=innerWidth>=640;
     assert(getComputedStyle(sharedArt).display===(wide?'none':'block'),'shared art visibility at '+innerWidth);
     assert(getComputedStyle(cardArt).display===(wide?'block':'none'),'per-card art visibility at '+innerWidth);
+    const art=wide?cardArt:sharedArt.querySelector('.cms-playlist-art');
+    const crystal=art.querySelector('.playlist-resonance-crystal');
+    const parent=art.getBoundingClientRect(),symbol=crystal.getBoundingClientRect();
+    assert(symbol.top>=parent.top-1&&symbol.bottom<=parent.bottom+1,'Full playlist crystal fits vertically');
+    assert(symbol.left>=parent.left-1&&symbol.right<=parent.right+1,'Full playlist crystal fits horizontally');
     assert(getComputedStyle(document.querySelector('#public-playlists-cards')).flexDirection==='column','playlist cards must stack vertically');
     assert(playlist.getBoundingClientRect().right<=innerWidth+1,'playlist width');
     assert(playlist.scrollWidth<=playlist.clientWidth+1,'playlist horizontal overflow');
@@ -394,6 +410,18 @@ delete previous.content.hero.crystalJourney;
     assert.equal(portrait.card,'block','Portrait phone keeps compact cards');
   }
   console.log('PASS '+name+' 1/3/12 stages, viewport pin, two skins, dedup, visibility and URL. Scene heights: '+result.join(', '));
+  if(name.startsWith('Legacy iPad')){
+   const colors=await p.locator('#playlists .cms-playlist-card').first().evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]);
+   await p.addStyleTag({content:'#playlists .cms-playlist-card { display:flex !important } #playlists .playlist-resonance-crystal { transform:none !important }'});
+   const fitted=await p.locator('#playlists .cms-playlist-card').first().evaluate(el=>{
+    const a=el.querySelector('.cms-playlist-art').getBoundingClientRect();
+    const c=el.querySelector('.playlist-resonance-crystal').getBoundingClientRect();
+    return {fits:c.top>=a.top&&c.bottom<=a.bottom&&c.left>=a.left&&c.right<=a.right,
+     colors:[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]};
+   });
+   assert.ok(fitted.fits,'Crystal is centered without CSS grid or transform');
+   assert.deepEqual(fitted.colors,colors,'Legacy playlist layout keeps its colors');
+  }
   await c.close();
  }
  // Verify the real player stylesheet without relying on flex-gap support.

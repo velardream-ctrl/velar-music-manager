@@ -7,7 +7,7 @@
  function byId(id){return document.getElementById(id);}
  function el(tag,cls,content){var n=document.createElement(tag);if(cls)n.className=cls;if(typeof content==='string')n.textContent=content;return n;}
  function clear(n){while(n&&n.firstChild)n.removeChild(n.firstChild);}
- function available(){return items.filter(function(g){return g.visible===true;});}
+ function available(){return items.filter(function(g){return g.visible===true&&g.tracks.length>0;});}
  function select(id){
    if(window.VMM_PUBLIC_LANDING&&window.VMM_PUBLIC_LANDING.ensureSection)window.VMM_PUBLIC_LANDING.ensureSection('genres');
 
@@ -23,10 +23,6 @@
    if(!selected){detail.appendChild(el('p','topic-empty','Жанры пока не опубликованы.'));return;}
    var heading=el('h3','genre-detail-title',selected.label);
    detail.appendChild(heading);
-   if(!selected.tracks.length){
-     detail.appendChild(el('p','topic-empty','В этом жанре пока нет опубликованных песен.'));
-     return;
-   }
    detail.appendChild(el('p','topic-count','Песен в жанре: '+selected.tracks.length));
    var songs=el('div','topic-song-list');
    detail.appendChild(songs);
@@ -41,6 +37,13 @@
    if(!holder)return;
    items=value&&Array.isArray(value.entries)?value.entries:[];
    clear(holder);buttons=[];
+   var section=byId('genres');
+   if(section)section.hidden=!available().length;
+   if(document.querySelectorAll){
+     Array.prototype.forEach.call(document.querySelectorAll('.site-nav a[href="#genres"]'),function(link){
+       link.hidden=!available().length;
+     });
+   }
    available().forEach(function(g){
      var button=el('button','genre-select',g.label);
      button.type='button';button.setAttribute('aria-pressed','false');
