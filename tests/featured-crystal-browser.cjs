@@ -16,6 +16,10 @@ delete previous.content.hero.featuredPlaylist;
 delete previous.content.hero.crystalJourney;
 
 (async()=>{
+ const uploadUrl='https://audio.velardream.com/release-audio/studio-'+'1'.repeat(32)+'.mp3';
+ let storageUsed=9000000000;
+ let uploaded=false;
+ let removed=false;
  const engine=process.env.RUN205_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch();
  try {
@@ -24,6 +28,19 @@ delete previous.content.hero.crystalJourney;
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const url=route.request().url();
+   if(url.startsWith('https://audio.velardream.com/api/files')){
+    const request=route.request();
+    const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,content-type,x-file-name',
+      'access-control-allow-methods':'GET,POST,DELETE,OPTIONS'};
+    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    assert.equal(request.headers().authorization,'Bearer fixture-id-token');
+    if(request.method()==='POST')uploaded=true;
+    if(request.method()==='DELETE')removed=true;
+    const files=uploaded&&!removed?[{key:uploadUrl.split('/').pop(),name:'Joulun valo.mp3',url:uploadUrl,size:silentMp3.length,published:false}]:[];
+    return route.fulfill({status:request.method()==='POST'?201:200,headers,json:{
+     files,used:storageUsed,limit:9000000000,warning:8000000000,url:uploadUrl,deleted:removed
+    }});
+   }
    if(url===origin+releasePath){
     const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
     const start=range?Number(range[1]):0;
@@ -41,7 +58,7 @@ delete previous.content.hero.crystalJourney;
    if(location.origin!==origin)return;
    if(!localStorage.getItem('vmm_public_pages/landing'))localStorage.setItem('vmm_public_pages/landing',JSON.stringify(previous));
    const read=key=>({exists:localStorage.getItem(key)!==null,data:()=>JSON.parse(localStorage.getItem(key))});
-   const user=admin?{uid:'fixture-owner',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
+   const user=admin?{uid:'fixture-owner',getIdToken:async()=> 'fixture-id-token',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
    const db={
     collection(name){return {
      limit(){return {get:async()=>({forEach(fn){
@@ -236,6 +253,24 @@ delete previous.content.hero.crystalJourney;
  assert.ok(await secondAudio.evaluate(a=>a.currentTime>=a.duration*.45));
  await secondCard.getByRole('button',{name:'Пауза: Joulun valo'}).click();
  assert.equal(await secondAudio.evaluate(a=>a.paused),true);
+ const fileInput=second.getByLabel('Выбрать MP3 (до 25 МБ)');
+ const upload=second.getByRole('button',{name:'Загрузить MP3',exact:true});
+ await fileInput.setInputFiles({name:'Joulun valo.mp3',mimeType:'audio/mpeg',buffer:silentMp3});
+ await second.getByText(/Лимит достигнут/).waitFor();
+ assert.equal(await upload.isDisabled(),true);
+ storageUsed=8100000000;
+ await fileInput.setInputFiles({name:'Joulun valo.mp3',mimeType:'audio/mpeg',buffer:silentMp3});
+ await second.getByText(/Места осталось мало/).waitFor();
+ assert.equal(await upload.isEnabled(),true);
+ await upload.click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('MP3 загружен'));
+ assert.equal(await second.getByLabel(/Путь к опубликованному файлу/).inputValue(),uploadUrl);
+ await studio.getByText('Файлы MP3 и свободное место',{exact:true}).click();
+ await studio.getByRole('button',{name:'Удалить MP3',exact:true}).click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('MP3 удалён'));
+ assert.equal(await second.getByLabel(/Путь к опубликованному файлу/).inputValue(),'');
+ assert.equal(removed,true);
+ console.log('PASS direct MP3 upload, warning, cap and deletion in the Studio browser.');
 
  await studio.evaluate(()=>{window.VMM_LANDING.hide();window.VMM_RECORDINGS.open('christmas-track','fi-lyrics');});
  await studio.locator('#vmm-r-file').waitFor({state:'visible'});

@@ -830,6 +830,109 @@
    }
    parent.appendChild(section);
  }
+ var mediaEndpoint='https://audio.velardream.com';
+ var releasePreviewUrl='';
+ function storedReleaseKey(value){
+   var match=/^https:\/\/audio\.velardream\.com\/release-audio\/(studio-[0-9a-f]{32}\.mp3)$/.exec(value||'');
+   return match?match[1]:'';
+ }
+ function releaseStorage(method,key,file){
+   return authorized().then(function(account){
+     return account.user.getIdToken();
+   }).then(function(token){
+     var headers={Authorization:'Bearer '+token};
+     if(file){headers['Content-Type']='audio/mpeg';headers['X-File-Name']=encodeURIComponent(file.name);}
+     return fetch(mediaEndpoint+'/api/files'+(key?'/'+encodeURIComponent(key):''),{
+       method:method,headers:headers,body:file||undefined,credentials:'omit'
+     });
+   }).then(function(response){
+     if(response.ok&&key&&method==='GET')return response.blob();
+     return response.json().then(function(result){
+       if(!response.ok){var failure=new Error(result.error||'Хранилище недоступно.');failure.usage=result;throw failure;}
+       return result;
+     });
+   });
+ }
+ function releaseUsage(value){
+   var unit=1000000000;
+   var used=value.used<unit?(value.used/1000000).toLocaleString('ru',{maximumFractionDigits:2})+' МБ':
+     (value.used/unit).toLocaleString('ru',{maximumFractionDigits:3})+' ГБ';
+   var limit=(value.limit/unit).toLocaleString('ru');
+   var notice=value.used>=value.limit?' Лимит достигнут. Удали ненужный файл, чтобы продолжить загрузку.':
+     value.used>=value.warning?' Места осталось мало. Если новый MP3 не поместится, сначала удали ненужный файл.':'';
+   return 'Использовано '+used+' из '+limit+' ГБ.'+notice;
+ }
+ function releaseUpload(parent,item){
+   var file=document.createElement('input');file.type='file';file.accept='.mp3,audio/mpeg';
+   var label=document.createElement('label');label.className='landing-field';
+   label.textContent='Выбрать MP3 (до 25 МБ)';label.appendChild(file);parent.appendChild(label);
+   var status=document.createElement('p');status.className='sync-note';status.setAttribute('role','status');
+   var upload=button('Загрузить MP3',function(){
+     var selected=file.files&&file.files[0];
+     if(!selected||busy)return;
+     busy=true;upload.disabled=true;updateButtons();status.textContent='Загружаем MP3…';
+     releaseStorage('POST','',selected).then(function(result){
+       if(data.releases.cards.indexOf(item)>=0)item.mediaUrl=result.url;
+       busy=false;render();
+       info(releaseUsage(result)+' MP3 загружен. Сохрани черновик, затем опубликуй карточку.');
+     }).catch(function(err){
+       busy=false;upload.disabled=false;updateButtons();
+       status.textContent=(err.usage&&typeof err.usage.used==='number'?releaseUsage(err.usage)+' ':'')+safeStatus(err);
+     });
+   },'landing-add');
+   upload.disabled=true;
+   file.onchange=function(){
+     var chosen=this.files&&this.files[0];
+     upload.disabled=true;
+     if(!chosen){status.textContent='';return;}
+     if(!chosen.size||chosen.size>25000000||!/[.]mp3$/i.test(chosen.name)){
+       status.textContent='Выбери MP3 объёмом до 25 МБ.';return;
+     }
+     status.textContent='Проверяем свободное место…';
+     releaseStorage('GET').then(function(result){
+       if(!file.files||file.files[0]!==chosen)return;
+       var fits=result.used+chosen.size<=result.limit;
+       upload.disabled=!fits;
+       status.textContent=releaseUsage(result)+(fits?'':' Файл не помещается. Сначала удали ненужный MP3.');
+     }).catch(function(err){status.textContent=safeStatus(err);});
+   };
+   parent.appendChild(upload);parent.appendChild(status);
+ }
+ function releaseLibrary(parent){
+   var details=document.createElement('details');details.className='landing-release-picker';
+   var summary=document.createElement('summary');summary.textContent='Файлы MP3 и свободное место';details.appendChild(summary);
+   var status=document.createElement('p');status.setAttribute('role','status');details.appendChild(status);
+   var rows=document.createElement('div');details.appendChild(rows);parent.appendChild(details);
+   function refresh(){
+     status.textContent='Проверяем свободное место…';
+     clear(rows);
+     releaseStorage('GET').then(function(result){
+       status.textContent=releaseUsage(result);
+       result.files.forEach(function(file){
+         var row=document.createElement('div');row.className='landing-item-actions';
+         var name=document.createElement('span');name.textContent=file.name;row.appendChild(name);
+         var remove=button(file.published?'Используется на сайте':'Удалить MP3',function(){
+           if(busy||!window.confirm('Удалить файл «'+file.name+'» из хранилища?'))return;
+           busy=true;remove.disabled=true;updateButtons();
+           releaseStorage('DELETE',file.key).then(function(){
+             var changed=false;
+             data.releases.cards.forEach(function(card){
+               if(card.mediaUrl===file.url){card.mediaUrl='';changed=true;}
+             });
+             busy=false;
+             if(changed){
+               render();info('MP3 удалён. Проверь карточку и сохрани черновик.');
+             }else{updateButtons();refresh();}
+           }).catch(function(err){
+             busy=false;remove.disabled=false;updateButtons();status.textContent=safeStatus(err);
+           });
+         },'landing-danger');
+         remove.disabled=file.published;row.appendChild(remove);rows.appendChild(row);
+       });
+     }).catch(function(err){status.textContent=safeStatus(err);});
+   }
+   details.ontoggle=function(){if(details.open)refresh();};
+ }
  function releaseExtras(parent,item){
    selectField(parent,'Тип релиза',[['single','Сингл'],['album','Альбом'],['video','Видеоклип']],
      item.kind||'single',function(v){
@@ -858,18 +961,28 @@
      initial.appendChild(check);
      initial.appendChild(document.createTextNode(' Раскрыть обложку при входе без автозапуска'));
      parent.appendChild(initial);
-     var help=document.createElement('a');
-     help.href='https://github.com/velardream-ctrl/velar-music-manager/tree/main/release-audio';
-     help.target='_blank';help.rel='noopener noreferrer';
-     help.textContent='Загрузить публичный MP3 через GitHub';parent.appendChild(help);
+     releaseUpload(parent,item);
      var audio=document.createElement('audio');audio.controls=true;audio.preload='none';
      audio.setAttribute('aria-label','Предпрослушивание публичного MP3');
      function updatePreview(v){
-       var src=API.releaseMediaUrl(v,'mp3');
+       var src=storedReleaseKey(v)?'':API.releaseMediaUrl(v,'mp3');
+       previewButton.hidden=!storedReleaseKey(v);
        if(src)audio.src=src;
        else audio.removeAttribute('src');
        audio.hidden=!src;
      }
+     var previewButton=button('Предпрослушать загруженный MP3',function(){
+       var key=storedReleaseKey(item.mediaUrl);
+       if(!key)return;
+       previewButton.disabled=true;
+       releaseStorage('GET',key).then(function(blob){
+         if(!document.documentElement.contains(audio)||storedReleaseKey(item.mediaUrl)!==key)return;
+         if(releasePreviewUrl)URL.revokeObjectURL(releasePreviewUrl);
+         releasePreviewUrl=URL.createObjectURL(blob);
+         audio.src=releasePreviewUrl;audio.hidden=false;previewButton.disabled=false;
+       }).catch(function(err){previewButton.disabled=false;info(safeStatus(err));});
+     });
+     parent.appendChild(previewButton);
      field(parent,'Путь к опубликованному файлу /release-audio/имя.mp3',item.mediaUrl||'',function(v){
        item.mediaUrl=v;updatePreview(v);
      });
@@ -2819,7 +2932,7 @@
      }
      wrap.appendChild(row);
    });
-   if(releases)releaseCatalogPicker(parent);
+   if(releases){releaseCatalogPicker(parent);releaseLibrary(parent);}
  }
 
  function preview(parent){
@@ -3673,7 +3786,16 @@
    var cleanData;try{cleanData=API.normalize(data);}catch(e){info('Публикация остановлена: '+e.message);return;}
    var liveData=cleanData,account=uid,expectedDraft=draftRev,expectedLive=publishedRev;
    busy=true;updateButtons();info('Публикуем проверенные данные…');
-   authorized().then(function(a){
+   var managed=cleanData.releases.cards.filter(function(card){
+     return card.visible&&card.mediaProvider==='mp3'&&storedReleaseKey(card.mediaUrl);
+   });
+   var verifyMedia=managed.length?releaseStorage('GET').then(function(listing){
+     managed.forEach(function(card){
+       if(!listing.files.some(function(file){return file.url===card.mediaUrl;}))
+         throw new Error('В хранилище нет MP3 для «'+card.title+'». Загрузи файл или смени источник.');
+     });
+   }):Promise.resolve();
+   verifyMedia.then(authorized).then(function(a){
      if(a.user.uid!==account)throw new Error('Учётная запись изменилась.');
      var sources=cleanData.releases.radio.sources;
      var groups=cleanData.genres.entries||[];
