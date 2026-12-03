@@ -13,7 +13,7 @@
 
  if(!root||!API)return;
  var tab='hero',data=API.defaults(),baseline='',published=null;
- var openRelease=null;
+ var openRelease=null,releaseCatalogUnpublished=false;
  var uid='',db=null,loaded=false,busy=false,draftRev=0,publishedRev=0,loadGeneration=0;
  var catalogArtists=[],catalogLoaded=false,catalogLoading=false,catalogError='';
  var linksAudit=null,linksAuditSignature='',linksAuditLoading=false;
@@ -1003,9 +1003,8 @@
      parent.appendChild(wrap);return;
    }
    wrap.appendChild(button('Обновить список песен',function(){loadCatalogArtists(true);}));
-   var unpublished=false;
    selectField(wrap,'Песни в каталоге',[['released','Опубликованные'],['unreleased','Неопубликованные']],
-     'released',function(v){unpublished=v==='unreleased';searchSongs();});
+     releaseCatalogUnpublished?'unreleased':'released',function(v){releaseCatalogUnpublished=v==='unreleased';searchSongs();});
    var search=document.createElement('input');search.type='search';search.className='landing-release-search';
    search.placeholder='Название или артист';search.setAttribute('aria-label','Найти песню в каталоге');wrap.appendChild(search);
    var choices=document.createElement('select');choices.className='landing-release-select';
@@ -1024,7 +1023,12 @@
    songs.sort(compareSong);
    function updateSources(){
      clear(sources);var row=choices.value===''?null:songs[Number(choices.value)];
-     if(!row)return;
+     sources.disabled=!row;
+     addCatalog.disabled=!row;
+     if(!row){
+       var prompt=document.createElement('option');prompt.value='';prompt.textContent='Сначала выбери песню';
+       sources.appendChild(prompt);sources.value='';return;
+     }
      if(row.unreleased){
        var mp3=document.createElement('option');mp3.value='mp3';mp3.textContent='Публичный MP3';sources.appendChild(mp3);
        return;
@@ -1036,18 +1040,23 @@
      clear(choices);
      var q=String(search.value||'').toLocaleLowerCase('ru').replace(/ё/g,'е').trim();
      var count=0;
+     var prompt=document.createElement('option');prompt.value='';prompt.textContent='Выбери песню';choices.appendChild(prompt);
      songs.forEach(function(song,i){
-       if(song.unreleased!==unpublished)return;
+       if(song.unreleased!==releaseCatalogUnpublished)return;
        if(q&&(song.title+' '+song.artist).toLocaleLowerCase('ru').replace(/ё/g,'е').indexOf(q)<0)return;
        if(count++>=60)return;
        var option=document.createElement('option');option.value=String(i);
        option.textContent=song.title+' · '+song.artist;choices.appendChild(option);
      });
-     choices.value=choices.children.length?choices.children[0].value:'';
+     choices.value='';choices.disabled=count===0;
+     if(!count)prompt.textContent=q?'Песни не найдены':'В списке пока нет песен';
+     emptyNote.hidden=!!count;
+     emptyNote.textContent=releaseCatalogUnpublished?'Можно создать новый MP3-релиз без записи в каталоге.':'Уточни поиск или выбери другой список.';
      updateSources();
    }
-   search.oninput=searchSongs;choices.onchange=updateSources;searchSongs();
-   wrap.appendChild(button('+ Выбрать релиз',function(){
+   var emptyNote=document.createElement('p');emptyNote.className='sync-note';
+   emptyNote.setAttribute('role','status');wrap.appendChild(emptyNote);
+   var addCatalog=button('+ Выбрать релиз',function(){
      var row=choices.value===''?null:songs[Number(choices.value)],provider=sources.value||(sources.children[0]&&sources.children[0].value)||'';
      if(!row){info('Нет подходящей песни в выбранном списке.');return;}
      if(data.releases.cards.length>=12){info('На главной максимум 12 релизов.');return;}
@@ -1062,7 +1071,9 @@
      item.visible=false;
      addReleaseCard(item);
      info('Релиз добавлен в черновик (пока скрыт). Проверь тип, обложку и отметь «Показывать».');
-   },'landing-add'));
+   },'landing-add');
+   wrap.appendChild(addCatalog);
+   search.oninput=searchSongs;choices.onchange=updateSources;searchSongs();
    parent.appendChild(wrap);
  }
  function radioPlaylistImport(parent,radio,input){
@@ -2845,6 +2856,11 @@
  function cardFields(parent,key){
    var releases=key==='releases',list=data[key].cards;
    if(releases){
+     parent.appendChild(button('+ Новый MP3-релиз',function(){
+       if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
+       var item=API.blankCard();item.mediaProvider='mp3';item.kind='single';
+       addReleaseCard(item);
+     },'landing-add'));
      parent.appendChild(button('+ Добавить релиз',function(){
        if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
        addReleaseCard(API.blankCard());
@@ -3947,7 +3963,7 @@
    catalogArtists=[];catalogLoaded=false;catalogLoading=false;catalogError='';
    trackLinks={revision:0,overrides:{}};trackLinksLoaded=false;pendingArtistLinks=false;trackEditorArtist='';trackChecked={};trackSearch='';trackSaving=false;
    if(window.VMM_SONG_DISTRIBUTION)window.VMM_SONG_DISTRIBUTION.reset();
-   data=API.defaults();openRelease=null;baseline='';published=null;tab='hero';languageEditorCode='';languageCatalogSearch='';languageTrackFilter='';languageCatalogPage=0;topicEditorSlug='';topicCatalogSearch='';topicTrackFilter='';topicCatalogPage=0;genreEditorId='';genreCatalogSearch='';genreTrackFilter='';genreCatalogPage=0;albumCatalogPage=0;hide();updateButtons();
+   data=API.defaults();openRelease=null;releaseCatalogUnpublished=false;baseline='';published=null;tab='hero';languageEditorCode='';languageCatalogSearch='';languageTrackFilter='';languageCatalogPage=0;topicEditorSlug='';topicCatalogSearch='';topicTrackFilter='';topicCatalogPage=0;genreEditorId='';genreCatalogSearch='';genreTrackFilter='';genreCatalogPage=0;albumCatalogPage=0;hide();updateButtons();
  }
  var nav=document.querySelectorAll('#landing-tabs [data-landing-tab]');
  for(var i=0;i<nav.length;i++)nav[i].onclick=function(){
