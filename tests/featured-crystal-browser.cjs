@@ -33,7 +33,15 @@ delete previous.content.hero.crystalJourney;
    const user=admin?{uid:'fixture-owner',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
    const db={
     collection(name){return {
-     limit(){return {get:async()=>({forEach(){}})};},
+     limit(){return {get:async()=>({forEach(fn){
+      const song={origin:'studio-manual',title:'Jouluyö',artist:'Velar',sourceRow:1000001,releaseStatus:'draft'};
+      const rows=name==='vmm_catalog'?[['christmas-track',song]]:
+        name==='vmm_lyrics'?[
+          ['fi-lyrics',{title:song.title,catalogRow:'1000001',language:'Финский',text:'Jouluyö, juhlayö'}],
+          ['ru-lyrics',{title:song.title,catalogRow:'1000001',language:'Русский',text:'Тихая ночь'}]
+        ]:[];
+      rows.forEach(([id,data])=>fn({id,data:()=>({...data})}));
+     }})};},
      doc(id){const key=name+'/'+id;return {key,get:async()=>name==='vmm_admins'?{exists:true,data:()=>({enabled:admin})}:read(key),
       onSnapshot(fn){queueMicrotask(()=>fn(read(key)));window.addEventListener('storage',e=>{if(e.key===key)fn(read(key));});return ()=>{};} };}
     };},
@@ -137,6 +145,32 @@ delete previous.content.hero.crystalJourney;
  await studio.locator('#landing-publish').click();
  await published.waitForFunction(value=>document.querySelector('#vd-feature-title').textContent===value,initialPlaylist);
  console.log('PASS mode-specific editor, catalog playlist selection, draft reload and independent public modes.');
+ await tab('releases');
+ await studio.getByLabel('Песни в каталоге').selectOption('unreleased');
+ await studio.getByRole('button',{name:'+ Выбрать релиз',exact:true}).click();
+ const release=studio.locator('.landing-card').filter({has:studio.getByLabel('Источник воспроизведения')}).last();
+ const path='/release-audio/jouluyo.mp3';
+ await release.getByLabel(/Путь к опубликованному файлу/).fill(path);
+ assert.equal(await release.getByLabel('Предпрослушивание публичного MP3').getAttribute('src'),path);
+ await save();
+ await studio.locator('#landing-publish').click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('Опубликовано!'));
+ assert.equal(await studio.evaluate(()=>JSON.parse(localStorage.getItem('vmm_public_pages/landing')).content.releases.cards.some(c=>c.title==='Jouluyö')),false);
+ await release.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
+ await save();
+ await studio.locator('#landing-publish').click();
+ const player=published.getByLabel('Слушать релиз: Jouluyö');
+ await player.waitFor({state:'attached'});
+ assert.deepEqual(await player.evaluate(a=>[a.getAttribute('src'),a.controls,a.preload,a.autoplay]),[path,true,'none',false]);
+ await studio.evaluate(()=>{window.VMM_LANDING.hide();window.VMM_RECORDINGS.open('christmas-track','fi-lyrics');});
+ await studio.locator('#vmm-r-file').waitFor({state:'visible'});
+ assert.equal(await studio.locator('#vmm-r-song-title').textContent(),'Jouluyö');
+ await studio.getByText('Посмотреть текст песни',{exact:true}).click();
+ await studio.getByText('Jouluyö, juhlayö',{exact:true}).waitFor();
+ await studio.getByLabel('Версия текста').selectOption('ru-lyrics');
+ await studio.getByText('Тихая ночь',{exact:true}).waitFor();
+ console.log('PASS unreleased song MP3 draft, explicit public publication and private recordings form with selectable lyrics.');
+
  // Real IndexedDB test: exercise Safari's FileReader path and verify both records.
  await studio.evaluate(async()=>{
    const store=window.VMM_OFFLINE,uid='fixture-offline-owner';
@@ -236,6 +270,7 @@ delete previous.content.hero.crystalJourney;
     assert.equal(landscape.layout,'grid','Landscape phone uses side-by-side card layout');
     assert.ok(landscape.left<landscape.right&&!landscape.overflow,'Landscape card fits');
     await p.setViewportSize({width:414,height:896});
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.cms-playlists-shared-art')).display==='block');
     const portrait=await p.evaluate(()=>{
       const card=document.querySelector('#public-playlists-cards .cms-playlist-card');
       return {

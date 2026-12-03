@@ -29,9 +29,9 @@ assert.match(source,/function bindStagePlayer\(\)/);
 assert.match(css,/\.vmm-r-play-button/);
 assert.match(css,/\.vmm-r-timeline input\[type="range"\]::-webkit-slider-thumb/);
 assert.match(css,/\.vmm-r-system audio/);
-assert.ok(html.includes('src="recordings.js?v=13"'));
+assert.ok(html.includes('src="recordings.js?v=14"'));
 assert.ok(html.includes('href="recordings.css?v=14"'));
-assert.ok(sw.includes("STUDIO_PREFIX+'v64'"));
+assert.ok(sw.includes("STUDIO_PREFIX+'v65'"));
 assert.ok(!/drive\.googleapis\.com|audio\/flac|audio\/mpeg/.test(sw),'Private audio must not be cached in the public PWA shell');
 
 const elements={};

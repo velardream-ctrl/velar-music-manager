@@ -283,6 +283,7 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
 .cms-release-artist{color:#d4bd91;font-size:.84rem;margin:2px 0 8px}
 .cms-release-description,.cms-playlist-copy p{font-size:.88rem;color:#bac7d9;line-height:1.55;margin:8px 0 13px}
 .cms-release-actions,.cms-playlist-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.cms-release-audio{width:100%;max-width:22rem;min-width:0}
 .cms-release-listen,.cms-playlist-actions button{
  display:inline-flex;align-items:center;gap:9px;min-height:44px;background:#e7c890;color:#182641;
  font:700 .84rem -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;

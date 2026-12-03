@@ -330,7 +330,9 @@
      (' '+first.className+' ').indexOf(' spotify-embed-viewport ')>=0&&
      first.firstChild&&first.firstChild.tagName==='iframe');
  }
+ var activeReleaseAudio=null;
  function pauseOtherEmbeds(){
+   if(activeReleaseAudio)activeReleaseAudio.pause();
    if(window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.closeActive)window.VELAR_PUBLIC_SONGS.closeActive();
    // Remove any previous external embed instead of starting parallel players.
    // Cross-origin APIs must not be used to simulate streams or playback.
@@ -654,7 +656,26 @@
      expand.onclick=function(){pauseOtherEmbeds();empty(player);listen.setAttribute('aria-pressed','false');showLegacyVideoModal(media,item.title);};
      actions.appendChild(expand);
    }
-   var external=item.url||item.mediaUrl;
+   if(item.mediaProvider==='mp3'){
+     var source=window.VMM_LANDING_SCHEMA.releaseMediaUrl(item.mediaUrl,'mp3');
+     if(source){
+       var audio=create('audio','cms-release-audio'),audioError;
+       audio.controls=true;audio.preload='none';
+       audio.setAttribute('aria-label','Слушать релиз: '+item.title);
+       audio.addEventListener('play',function(){
+         if(activeReleaseAudio!==audio)pauseOtherEmbeds();
+         activeReleaseAudio=audio;
+       });
+       audio.addEventListener('error',function(){
+         if(audioError)return;
+         audioError=create('p','cms-release-description','Аудио недоступно. Попробуй позже.');
+         actions.appendChild(audioError);
+       });
+       audio.src=source;
+       actions.appendChild(audio);
+     }
+   }
+   var external=item.url||(item.mediaProvider!=='mp3'?item.mediaUrl:'');
    if(external&&!isVideo){
      var link=create('a','cms-card-link','На музыкальной площадке');
      link.href=external;link.rel='noopener noreferrer';link.target='_blank';actions.appendChild(link);
