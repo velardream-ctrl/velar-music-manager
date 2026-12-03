@@ -16,6 +16,10 @@ delete previous.content.hero.featuredPlaylist;
 delete previous.content.hero.crystalJourney;
 
 (async()=>{
+ const uploadUrl='https://audio.velardream.com/release-audio/studio-'+'1'.repeat(32)+'.mp3';
+ let storageUsed=9000000000;
+ let uploaded=false;
+ let removed=false;
  const engine=process.env.RUN205_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch();
  try {
@@ -24,6 +28,19 @@ delete previous.content.hero.crystalJourney;
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const url=route.request().url();
+   if(url.startsWith('https://audio.velardream.com/api/files')){
+    const request=route.request();
+    const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,content-type,x-file-name',
+      'access-control-allow-methods':'GET,POST,DELETE,OPTIONS'};
+    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+    assert.equal(request.headers().authorization,'Bearer fixture-id-token');
+    if(request.method()==='POST')uploaded=true;
+    if(request.method()==='DELETE')removed=true;
+    const files=uploaded&&!removed?[{key:uploadUrl.split('/').pop(),name:'Joulun valo.mp3',url:uploadUrl,size:silentMp3.length,published:false}]:[];
+    return route.fulfill({status:request.method()==='POST'?201:200,headers,json:{
+     files,used:storageUsed,limit:9000000000,warning:8000000000,url:uploadUrl,deleted:removed
+    }});
+   }
    if(url===origin+releasePath){
     const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
     const start=range?Number(range[1]):0;
@@ -41,7 +58,7 @@ delete previous.content.hero.crystalJourney;
    if(location.origin!==origin)return;
    if(!localStorage.getItem('vmm_public_pages/landing'))localStorage.setItem('vmm_public_pages/landing',JSON.stringify(previous));
    const read=key=>({exists:localStorage.getItem(key)!==null,data:()=>JSON.parse(localStorage.getItem(key))});
-   const user=admin?{uid:'fixture-owner',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
+   const user=admin?{uid:'fixture-owner',getIdToken:async()=> 'fixture-id-token',emailVerified:true,providerData:[{providerId:'google.com'}]}:null;
    const db={
     collection(name){return {
      limit(){return {get:async()=>({forEach(fn){
@@ -180,10 +197,25 @@ delete previous.content.hero.crystalJourney;
  await release.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
  await studio.getByRole('button',{name:'+ Добавить релиз',exact:true}).click();
  const second=studio.locator('.landing-card').last();
+ const firstSummary=studio.getByRole('button',{name:/Релиз 1 · Jouluyö/});
+ const secondSummary=second.locator('.landing-release-summary');
+ assert.equal(await firstSummary.getAttribute('aria-expanded'),'false');
+ assert.equal(await secondSummary.getAttribute('aria-expanded'),'true');
+ assert.equal(await second.getByLabel('Название релиза').evaluate(el=>el===document.activeElement),true);
  await second.getByLabel('Название релиза').fill('Joulun valo');
  await second.getByLabel('Источник воспроизведения').selectOption('mp3');
  await second.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
  await second.getByLabel('Показывать эту карточку на главной',{exact:true}).check();
+ assert.match(await secondSummary.textContent(),/Релиз 2 · Joulun valo.*Показ включён/);
+ await firstSummary.click();
+ assert.equal(await secondSummary.getAttribute('aria-expanded'),'false');
+ assert.equal(await studio.locator('.landing-release-fields:not([hidden])').count(),1);
+ assert.equal(await release.getByLabel(/Путь к опубликованному файлу/).inputValue(),releasePath);
+ await firstSummary.press('Enter');
+ assert.equal(await studio.locator('.landing-release-fields:not([hidden])').count(),0);
+ await secondSummary.click();
+ assert.equal(await second.getByLabel('Название релиза').inputValue(),'Joulun valo');
+ console.log('PASS release accordion summaries, focus, keyboard collapse and edits preserved across switching.');
  await save();
  await studio.locator('#landing-publish').click();
  const firstCard=published.locator('.cms-release-card').filter({has:published.getByRole('heading',{name:'Jouluyö',exact:true})});
@@ -221,6 +253,24 @@ delete previous.content.hero.crystalJourney;
  assert.ok(await secondAudio.evaluate(a=>a.currentTime>=a.duration*.45));
  await secondCard.getByRole('button',{name:'Пауза: Joulun valo'}).click();
  assert.equal(await secondAudio.evaluate(a=>a.paused),true);
+ const fileInput=second.getByLabel('Выбрать MP3 (до 25 МБ)');
+ const upload=second.getByRole('button',{name:'Загрузить MP3',exact:true});
+ await fileInput.setInputFiles({name:'Joulun valo.mp3',mimeType:'audio/mpeg',buffer:silentMp3});
+ await second.getByText(/Лимит достигнут/).waitFor();
+ assert.equal(await upload.isDisabled(),true);
+ storageUsed=8100000000;
+ await fileInput.setInputFiles({name:'Joulun valo.mp3',mimeType:'audio/mpeg',buffer:silentMp3});
+ await second.getByText(/Места осталось мало/).waitFor();
+ assert.equal(await upload.isEnabled(),true);
+ await upload.click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('MP3 загружен'));
+ assert.equal(await second.getByLabel(/Путь к опубликованному файлу/).inputValue(),uploadUrl);
+ await studio.getByText('Файлы MP3 и свободное место',{exact:true}).click();
+ await studio.getByRole('button',{name:'Удалить MP3',exact:true}).click();
+ await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('MP3 удалён'));
+ assert.equal(await second.getByLabel(/Путь к опубликованному файлу/).inputValue(),'');
+ assert.equal(removed,true);
+ console.log('PASS direct MP3 upload, warning, cap and deletion in the Studio browser.');
 
  await studio.evaluate(()=>{window.VMM_LANDING.hide();window.VMM_RECORDINGS.open('christmas-track','fi-lyrics');});
  await studio.locator('#vmm-r-file').waitFor({state:'visible'});

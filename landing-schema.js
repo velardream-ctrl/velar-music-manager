@@ -369,6 +369,8 @@
   function releaseMediaUrl(raw,provider){
     if(typeof raw!=='string'||!raw.trim())return '';
     if(provider==='mp3'){
+      var managed=/^https:\/\/audio\.velardream\.com\/release-audio\/studio-[0-9a-f]{32}\.mp3$/.exec(raw.trim());
+      if(managed)return managed[0];
       var audio=/^(?:https:\/\/velardream\.com)?(\/release-audio\/[a-z0-9][a-z0-9_-]{0,119}\.mp3)$/.exec(raw.trim());
       return audio?audio[1]:'';
     }

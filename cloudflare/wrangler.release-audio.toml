@@ -1,0 +1,22 @@
+name = "velardream-release-audio"
+main = "release-audio.mjs"
+compatibility_date = "2026-12-03"
+workers_dev = false
+preview_urls = false
+
+[[r2_buckets]]
+binding = "RELEASE_AUDIO"
+bucket_name = "velardream-release-audio"
+
+[[durable_objects.bindings]]
+name = "RELEASE_AUDIO_WRITES"
+class_name = "ReleaseAudioWrites"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReleaseAudioWrites"]
+
+[[routes]]
+pattern = "audio.velardream.com"
+zone_name = "velardream.com"
+custom_domain = true
