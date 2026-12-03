@@ -1044,6 +1044,8 @@
       var media=releaseMediaUrl(x.mediaUrl||'',provider);
       if(provider==='mp3'){
         if(kind==='video')throw new Error('MP3 можно добавить к музыкальному релизу.');
+        result.mp3View=x.mp3View==='large'?'large':'compact';
+        result.mp3InitiallyOpen=x.mp3InitiallyOpen===true;
         if((x.mediaUrl||result.visible)&&!media)throw new Error('Загрузи публичный MP3 и укажи путь /release-audio/имя.mp3.');
       }
       if(x.mediaUrl&&!media)throw new Error('Релиз: требуется прямая ссылка Spotify на трек/альбом или YouTube на видео.');

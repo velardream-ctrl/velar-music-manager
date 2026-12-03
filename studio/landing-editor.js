@@ -844,6 +844,19 @@
      item.mediaProvider=v;item.mediaUrl='';render();
    });
    if(item.mediaProvider==='mp3'){
+     selectField(parent,'Вид MP3-плеера',[['compact','Компактный'],['large','Большой с обложкой']],
+       item.mp3View||'compact',function(v){item.mp3View=v;});
+     var initial=document.createElement('label');initial.className='landing-checkbox';
+     var check=document.createElement('input');check.type='checkbox';check.checked=item.mp3InitiallyOpen===true;
+     check.onchange=function(){
+       if(this.checked){
+         data.releases.cards.forEach(function(card){card.mp3InitiallyOpen=false;});
+       }
+       item.mp3InitiallyOpen=this.checked;render();
+     };
+     initial.appendChild(check);
+     initial.appendChild(document.createTextNode(' Раскрыть обложку при входе без автозапуска'));
+     parent.appendChild(initial);
      var help=document.createElement('a');
      help.href='https://github.com/velardream-ctrl/velar-music-manager/tree/main/release-audio';
      help.target='_blank';help.rel='noopener noreferrer';
