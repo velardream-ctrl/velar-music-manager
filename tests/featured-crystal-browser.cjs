@@ -305,7 +305,8 @@ delete previous.content.hero.crystalJourney;
   ['Desktop '+engine.name(), {viewport:{width:1440,height:900}}],
   ['iPhone 11 UA / viewport',devices['iPhone 11']],
   ['Modern iPad UA / viewport',devices['iPad Pro 11']],
-  ['Legacy iPad Safari 12 UA / viewport',{...devices['iPad (gen 7)'],viewport:{width:768,height:1024},userAgent:'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1'}]
+  ['Legacy iPad Safari 12 UA / viewport',{...devices['iPad (gen 7)'],viewport:{width:768,height:1024},userAgent:'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1'}],
+  ['Legacy iPad 3 iOS 9 UA / viewport',{viewport:{width:768,height:1024},deviceScaleFactor:2,hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X) AppleWebKit/601.1.46 (KHTML, like Gecko) Version/9.0 Mobile/13G36 Safari/601.1'}]
  ];
  for(const [name,opts] of profiles){
   const c=await setup(opts);const p=await c.newPage();observe(p);await p.goto(origin);
