@@ -2,6 +2,8 @@ const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const origin='http://127.0.0.1:8705';
+const releasePath='/release-audio/jouluyo.mp3';
+const silentMp3=Buffer.from(fs.readFileSync('tests/silent-release-fixture.mp3.base64','utf8'),'base64');
 const vm=require('node:vm');
 const schemaContext={window:{}};
 vm.runInNewContext(fs.readFileSync('landing-schema.js','utf8'),schemaContext);
@@ -21,6 +23,14 @@ delete previous.content.hero.crystalJourney;
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('**/*',route=>{
    const url=route.request().url();
+   if(url===origin+releasePath){
+    const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
+    const start=range?Number(range[1]):0;
+    const end=range&&range[2]?Math.min(Number(range[2]),silentMp3.length-1):silentMp3.length-1;
+    const headers={'accept-ranges':'bytes','content-type':'audio/mpeg'};
+    if(range)headers['content-range']='bytes '+start+'-'+end+'/'+silentMp3.length;
+    return route.fulfill({status:range?206:200,headers,body:silentMp3.subarray(start,end+1)});
+   }
    if(url.startsWith(origin)||url.startsWith('blob:'+origin+'/'))return route.continue();
    if(url.includes('open.spotify.com/embed'))return route.fulfill({body:'<p>Spotify fixture</p>',contentType:'text/html'});
    if(url.includes('gstatic.com/firebasejs')||url.includes('googleapis.com')||url.includes('fonts.gstatic.com')||url.includes('youtube'))return route.fulfill({body:'',contentType:route.request().resourceType()==='script'?'application/javascript':'text/plain'});
@@ -158,9 +168,8 @@ delete previous.content.hero.crystalJourney;
  await studio.getByLabel('Песни в каталоге').selectOption('unreleased');
  await studio.getByRole('button',{name:'+ Выбрать релиз',exact:true}).click();
  const release=studio.locator('.landing-card').filter({has:studio.getByLabel('Источник воспроизведения')}).last();
- const path='/release-audio/jouluyo.mp3';
- await release.getByLabel(/Путь к опубликованному файлу/).fill(path);
- assert.equal(await release.getByLabel('Предпрослушивание публичного MP3').getAttribute('src'),path);
+ await release.getByLabel(/Путь к опубликованному файлу/).fill(releasePath);
+ assert.equal(await release.getByLabel('Предпрослушивание публичного MP3').getAttribute('src'),releasePath);
  await save();
  await studio.locator('#landing-publish').click();
  await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('Опубликовано!'));
@@ -170,7 +179,20 @@ delete previous.content.hero.crystalJourney;
  await studio.locator('#landing-publish').click();
  const player=published.getByLabel('Слушать релиз: Jouluyö');
  await player.waitFor({state:'attached'});
- assert.deepEqual(await player.evaluate(a=>[a.getAttribute('src'),a.controls,a.preload,a.autoplay]),[path,true,'none',false]);
+ assert.deepEqual(await player.evaluate(a=>[a.getAttribute('src'),a.controls,a.preload,a.autoplay]),[releasePath,true,'none',false]);
+ await player.evaluate(audio=>{
+  const play=document.createElement('button');
+  play.textContent='Start fixture playback';
+  audio.before(play);
+  play.addEventListener('click',()=>audio.play().then(
+   ()=>{audio.dataset.playback='started';},
+   error=>{audio.dataset.playback=error.name;}
+  ));
+ });
+ await published.getByRole('button',{name:'Start fixture playback'}).click();
+ await published.waitForFunction(()=>document.querySelector('.cms-release-audio')?.dataset.playback);
+ assert.equal(await player.getAttribute('data-playback'),'started');
+
  await studio.evaluate(()=>{window.VMM_LANDING.hide();window.VMM_RECORDINGS.open('christmas-track','fi-lyrics');});
  await studio.locator('#vmm-r-file').waitFor({state:'visible'});
  assert.equal(await studio.locator('#vmm-r-song-title').textContent(),'Jouluyö');
