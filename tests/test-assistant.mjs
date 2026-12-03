@@ -95,7 +95,7 @@ assert.match(css,/\.velar-assistant-suggestion\{min-height:28px;padding:2px 7px/
 assert.match(css,/\.velar-assistant-privacy\{padding:1px 7px 3px/);
 assert.match(css,/\.velar-assistant-header-note\{display:none\}/);
 assert.match(css,/\.velar-assistant-input\{height:36px;padding:6px 8px;font-size:16px\}/);
-assert.match(sw,/CACHE_PREFIX \+ 'v104'/);
+assert.match(sw,/CACHE_PREFIX \+ 'v105'/);
 assert.match(html,/style\.css\?v=89&consent=190/);
 assert.ok(code.includes("querySelector('.velar-assistant-launch')"));
 

@@ -1041,14 +1041,26 @@
       if(spotlight!=='none'&&spotlight!=='music'&&spotlight!=='video')
         throw new Error('Главная витрина: выбери музыка, видео или без выделения.');
       var provider=x.mediaProvider||'';
-      if(provider!==''&&provider!=='spotify'&&provider!=='youtube'&&provider!=='mp3')
-        throw new Error('Плеер релиза: выбери Spotify, YouTube или публичный MP3.');
+      if(provider!==''&&provider!=='spotify'&&provider!=='youtube'&&provider!=='mp3'&&provider!=='platforms')
+        throw new Error('Плеер релиза: выбери музыкальную площадку, ссылки на площадки или публичный MP3.');
       var media=releaseMediaUrl(x.mediaUrl||'',provider);
       if(provider==='mp3'){
         if(kind==='video')throw new Error('MP3 можно добавить к музыкальному релизу.');
         result.mp3View=x.mp3View==='large'?'large':'compact';
         result.mp3InitiallyOpen=x.mp3InitiallyOpen===true;
         if((x.mediaUrl||result.visible)&&!media)throw new Error('Загрузи публичный MP3 и укажи путь /release-audio/имя.mp3.');
+      }
+      if(provider==='platforms'){
+        var links=x.platformLinks||{},cleanLinks={};
+        ['spotify','youtube','appleMusic'].forEach(function(platform){
+          if(!links[platform])return;
+          var link=releaseMediaUrl(links[platform],platform);
+          if(!link)throw new Error('Релиз «'+title+'»: проверь прямую ссылку '+platform+'.');
+          cleanLinks[platform]=link;
+        });
+        if(result.visible&&!Object.keys(cleanLinks).length)
+          throw new Error('Добавь хотя бы одну официальную ссылку, чтобы показать релиз.');
+        result.platformLinks=cleanLinks;
       }
       if(x.mediaUrl&&!media)throw new Error('Релиз: требуется прямая ссылка Spotify на трек/альбом или YouTube на видео.');
       if(kind==='video'&&provider==='spotify'&&media)
@@ -1291,6 +1303,17 @@
     }
     collect(data.artists.cards,true);
     [data.genres.entries,data.genres.topics.entries,data.genres.languages.entries,data.albums.entries].forEach(function(rows){collect(rows,false);});
+    collect(data.releases.cards.filter(function(row){return row.kind==='single'&&row.mediaProvider==='platforms';}).map(function(row){
+      var track={title:row.title,artist:row.subtitle},index=0,links=row.platformLinks||{};
+      ['spotify','youtube','appleMusic'].forEach(function(provider){
+        var url=songUrl(links[provider],provider);
+        if(!url)return;
+        var prefix=['','alternate','third'][index++];
+        track[prefix?prefix+'Provider':'provider']=provider;
+        track[prefix?prefix+'Url':'url']=url;
+      });
+      return {visible:row.visible,tracks:[track]};
+    }),false);
     return songs;
   }
   function featuredSourceGroups(data,source){
