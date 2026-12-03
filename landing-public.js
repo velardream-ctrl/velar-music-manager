@@ -657,7 +657,8 @@
    index=typeof index==='number'?index:0;
    var isVideo=item.kind==='video',isMp3=item.mediaProvider==='mp3';
    var card=create('article','cms-release-card'+(feature?' cms-release-card--featured':'')+(isMp3?' cms-release-card--mp3':''));
-   card.setAttribute('data-song-url',item.mediaUrl||'');
+   var platformLinks=item.platformLinks||{};
+   card.setAttribute('data-song-url',item.mediaUrl||platformLinks.spotify||platformLinks.youtube||platformLinks.appleMusic||'');
    var art=create('div','cms-release-art'+(isVideo?' cms-release-art--video':''));
    if(isMp3)art.className='cms-mp3-cover cms-mp3-cover--'+item.mp3View;
    if(item.imageData||item.imageUrl){
@@ -709,7 +710,8 @@
    copy.appendChild(create('span','cms-release-type',isVideo?'Видеоклип':item.kind==='album'?'Альбом':'Сингл'));
    copy.appendChild(create('h3','',item.title));
    if(item.subtitle)copy.appendChild(create('p','cms-release-artist',item.subtitle));
-   var description=item.description||stories[item.mediaUrl]||stories[item.url];
+   var description=item.description||stories[item.mediaUrl]||stories[item.url]||
+     stories[platformLinks.spotify]||stories[platformLinks.youtube]||stories[platformLinks.appleMusic];
    if(description)copy.appendChild(create('p','cms-release-description',description));
    var actions=create('div','cms-release-actions'),media=officialEmbed(item.mediaUrl,item.mediaProvider,'release');
    var player=create('div','cms-release-player');
@@ -766,7 +768,15 @@
      var source=window.VMM_LANDING_SCHEMA.releaseMediaUrl(item.mediaUrl,'mp3');
      if(source)releaseAudio(item,source,art,actions,initiallyOpen);
    }
-   var external=item.url||(item.mediaProvider!=='mp3'?item.mediaUrl:'');
+   if(item.mediaProvider==='platforms'){
+     [['spotify','Spotify'],['youtube','YouTube'],['appleMusic','Apple Music']].forEach(function(pair){
+       var url=window.VMM_LANDING_SCHEMA.releaseMediaUrl(platformLinks[pair[0]],pair[0]);
+       if(!url)return;
+       var link=create('a','cms-card-link',pair[1]);
+       link.href=url;link.rel='noopener noreferrer';link.target='_blank';actions.appendChild(link);
+     });
+   }
+   var external=item.mediaProvider==='platforms'?'':item.url||(item.mediaProvider!=='mp3'?item.mediaUrl:'');
    if(external&&!isVideo){
      var link=create('a','cms-card-link','На музыкальной площадке');
      link.href=external;link.rel='noopener noreferrer';link.target='_blank';actions.appendChild(link);

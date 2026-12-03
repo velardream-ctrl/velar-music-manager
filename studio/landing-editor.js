@@ -942,12 +942,28 @@
      });
    selectField(parent,'Главная витрина',[['none','В общем каталоге'],['music','Крупный музыкальный релиз'],
      ['video','Крупная видеопремьера']],item.spotlight||'none',function(v){item.spotlight=v;});
-   var providers=[['','Без встроенного плеера'],['spotify','Spotify'],['youtube','YouTube']];
+   var providers=[['','Без встроенного плеера'],['spotify','Spotify'],['youtube','YouTube'],
+     ['platforms','Ссылки на площадки (официальный релиз)']];
    if(item.kind!=='video')providers.push(['mp3','Публичный MP3']);
    selectField(parent,'Источник воспроизведения',providers,item.mediaProvider||'',function(v){
+     if(v==='platforms'){
+       var previous=item.mediaProvider;
+       if(previous==='spotify'||previous==='youtube'){
+         item.platformLinks=item.platformLinks||{};
+         if(!item.platformLinks[previous])item.platformLinks[previous]=item.mediaUrl;
+       }
+     }
      item.mediaProvider=v;item.mediaUrl='';render();
    });
-   if(item.mediaProvider==='mp3'){
+   if(item.mediaProvider==='platforms'){
+     ['Spotify','YouTube','Apple Music'].forEach(function(label,i){
+       var platform=['spotify','youtube','appleMusic'][i];
+       field(parent,'Ссылка '+label,(item.platformLinks||{})[platform]||'',function(v){
+         if(!item.platformLinks)item.platformLinks={};
+         item.platformLinks[platform]=v;
+       });
+     });
+   }else if(item.mediaProvider==='mp3'){
      selectField(parent,'Вид MP3-плеера',[['compact','Компактный'],['large','Большой с обложкой']],
        item.mp3View||'compact',function(v){item.mp3View=v;});
      var initial=document.createElement('label');initial.className='landing-checkbox';
@@ -995,6 +1011,8 @@
  function releaseCatalogPicker(parent){
    var wrap=document.createElement('section');wrap.className='landing-release-picker';
    heading(wrap,'Добавить из каталога','Выбери официально выпущенную песню со ссылкой или неопубликованную песню для публичного MP3.');
+   var newMp3=button('Добавить MP3 без каталога',newMp3Release,'landing-add');
+   wrap.appendChild(newMp3);
    if(!catalogLoaded){
      var msg=document.createElement('p');msg.className='sync-note';
      msg.textContent=catalogLoading?'Читаем каталог…':catalogError?catalogError:'Подключи защищённый каталог.';
@@ -1050,6 +1068,7 @@
      });
      choices.value='';choices.disabled=count===0;
      if(!count)prompt.textContent=q?'Песни не найдены':'В списке пока нет песен';
+     newMp3.hidden=!releaseCatalogUnpublished;
      emptyNote.hidden=!!count;
      emptyNote.textContent=releaseCatalogUnpublished?'Можно создать новый MP3-релиз без записи в каталоге.':'Уточни поиск или выбери другой список.';
      updateSources();
@@ -2847,6 +2866,11 @@
    details.appendChild(add);
    card.appendChild(details);
  }
+ function newMp3Release(){
+   if(data.releases.cards.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
+   var item=API.blankCard();item.mediaProvider='mp3';item.kind='single';
+   addReleaseCard(item);
+ }
  function addReleaseCard(item){
    data.releases.cards.push(item);
    openRelease=item;render();
@@ -2856,11 +2880,7 @@
  function cardFields(parent,key){
    var releases=key==='releases',list=data[key].cards;
    if(releases){
-     parent.appendChild(button('+ Новый MP3-релиз',function(){
-       if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
-       var item=API.blankCard();item.mediaProvider='mp3';item.kind='single';
-       addReleaseCard(item);
-     },'landing-add'));
+     parent.appendChild(button('+ Новый MP3-релиз',newMp3Release,'landing-add'));
      parent.appendChild(button('+ Добавить релиз',function(){
        if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
        addReleaseCard(API.blankCard());

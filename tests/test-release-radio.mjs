@@ -61,6 +61,16 @@ for(const key of ['lyrics','driveFileId','catalogId'])assert.equal(normalizeMp3(
 assert.equal(normalizeMp3({visible:false,mediaUrl:''}).mediaUrl,'');
 assert.throws(()=>normalizeMp3({mediaUrl:''}),/публичный MP3/);
 assert.throws(()=>normalizeMp3({kind:'video'}),/музыкальному релизу/);
+const platformCard=normalizeMp3({mediaProvider:'platforms',mediaUrl:'',platformLinks:{
+ spotify:'https://open.spotify.com/track/0123456789ABCDEFGHIJKL',
+ youtube:'https://youtu.be/ABCDEFGHIjk',appleMusic:'https://music.apple.com/fi/song/joulun-valo/123456789',
+ private:'https://example.com/private'
+}});
+assert.deepEqual(Object.keys(platformCard.platformLinks),['spotify','youtube','appleMusic']);
+assert.equal(platformCard.platformLinks.youtube,'https://www.youtube.com/watch?v=ABCDEFGHIjk');
+assert.throws(()=>normalizeMp3({mediaProvider:'platforms',mediaUrl:'',platformLinks:{}}),/официальную ссылку/);
+assert.throws(()=>normalizeMp3({mediaProvider:'platforms',mediaUrl:'',platformLinks:{appleMusic:'https://example.com/audio'}}),/прямую ссылку/);
+
 const map={};
 function el(tag='div'){
  const n={tagName:tag,children:[],className:'',textContent:'',style:{},attributes:{},
@@ -296,8 +306,8 @@ assert.match(css,/\.velar-radio--bubble/);
 assert.match(css,/min-height:200px/);
 assert.match(html,/universe\.js\?v=7/);
 assert.match(html,/style\.css\?v=89/);
-assert.match(sw,/CACHE_PREFIX \+ 'v104'/);
-assert.match(sw,/STUDIO_PREFIX\+'v69'/);
+assert.match(sw,/CACHE_PREFIX \+ 'v105'/);
+assert.match(sw,/STUDIO_PREFIX\+'v70'/);
 assert.match(admin,/function releaseCatalogPicker/);
 assert.match(admin,/function playAndFollowEditor/);
 console.log('PASS: RUN-069/070 safe releases, Spotify playlists, subscribers, opt-in radio, one active iframe and lazy 2.5D universe');
