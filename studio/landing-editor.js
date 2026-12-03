@@ -13,6 +13,7 @@
 
  if(!root||!API)return;
  var tab='hero',data=API.defaults(),baseline='',published=null;
+ var openRelease=null;
  var uid='',db=null,loaded=false,busy=false,draftRev=0,publishedRev=0,loadGeneration=0;
  var catalogArtists=[],catalogLoaded=false,catalogLoading=false,catalogError='';
  var linksAudit=null,linksAuditSignature='',linksAuditLoading=false;
@@ -946,7 +947,7 @@
      item.title=row.title;item.subtitle=row.artist;item.kind=provider==='youtube'?'video':'single';
      item.mediaProvider=provider;item.mediaUrl=url;item.url=url;item.spotlight='none';
      item.visible=false;
-     data.releases.cards.push(item);render();
+     addReleaseCard(item);
      info('Релиз добавлен в черновик (пока скрыт). Проверь тип, обложку и отметь «Показывать».');
    },'landing-add'));
    parent.appendChild(wrap);
@@ -2722,11 +2723,54 @@
    details.appendChild(add);
    card.appendChild(details);
  }
+ function addReleaseCard(item){
+   data.releases.cards.push(item);
+   openRelease=item;render();
+   var title=id('landing-release-title-'+(data.releases.cards.length-1));
+   if(title&&title.focus)title.focus();
+ }
  function cardFields(parent,key){
-   var list=data[key].cards,wrap=document.createElement('div');wrap.className='landing-cards';parent.appendChild(wrap);
+   var releases=key==='releases',list=data[key].cards;
+   if(releases){
+     parent.appendChild(button('+ Добавить релиз',function(){
+       if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
+       addReleaseCard(API.blankCard());
+     },'landing-add'));
+   }
+   var wrap=document.createElement('div');wrap.className='landing-cards';parent.appendChild(wrap);
+   var closeCurrent=null;
    list.forEach(function(item,index){
-     var card=document.createElement('section');card.className='landing-card';
-     heading(card,(key==='artists'?'Артист ':'Релиз ')+(index+1));
+     var row=document.createElement('section');row.className='landing-card';
+     var card=row,updateSummary=function(){};
+     if(releases){
+       row.className+=' landing-release-row';
+       var summary=button('',function(){
+         if(openRelease===item){setOpen(false);closeCurrent=null;return;}
+         if(closeCurrent)closeCurrent(false);
+         setOpen(true);closeCurrent=setOpen;
+       },'landing-release-summary');
+       var name=document.createElement('span');
+       var status=document.createElement('span');status.className='landing-release-summary-status';
+       summary.appendChild(name);summary.appendChild(status);row.appendChild(summary);
+       card=document.createElement('div');card.className='landing-release-fields';
+       card.id='landing-release-fields-'+index;
+       summary.setAttribute('aria-controls',card.id);
+       var setOpen=function(open){
+         openRelease=open?item:null;
+         card.hidden=!open;summary.setAttribute('aria-expanded',open?'true':'false');
+         var audio=card.querySelector('audio');
+         if(!open&&audio)audio.pause();
+       };
+       updateSummary=function(){
+         name.textContent='Релиз '+(index+1)+' · '+(String(item.title||'').trim()||'Без названия');
+         status.textContent=(String(item.subtitle||'').trim()?item.subtitle+' · ':'')+
+           (item.visible?'Показ включён':'Скрыт');
+       };
+       updateSummary();row.appendChild(card);
+       card.hidden=openRelease!==item;
+       summary.setAttribute('aria-expanded',card.hidden?'false':'true');
+       if(!card.hidden)closeCurrent=setOpen;
+     }else heading(card,'Артист '+(index+1));
      if(key==='artists'&&item.artistId){
        var candidate=window.VMM_ARTIST_CHOICES&&window.VMM_ARTIST_CHOICES.byId(artistOptions(),item.artistId);
        var linkInfo=document.createElement('p');linkInfo.className='sync-note landing-artist-source';
@@ -2744,12 +2788,15 @@
      var down=button('↓ Ниже',function(){if(index===list.length-1)return;var x=list.splice(index,1)[0];list.splice(index+1,0,x);render();});
      var remove=button('Удалить карточку',function(){
        if(!window.confirm('Удалить эту карточку из черновика? Опубликованная страница не изменится до публикации.'))return;
+       if(openRelease===item)openRelease=null;
        list.splice(index,1);render();
      },'landing-danger');
      up.disabled=index===0;down.disabled=index===list.length-1;
      tools.appendChild(up);tools.appendChild(down);tools.appendChild(remove);card.appendChild(tools);
-     field(card,key==='artists'?'Имя / название артиста':'Название релиза',item.title,function(v){item.title=v;});
-     field(card,key==='artists'?'Роль / стиль':'Исполнитель',item.subtitle,function(v){item.subtitle=v;});
+     var titleInput=field(card,key==='artists'?'Имя / название артиста':'Название релиза',item.title,
+       function(v){item.title=v;updateSummary();});
+     if(releases)titleInput.id='landing-release-title-'+index;
+     field(card,key==='artists'?'Роль / стиль':'Исполнитель',item.subtitle,function(v){item.subtitle=v;updateSummary();});
      field(card,'Краткое публичное описание',item.description,function(v){item.description=v;},true);
      field(card,'Публичная HTTPS-ссылка (профиль, Spotify, YouTube…) — необязательно',item.url,function(v){item.url=v;});
      if(key==='artists'){
@@ -2758,7 +2805,7 @@
      }else {field(card,'HTTPS-ссылка на публичную обложку — необязательно',item.imageUrl,function(v){item.imageUrl=v;});releaseExtras(card,item);}
      var check=document.createElement('label');check.className='landing-checkbox';
      var checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=item.visible===true;
-     checkbox.onchange=function(){item.visible=this.checked;updateButtons();};
+     checkbox.onchange=function(){item.visible=this.checked;updateSummary();updateButtons();};
      var label=document.createElement('span');label.textContent='Показывать эту карточку на главной';
      check.appendChild(checkbox);check.appendChild(label);card.appendChild(check);
      if(key==='artists'&&item.artistId){
@@ -2770,17 +2817,11 @@
        trackEditor(card,item);
        artistMusicControls(card,item);
      }
-     wrap.appendChild(card);
+     wrap.appendChild(row);
    });
-   if(key==='releases'){
-     releaseCatalogPicker(parent);
-     var add=button('+ Добавить релиз',function(){
-       if(list.length>=12){info('В одном разделе допускается максимум 12 карточек.');return;}
-       list.push(API.blankCard());render();
-     },'landing-add');
-     parent.appendChild(add);
-   }
+   if(releases)releaseCatalogPicker(parent);
  }
+
  function preview(parent){
    heading(parent,'Предварительный просмотр содержания','Это только просмотр черновика; посетители пока видят предыдущую опубликованную версию.');
    var sections=[
@@ -3749,7 +3790,7 @@
    catalogArtists=[];catalogLoaded=false;catalogLoading=false;catalogError='';
    trackLinks={revision:0,overrides:{}};trackLinksLoaded=false;pendingArtistLinks=false;trackEditorArtist='';trackChecked={};trackSearch='';trackSaving=false;
    if(window.VMM_SONG_DISTRIBUTION)window.VMM_SONG_DISTRIBUTION.reset();
-   data=API.defaults();baseline='';published=null;tab='hero';languageEditorCode='';languageCatalogSearch='';languageTrackFilter='';languageCatalogPage=0;topicEditorSlug='';topicCatalogSearch='';topicTrackFilter='';topicCatalogPage=0;genreEditorId='';genreCatalogSearch='';genreTrackFilter='';genreCatalogPage=0;albumCatalogPage=0;hide();updateButtons();
+   data=API.defaults();openRelease=null;baseline='';published=null;tab='hero';languageEditorCode='';languageCatalogSearch='';languageTrackFilter='';languageCatalogPage=0;topicEditorSlug='';topicCatalogSearch='';topicTrackFilter='';topicCatalogPage=0;genreEditorId='';genreCatalogSearch='';genreTrackFilter='';genreCatalogPage=0;albumCatalogPage=0;hide();updateButtons();
  }
  var nav=document.querySelectorAll('#landing-tabs [data-landing-tab]');
  for(var i=0;i<nav.length;i++)nav[i].onclick=function(){

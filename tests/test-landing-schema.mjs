@@ -56,7 +56,7 @@ const clean=JSON.stringify(api.normalize(privateObject));
 assert.doesNotMatch(clean,/secretToken|не публиковать/);
 assert.match(html,/landing-public\.js\?v=65/);
 assert.match(html,/landing-schema\.js\?v=36/);
-assert.match(studio,/landing-editor\.js\?v=51/);
+assert.match(studio,/landing-editor\.js\?v=52/);
 assert.match(studio,/data-panel="landing"/);
 assert.match(studio,/data-landing-tab="universe"/);
 assert.match(studio,/data-landing-tab="languages"/);
