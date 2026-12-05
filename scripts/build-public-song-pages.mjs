@@ -141,7 +141,7 @@ for (const row of featured) {
         ${playerButton}
         <h2>История песни</h2>
         <p class="story">${esc(row.description)}</p>
-        ${lyrics?`<details id="lyrics" class="story-lyrics"><summary>Показать текст песни</summary><div>${esc(lyrics.trim())}</div></details>`:''}
+        <div id="story-text-slot">${lyrics?`<details id="lyrics" class="story-lyrics"><summary>Показать текст песни</summary><div>${esc(lyrics.trim())}</div></details>`:''}</div>
         <h2>Где послушать</h2><ul class="links">${links}</ul>
       </div>
     </div>
