@@ -419,6 +419,15 @@
    ['play','pause','ended','loadedmetadata','durationchange','timeupdate','seeked'].forEach(function(event){
      audio.addEventListener(event,update);
    });
+   var reportedStart=false;
+   audio.addEventListener('playing',function(){
+     if(!reportedStart&&window.VMM_ANALYTICS){
+       reportedStart=window.VMM_ANALYTICS.record('mp3_play_start',{
+         section:'releases',provider:'mp3',title:item.title,artist:item.artist
+       });
+     }
+   });
+   audio.addEventListener('ended',function(){reportedStart=false;});
    audio.addEventListener('error',function(){error.hidden=false;update();});
    widget.appendChild(play);widget.appendChild(timeline);widget.appendChild(toggle);
    widget.appendChild(audio);widget.appendChild(error);actions.appendChild(widget);

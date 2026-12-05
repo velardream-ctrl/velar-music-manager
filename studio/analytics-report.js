@@ -11,6 +11,7 @@
   var scope = 'https://www.googleapis.com/auth/analytics.readonly';
   var token = '', owner = '', revision = 0;
   var events = {
+    velar_mp3_start:'Запуски MP3',
     velar_youtube_start:'Запуски YouTube',
     velar_player_open:'Открытия плеера',
     velar_radio_open:'Открытия радио',
@@ -80,6 +81,13 @@
     table('Итоги', ['Посетители','Сеансы','Просмотры'], reportRows(reports[0],function (_, metrics) { return metrics.map(count); }));
     table('По дням', ['Дата','Сеансы','Просмотры'], reportRows(reports[1],function (d,m) { return [date(d[0]),count(m[0]),count(m[1])]; }));
     table('Страницы', ['Путь','Просмотры'], reportRows(reports[2],function (d,m) { return [d[0],count(m[0])]; }));
+    table('Страны', ['Страна','Сеансы'], reportRows(reports[4],function (d,m) { return [d[0],count(m[0])]; }));
+    table('Города', ['Город','Страна','Сеансы'], reportRows(reports[5],function (d,m) { return [d[0],d[1],count(m[0])]; }));
+    if (reports[6]) {
+      table('Запуски по песням', ['Песня','Плеер','Запуски'], reportRows(reports[6],function (d,m) { return [d[0],events[d[1]],count(m[0])]; }));
+    } else {
+      text(output,'p','Рейтинг песен недоступен. Проверь, что в GA4 создан специальный параметр события song_title.');
+    }
     table('Музыкальные события', ['Событие','Количество'], reportRows(reports[3],function (d,m) { return [events[d[0]] || d[0],count(m[0])]; }));
   }
 
@@ -91,7 +99,16 @@
       request(id,days,['eventName'],['eventCount'],{
         dimensionFilter:{filter:{fieldName:'eventName',inListFilter:{values:Object.keys(events)}}},
         orderBys:[{metric:{metricName:'eventCount'},desc:true}]
-      },accessToken)
+      },accessToken),
+      request(id,days,['country'],['sessions'],{orderBys:[{metric:{metricName:'sessions'},desc:true}]},accessToken),
+      request(id,days,['city','country'],['sessions'],{orderBys:[{metric:{metricName:'sessions'},desc:true}]},accessToken),
+      request(id,days,['customEvent:song_title','eventName'],['eventCount'],{
+        dimensionFilter:{andGroup:{expressions:[
+          {filter:{fieldName:'eventName',inListFilter:{values:['velar_mp3_start','velar_youtube_start']}}},
+          {notExpression:{filter:{fieldName:'customEvent:song_title',inListFilter:{values:['(not set)','']}}}}
+        ]}},
+        orderBys:[{metric:{metricName:'eventCount'},desc:true}]
+      },accessToken).catch(function () { return null; })
     ]);
   }
 
