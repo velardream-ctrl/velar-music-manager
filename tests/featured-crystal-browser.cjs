@@ -110,6 +110,10 @@ delete previous.content.hero.crystalJourney;
  await catalog.locator('#catalog-results a').first().waitFor();
  await catalog.goto(origin+'/songs/lyubov/');
  assert.equal(await catalog.locator('h1').textContent(),'Любовь');
+ assert.equal(await catalog.locator('#story-player iframe').count(),0);
+ await catalog.getByRole('button',{name:'Открыть плеер Spotify'}).click();
+ assert.match(await catalog.locator('#story-player iframe').getAttribute('src'),/open\.spotify\.com\/embed\/track\/3u4nP80fuKrYdfpM7AipMK/);
+ assert.equal(await catalog.locator('#lyrics').count(),0);
  await catalog.waitForFunction(()=>document.querySelector('.song-cover').naturalWidth===300);
  assert.ok(await catalog.evaluate(()=>{
   const cover=document.querySelector('.song-cover').getBoundingClientRect();
@@ -151,7 +155,7 @@ delete previous.content.hero.crystalJourney;
    snapshot.content.hero.skin='compact';
    snapshot.content.hero.songStories.mode='showcase';
    snapshot.content.genres.entries=[{id:'pop',label:'Поп',visible:true,tracks:[{
-    title:'Любовь',artist:'Velar',provider:'spotify',url:'https://open.spotify.com/track/0123456789ABCDEFGHIJKL'
+    title:'Любовь',artist:'Velar',provider:'spotify',url:'https://open.spotify.com/track/3u4nP80fuKrYdfpM7AipMK'
    }]}];
    snapshot.content.hero.sectionOrder=['artists','releases','genres','languages','about','topics','playlists','albums','universe','song-stories'];
    return window.VMM_PUBLIC_LANDING.render(snapshot.content);
@@ -163,6 +167,15 @@ delete previous.content.hero.crystalJourney;
    await activate(home.locator('.site-nav a[href="'+hash+'"]'));
    await visibleHeading(hash);
   }
+  await activate(home.locator('.site-nav a[href="#song-stories"]'));
+  await home.evaluate(()=>window.VELAR_STORIES.open('Любовь'));
+  const storyLink=home.locator('#song-stories-host a.story-page-link[href="/songs/lyubov/"]');
+  await storyLink.waitFor();
+  assert.match(await storyLink.locator('../..').locator('img').getAttribute('src'),/spotify-3u4nP80fuKrYdfpM7AipMK/);
+  await activate(storyLink);
+  await home.waitForURL(origin+'/songs/lyubov/');
+  assert.equal(await home.locator('h1').textContent(),'Любовь');
+  await home.goto(origin+'/');
   await activate(home.locator('.site-header a[href="#top"]'));
   await home.waitForFunction(()=>location.hash==='#top'&&scrollY<2);
   for (const path of Object.keys(navRoutes)) {

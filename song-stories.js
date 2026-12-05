@@ -23,7 +23,19 @@
  function button(t,fn,cls){var n=el('button',cls||'story-chip',t);n.type='button';n.onclick=fn;return n;}
  function grouped(rows,key){var counts=Object.create(null);rows.forEach(function(r){r[key].forEach(function(t){counts[t]=(counts[t]||0)+1;});});return counts;}
  function tone(t){return /любов|расстав|имен|ревност/i.test(t)?'rose':/семь|друж|счаст|надеж|празд|верност/i.test(t)?'gold':/космос|природ|груст|путешеств/i.test(t)?'blue':'violet';}
- function card(r){var a=el('article','story-card'),title=el('h3','',r.song.title),meta=el('p','story-meta',[r.song.artist].concat(r.languages,r.genres).filter(Boolean).join(' · ')),desc=el('p','story-description',r.description||'Краткое описание готовится.');a.appendChild(title);a.appendChild(meta);a.appendChild(desc);
+ function addStoryPage(card,title,song){
+   var pages=window.VELAR_STORY_PAGES;
+   if(!pages)return;
+   var page=urls(song).map(function(url){return pages[url];}).filter(Boolean)[0];
+   if(!page)return;
+   var link=el('a','story-page-link',title.textContent);
+   link.href=page.href;
+   title.textContent='';title.appendChild(link);
+   var cover=el('img','story-page-cover');
+   cover.src=page.cover;cover.alt='';cover.width=72;cover.height=72;cover.loading='lazy';
+   card.insertBefore(cover,title);
+ }
+ function card(r){var a=el('article','story-card'),title=el('h3','',r.song.title),meta=el('p','story-meta',[r.song.artist].concat(r.languages,r.genres).filter(Boolean).join(' · ')),desc=el('p','story-description',r.description||'Краткое описание готовится.');a.appendChild(title);addStoryPage(a,title,r.song);a.appendChild(meta);a.appendChild(desc);
    var chips=el('div','story-cloud');r.topics.forEach(function(t){var b=button(t,function(){topic=t;query='';page=0;opened=true;draw();});b.setAttribute('data-tone',tone(t));chips.appendChild(b);});a.appendChild(chips);
    var links=el('div','story-links');[['provider','url'],['alternateProvider','alternateUrl'],['thirdProvider','thirdUrl']].forEach(function(keys){var p=r.song[keys[0]],u=r.song[keys[1]];if(!u)return;var l=el('a','button button-secondary',p==='spotify'?'Spotify':p==='appleMusic'?'Apple Music':'YouTube');l.href=u;l.target='_blank';l.rel='noopener noreferrer';links.appendChild(l);});a.appendChild(links);return a;
  }

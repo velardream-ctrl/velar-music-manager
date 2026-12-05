@@ -39,3 +39,10 @@ button{background:#e8c88c;color:#17233a;cursor:pointer;margin-left:8px}
   .song-hero{display:block}
   .song-cover{max-width:300px;margin:0 auto 22px}
 }
+.story-breadcrumb{margin:0 0 22px}
+#story-player{margin:16px 0}
+#story-player button{margin:0}
+#story-player iframe{display:block;width:100%;height:152px;border:0;border-radius:12px}
+.story-lyrics{border:1px solid #495471;border-radius:10px;padding:12px 16px}
+.story-lyrics summary{cursor:pointer;color:#f3d394}
+.story-lyrics div{white-space:pre-wrap;overflow-wrap:break-word;margin-top:12px}
