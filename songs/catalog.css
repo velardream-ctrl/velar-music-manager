@@ -29,3 +29,13 @@ button{background:#e8c88c;color:#17233a;cursor:pointer;margin-left:8px}
 .skip:focus{top:0;background:#141e34;padding:8px;z-index:1}
 .footer{border-top:1px solid #495471;border-bottom:0}
 @media(max-width:520px){h1{font-size:2.05rem}main{padding-top:27px}}
+.song-hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);align-items:start;gap:32px}
+.song-cover{display:block;width:100%;height:auto;border-radius:14px;background:#141e34;box-shadow:0 12px 30px #03081680}
+.song-cover--crystal{padding:18%;aspect-ratio:1;object-fit:contain}
+.song-info{min-width:0;overflow-wrap:break-word}
+.song-info .artist{margin:0 0 16px}
+.song-info h2{margin-top:1.15em}
+@media(max-width:620px){
+  .song-hero{display:block}
+  .song-cover{max-width:300px;margin:0 auto 22px}
+}
