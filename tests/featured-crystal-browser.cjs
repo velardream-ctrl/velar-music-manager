@@ -119,6 +119,55 @@ delete previous.content.hero.crystalJourney;
  assert.equal(await catalog.locator('form').getAttribute('method'),'post');
  await catalogContext.close();
  console.log('PASS public song pages, exact title, name and mood search, mobile layout and preselected commission form.');
+ const navRoutes = {'/songs/':/Каталог песен/i,'/forum/':/Созвездия/i,'/contacts/':/Контакты/i};
+ const expectedAnchors = ['#artists','#releases','#albums','#playlists','#genres','#languages','#topics','#song-stories','#about'];
+ for (const mobile of [false,true]) {
+  const navContext=await setup({viewport:mobile?{width:390,height:844}:{width:1280,height:900},hasTouch:mobile});
+  const home=await navContext.newPage();
+  const activate=link=>mobile?link.tap():link.click();
+  const visibleHeading=hash=>home.waitForFunction(value=>{
+   const section=document.getElementById(value.slice(1));
+   const heading=document.getElementById(section.getAttribute('aria-labelledby'));
+   const rect=heading.getBoundingClientRect();
+   return location.hash===value&&!section.hidden&&rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight;
+  },hash,{timeout:10000}).catch(error=>{throw new Error('Heading not visible for '+hash+' ('+engine.name()+', mobile='+mobile+'): '+error.message);});
+  await home.goto(origin+'/');
+  assert.equal(await home.evaluate(()=>{
+   const snapshot=JSON.parse(localStorage.getItem('vmm_public_pages/landing'));
+   snapshot.content.hero.imageLoadingLevel=3;
+   snapshot.content.hero.skin='compact';
+   snapshot.content.hero.songStories.mode='showcase';
+   snapshot.content.genres.entries=[{id:'pop',label:'Поп',visible:true,tracks:[{
+    title:'Любовь',artist:'Velar',provider:'spotify',url:'https://open.spotify.com/track/0123456789ABCDEFGHIJKL'
+   }]}];
+   snapshot.content.hero.sectionOrder=['artists','releases','genres','languages','about','topics','playlists','albums','universe','song-stories'];
+   return window.VMM_PUBLIC_LANDING.render(snapshot.content);
+  }),true);
+  await home.locator('#story-nav').waitFor();
+  const links=await home.locator('.site-header a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes)].sort());
+  for (const hash of expectedAnchors) {
+   await activate(home.locator('.site-nav a[href="'+hash+'"]'));
+   await visibleHeading(hash);
+  }
+  await activate(home.locator('.site-header a[href="#top"]'));
+  await home.waitForFunction(()=>location.hash==='#top'&&scrollY<2);
+  for (const path of Object.keys(navRoutes)) {
+   await activate(home.locator('.site-nav a[href="'+path+'"]'));
+   await home.waitForURL(origin+path);
+   assert.match(await home.title(),navRoutes[path]);
+   await home.goto(origin+'/');
+  }
+  await home.goto(origin+'/#song-stories');
+  await home.evaluate(()=>{
+   const snapshot=JSON.parse(localStorage.getItem('vmm_public_pages/landing'));
+   snapshot.content.hero.sectionOrder=['releases','albums','artists','genres','playlists','topics','universe','languages','song-stories','about'];
+   window.VMM_PUBLIC_LANDING.render(snapshot.content);
+  });
+  await visibleHeading('#song-stories');
+  await navContext.close();
+ }
+ console.log('PASS every homepage header link on desktop and phone, direct story link and CMS reordering.');
  const admin=await setup({},true);
  await admin.route('**/studio/studio.js?*',route=>route.fulfill({body:'',contentType:'application/javascript'}));
  const studio=await admin.newPage(); observe(studio);studio.on('dialog',d=>d.accept());
