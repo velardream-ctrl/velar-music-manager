@@ -110,6 +110,19 @@ delete previous.content.hero.crystalJourney;
  await catalog.locator('#catalog-results a').first().waitFor();
  await catalog.goto(origin+'/songs/lyubov/');
  assert.equal(await catalog.locator('h1').textContent(),'Любовь');
+ await catalog.waitForFunction(()=>document.querySelector('.song-cover').naturalWidth===300);
+ assert.ok(await catalog.evaluate(()=>{
+  const cover=document.querySelector('.song-cover').getBoundingClientRect();
+  const title=document.querySelector('h1').getBoundingClientRect();
+  return cover.width===cover.height&&cover.bottom<title.top;
+ }));
+ await catalog.setViewportSize({width:1280,height:900});
+ assert.ok(await catalog.evaluate(()=>{
+  const cover=document.querySelector('.song-cover').getBoundingClientRect();
+  const title=document.querySelector('h1').getBoundingClientRect();
+  return cover.right<title.left&&Math.abs(cover.top-title.top)<2;
+ }));
+ await catalog.setViewportSize({width:390,height:844});
  assert.equal(await catalog.locator('link[rel=canonical]').getAttribute('href'),'https://velardream.com/songs/lyubov/');
  assert.ok(await catalog.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await catalog.goto(origin+'/custom-songs/');

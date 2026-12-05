@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const read = path => fs.readFileSync(path, 'utf8');
 const entries = JSON.parse(read('songs/catalog-data.json'));
+const spotifyCovers = JSON.parse(read('songs/spotify-covers.json'));
 const sitemap = read('sitemap.xml');
 const routes = [...sitemap.matchAll(/<loc>https:\/\/velardream\.com([^<]*)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(routes).size,routes.length);
@@ -19,6 +20,15 @@ for (const path of ['studio/index.html','app/index.html','forum/index.html','art
   assert.match(read(path),/<meta name="robots" content="noindex/);
 }
 for (const row of entries) {
+  if (row.slug && row.links.spotify) {
+    const cover=spotifyCovers[row.links.spotify.split('/').pop()];
+    assert.ok(cover,'Missing Spotify cover for '+row.slug);
+    const jpeg=fs.readFileSync('.'+cover);
+    assert.deepEqual([...jpeg.subarray(0,3)],[255,216,255]);
+    const html=read('songs/'+row.slug+'/index.html');
+    assert.ok(html.includes('class="song-cover" src="'+cover+'"'));
+    assert.ok(html.includes('property="og:image" content="https://velardream.com'+cover+'"'));
+  }
   assert.deepEqual(Object.keys(row).filter(k=>!['title','artist','links','tags','keywords','slug','aliases','description'].includes(k)),[]);
   assert.ok(Object.values(row.links).every(url=>/^https:\/\/(?:open\.spotify\.com|www\.youtube\.com|music\.apple\.com)\//.test(url)));
 }
