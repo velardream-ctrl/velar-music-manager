@@ -114,6 +114,7 @@ delete previous.content.hero.crystalJourney;
  assert.ok(await catalog.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await catalog.goto(origin+'/custom-songs/');
  await catalog.getByRole('link',{name:'Оставить заявку на песню'}).click();
+ await catalog.waitForFunction(()=>document.querySelector('select[name="Тема"]')?.value==='Заказ песни');
  assert.equal(await catalog.locator('select[name="Тема"]').inputValue(),'Заказ песни');
  assert.equal(await catalog.locator('form').getAttribute('method'),'post');
  await catalogContext.close();
