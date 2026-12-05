@@ -283,6 +283,11 @@
   }
   var CONVERTER_URL='https://velardream-ctrl.github.io/velardream-preview/mp3-converter/?v=218';
   function clearConverter(){var frame=el('converter-admin-frame'),link=el('converter-admin-external');if(frame)frame.removeAttribute('src');if(link)link.removeAttribute('href');show(el('converter-admin'),false);}
+  if(el('statistics-settings'))el('statistics-settings').onclick=function(){
+    selectPanel('landing');
+    var settings=document.querySelector('[data-landing-tab="analytics"]');
+    if(settings){settings.click();settings.focus();}
+  };
   function selectPanel(id){
     if(id==='converter'&&!authorized)return;
     rememberPanel(id);
@@ -295,6 +300,7 @@
     show(el('converter-admin'),id==='converter'&&authorized);
     if(id==='converter'&&authorized&&converterFrame&&!converterFrame.hasAttribute('src')){converterFrame.setAttribute('src',CONVERTER_URL);if(converterLink)converterLink.setAttribute('href',CONVERTER_URL);}
     show(el('analytics-report'),id==='analytics');
+    if(id==='analytics'&&authorized&&window.VMM_SEARCH_STATISTICS)window.VMM_SEARCH_STATISTICS.open();
     if(id==='forum'&&authorized&&!forumFrame.hasAttribute('src')){
       forumFrame.setAttribute('src','forum-admin.html?embedded=1');
     }
@@ -316,6 +322,7 @@
     if(authorized&&authorizedUid!==user.uid){
       el('forum-admin-frame').removeAttribute('src');clearConverter();
       if(window.VMM_ANALYTICS_REPORT)window.VMM_ANALYTICS_REPORT.reset();
+      if(window.VMM_SEARCH_STATISTICS)window.VMM_SEARCH_STATISTICS.reset();
       lyrics=[];catalog=[];songs=[];selectedRecord=null;selectedDraft=null;baseline='';songKey='';
       if(window.VMM_RECORDINGS&&window.VMM_RECORDINGS.reset)window.VMM_RECORDINGS.reset();
       if(window.VMM_LANDING&&window.VMM_LANDING.reset)window.VMM_LANDING.reset();
@@ -339,6 +346,7 @@
     if(window.VMM_LANDING&&window.VMM_LANDING.reset)window.VMM_LANDING.reset();
     el('forum-admin-frame').removeAttribute('src');clearConverter();
     if(window.VMM_ANALYTICS_REPORT)window.VMM_ANALYTICS_REPORT.reset();
+    if(window.VMM_SEARCH_STATISTICS)window.VMM_SEARCH_STATISTICS.reset();
     show(workspace,false);show(gate,true);message(note);if(auth)signinReady();
   }
   function save(e){

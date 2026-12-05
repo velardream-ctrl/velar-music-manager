@@ -132,6 +132,45 @@ delete previous.content.hero.crystalJourney;
  const tab=key=>studio.locator('[data-landing-tab='+key+']').click();
  const save=async()=>{await studio.locator('#landing-save').click();await studio.waitForFunction(()=>document.querySelector('#landing-status').textContent.includes('Черновик сохранён'));};
  const publish=async()=>{await studio.locator('#landing-publish').click();await studio.waitForFunction(()=>JSON.parse(localStorage.getItem('vmm_public_pages/landing')).revision>1);};
+ await studio.evaluate(() => {
+  const auth = window.fixtureFirebase.auth;
+  const user = auth().currentUser;
+  user.reauthenticateWithPopup = async provider => {
+   if (provider.scope !== 'https://www.googleapis.com/auth/webmasters.readonly') throw new Error('Invalid scope');
+   return {credential:{accessToken:'fixture-search-token'}};
+  };
+  auth.GoogleAuthProvider = function () { this.addScope = scope => { this.scope = scope; }; };
+  const fetch = window.fetch;
+  window.fetch = (url, options) => {
+   if (!url.startsWith('https://searchconsole.googleapis.com/')) return fetch(url,options);
+   const request = JSON.parse(options.body);
+   if (options.headers.Authorization !== 'Bearer fixture-search-token') throw new Error('Invalid access');
+   const row = {clicks:12,impressions:400,ctr:0.03,position:9};
+   if (request.inspectionUrl) return Promise.resolve(new Response(JSON.stringify({
+    inspectionResult:{indexStatusResult:{coverageState:'Страница проиндексирована'}}
+   })));
+   const key = {date:request.endDate,query:'песня про любовь',page:'https://velardream.com/songs/lyubov/'}[request.dimensions[0]];
+   return Promise.resolve(new Response(JSON.stringify({rows:[key ? {...row,keys:[key]} : row]})));
+  };
+  document.querySelector('#panel-future').classList.remove('hidden');
+  document.querySelector('#analytics-report').classList.remove('hidden');
+  document.querySelector('#panel-landing').classList.add('hidden');
+  document.querySelector('#future-content').classList.add('hidden');
+ });
+ await studio.setViewportSize({width:390,height:844});
+ await studio.getByRole('button',{name:'Загрузить отчёт Google'}).click();
+ await studio.getByText('песня про любовь',{exact:true}).waitFor();
+ assert.equal(await studio.locator('#statistics-search .statistics-card').count(),4);
+ await studio.getByRole('button',{name:'Индексация',exact:true}).click();
+ await studio.getByLabel('Адрес страницы Velar Dream').fill('https://velardream.com/songs/lyubov/');
+ await studio.getByRole('button',{name:'Проверить индексацию'}).click();
+ await studio.getByText('Страница проиндексирована',{exact:true}).waitFor();
+ await studio.getByRole('button',{name:'Посещения и прослушивания'}).click();
+ await studio.getByLabel('ID ресурса GA4').waitFor();
+ assert.equal(await studio.locator('#statistics-search').isVisible(),false);
+ await open();
+ await studio.setViewportSize({width:1280,height:900});
+ console.log('PASS Studio statistics on mobile, Search Console report and inspection, and GA4 tab.');
  await tab('crystal');
  const heading=studio.getByLabel('Заголовок',{exact:true});
  const initial=await heading.inputValue();

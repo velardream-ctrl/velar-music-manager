@@ -1,0 +1,36 @@
+.statistics-heading, .statistics-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.statistics-heading { justify-content: space-between; }
+.statistics-tabs {
+  margin-bottom: 1rem;
+  padding-bottom: .6rem;
+  border-bottom: 1px solid #c6b68a57;
+}
+.statistics-tabs button[aria-pressed="true"] { border-color: #e7cd96; color: #e7cd96; }
+.statistics-cards, .statistics-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.statistics-card, .statistics-chart, .statistics-tables > section {
+  min-width: 0;
+  background: #152640;
+  border: 1px solid #c6b68a57;
+  border-radius: 12px;
+  padding: .8rem;
+}
+.statistics-card strong { display: block; font-size: 1.5rem; color: #e7cd96; }
+.statistics-chart { margin: .85rem 0; }
+.statistics-chart svg { display: block; width: 100%; height: auto; }
+.statistics-chart figcaption { margin-top: .5rem; }
+@media (min-width: 850px) {
+  .statistics-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .statistics-tables { display: block; }
+  .statistics-tables > section + section { margin-top: .65rem; }
+}
