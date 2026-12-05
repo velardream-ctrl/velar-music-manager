@@ -297,7 +297,7 @@
    });
  }
  var openedArtistDetails={};
- var tabs={hero:'Оформление главной',distribution:'Распределение песен',artists:'Артисты',releases:'Музыка и релизы',albums:'Альбомы',playlists:'Плейлисты и подписки',crystal:'Анимация кристалла',radio:'VELAR RADIO',universe:'Созвездия',languages:'Языки песен',topics:'Темы песен',assistant:'Помощник VELAR',genres:'Жанры',analytics:'Статистика посещений',about:'О проекте',publish:'Публикация'};
+ var tabs={hero:'Оформление главной',distribution:'Распределение песен',artists:'Артисты',releases:'Музыка и релизы',albums:'Альбомы',playlists:'Плейлисты и подписки',crystal:'Анимация кристалла',radio:'VELAR RADIO',universe:'Созвездия',languages:'Языки песен',topics:'Темы песен',assistant:'Помощник VELAR',genres:'Жанры',about:'О проекте',publish:'Публикация'};
  function id(k){return document.getElementById(k);}
  function clear(el){while(el.firstChild)el.removeChild(el.firstChild);}
  function text(el,t){if(el)el.textContent=String(t==null?'':t);}
@@ -3171,6 +3171,25 @@
  // RUN-186: telemetry preferences are owner-only draft/published settings.
  // Collection is deliberately blocked until an authenticated aggregation service
  // is deployed; UI must never invent visit/play totals.
+ var statisticsSettingsOpen=false;
+ function renderStatisticsSettings(){
+   if(!statisticsSettingsOpen)return;
+   var fields=id('statistics-preferences-fields');
+   clear(fields);
+   if(loaded)analyticsEditor(fields);
+ }
+ function toggleStatisticsSettings(open){
+   var settings=id('statistics-settings'), panel=id('statistics-preferences');
+   if(!settings||!panel||statisticsSettingsOpen===open)return;
+   statisticsSettingsOpen=open;
+   settings.setAttribute('aria-expanded',String(open));
+   show(panel,open);
+   id(open?'statistics-preferences-controls':'landing-controls-home').appendChild(id('landing-editor-controls'));
+   if(open){
+     renderStatisticsSettings();
+     load(false);
+   }else clear(id('statistics-preferences-fields'));
+ }
  function analyticsEditor(parent){
    if(!data.hero.analytics)data.hero.analytics=API.defaults().hero.analytics;
    var a=data.hero.analytics,section=document.createElement('section');
@@ -3184,15 +3203,6 @@
      var name=document.createElement('span');name.textContent=label;
      row.appendChild(input);row.appendChild(name);section.appendChild(row);
    }
-   var studioReports=document.createElement('button');
-   studioReports.type='button';
-   studioReports.className='landing-add';
-   studioReports.textContent='Посмотреть статистику в Studio';
-   studioReports.onclick=function(){
-     var reportsNav=document.querySelector('#workspace [data-panel="analytics"]');
-     if(reportsNav)reportsNav.click();
-   };
-   section.appendChild(studioReports);
    check('Включить GA4 (G-ZD640V3VQ1) с добровольным согласием через помощника Velar','enabled');
    check('Разрешить показ публичного счётчика (отдельно от сбора данных)','showPublic');
    check('Показывать посещения сайта','showVisits');
@@ -3203,7 +3213,7 @@
      [['30','30 дней'],['90','90 дней'],['180','180 дней']],String(a.retentionDays||90),
      function(v){a.retentionDays=Number(v);});
    var status=document.createElement('p');status.className='sync-note';
-   status.textContent='Поток GA4 G-ZD640V3VQ1 готов. Чтобы начать измерять визиты, включи сбор, сохрани и опубликуй. DJ Velar предложит посетителю разрешить или отклонить аналитику; без выбора Google-тег не загружается. Отчёты доступны в Google Analytics → В реальном времени. Отчёты доступны в Studio → Статистика. Настройки публичных счётчиков зарезервированы.';
+   status.textContent='Поток GA4 G-ZD640V3VQ1 готов. Чтобы начать измерять визиты, включи сбор, сохрани и опубликуй. DJ Velar предложит посетителю разрешить или отклонить аналитику; без выбора Google-тег не загружается. Настройки публичного счётчика сохранены для его подключения.';
    section.appendChild(status);
    // RUN-191: real visit/event reports remain in owner's GA4 console, not
    // the consent control at the public footer. This is a navigational link.
@@ -3219,7 +3229,7 @@
    help.textContent='Для первых событий: Google Analytics → Отчёты → В реальном времени. Таблица посещений доступна в Studio → Статистика; кнопка на сайте «Настройки статистики» служит только для согласия посетителей.';
    section.appendChild(help);
    var explain=document.createElement('p');explain.className='sync-note';
-   explain.textContent='События GA4: page_view, velar_player_open, velar_radio_open, velar_radio_next, velar_youtube_start. Посетитель может отозвать согласие через «Настройки статистики» внизу сайта. Для песенных рейтингов потребуются настройки отчётов GA4 и сопоставление ID песен; открытие внешнего плеера не означает завершённое прослушивание.';
+   explain.textContent='События GA4: page_view, velar_player_open, velar_radio_open, velar_radio_next, velar_youtube_start, velar_mp3_start. Посетитель может отозвать согласие через «Настройки статистики» внизу сайта. Для песенных рейтингов потребуются настройки отчётов GA4 и сопоставление ID песен; открытие внешнего плеера не означает завершённое прослушивание.';
    section.appendChild(explain);
    parent.appendChild(section);
  }
@@ -3619,6 +3629,7 @@
    box.appendChild(button('Восстановить стандартный порядок',function(){data.hero.sectionOrder=API.defaultSectionOrder();draw();updateButtons();}));draw();
  }
  function render(){
+   renderStatisticsSettings();
    var host=id('landing-fields');if(!host)return;
    clear(host);
    var panel=document.createElement('div');panel.className='landing-editor-panel';host.appendChild(panel);
@@ -3744,16 +3755,6 @@
      assistantEditor(panel);
    }else if(tab==='genres'){
      genreEditor(panel);
-   }else if(tab==='analytics'){
-     // Prevent an empty admin tab if a legacy offline draft lacks hero.analytics.
-     heading(panel,'Статистика посещений',
-       'GA4 G-ZD640V3VQ1 · Сбор включается в Studio и только после согласия гостя через DJ Velar.');
-     try{analyticsEditor(panel);}
-     catch(err){
-       var message=document.createElement('p');message.className='sync-note';
-       message.textContent='Настройки не удалось показать: '+String(err&&err.message||err)+'. Обнови Studio, не нажимая «Вернуть опубликованную версию».';
-       panel.appendChild(message);
-     }
    }else if(tab==='about'){
      heading(panel,'О проекте','Информация, видимая всем посетителям.');
      sectionFields(panel,tab);
@@ -3984,6 +3985,7 @@
  }
  function hide(){show(root,false);}
  function reset(){
+   toggleStatisticsSettings(false);
    linksAudit=null;linksAuditSignature='';linksAuditLoading=false;
    loadGeneration++;
    uid='';db=null;loaded=false;busy=false;draftRev=0;publishedRev=0;
@@ -4016,6 +4018,7 @@
      info('Скачана локальная резервная копия ('+count+' записей). Не пересылай её посторонним.');
    }).catch(function(err){info('Резервная копия: '+err.message);});
  };
- window.VMM_LANDING={open:open,hide:hide,reset:reset,canLeave:canLeave,isDirty:dirty,
+ if(id('statistics-settings'))id('statistics-settings').onclick=function(){toggleStatisticsSettings(!statisticsSettingsOpen);};
+ window.VMM_LANDING={closeStatisticsSettings:function(){toggleStatisticsSettings(false);},open:open,hide:hide,reset:reset,canLeave:canLeave,isDirty:dirty,
    syncOffline:syncOffline,syncArtistLinks:syncArtistLinks};
 }());

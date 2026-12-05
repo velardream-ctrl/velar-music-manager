@@ -136,12 +136,33 @@ delete previous.content.hero.crystalJourney;
   const auth = window.fixtureFirebase.auth;
   const user = auth().currentUser;
   user.reauthenticateWithPopup = async provider => {
-   if (provider.scope !== 'https://www.googleapis.com/auth/webmasters.readonly') throw new Error('Invalid scope');
-   return {credential:{accessToken:'fixture-search-token'}};
+   const scopes = {
+    'https://www.googleapis.com/auth/webmasters.readonly':'fixture-search-token',
+    'https://www.googleapis.com/auth/analytics.readonly':'fixture-ga-token'
+   };
+   if (!scopes[provider.scope]) throw new Error('Invalid scope');
+   return {credential:{accessToken:scopes[provider.scope]}};
   };
   auth.GoogleAuthProvider = function () { this.addScope = scope => { this.scope = scope; }; };
   const fetch = window.fetch;
   window.fetch = (url, options) => {
+   if (url.startsWith('https://analyticsdata.googleapis.com/')) {
+    if (options.headers.Authorization !== 'Bearer fixture-ga-token') throw new Error('Invalid GA4 access');
+    const {dimensions} = JSON.parse(options.body);
+    const rows = {
+     date:[['20261205'],[7,12]],
+     pagePath:[['/songs/lyubov/'],[10]],
+     eventName:[['velar_mp3_start'],[5]],
+     country:[['Финляндия'],[7]],
+     city:[['Хельсинки','Финляндия'],[7]],
+     'customEvent:song_title':[['Любовь','velar_mp3_start'],[5]]
+    };
+    const [names,counts] = dimensions.length ? rows[dimensions[0].name] : [[],[6,7,12]];
+    return Promise.resolve(new Response(JSON.stringify({rows:[{
+     dimensionValues:names.map(value=>({value})),
+     metricValues:counts.map(value=>({value:String(value)}))
+    }]})));
+   }
    if (!url.startsWith('https://searchconsole.googleapis.com/')) return fetch(url,options);
    const request = JSON.parse(options.body);
    if (options.headers.Authorization !== 'Bearer fixture-search-token') throw new Error('Invalid access');
@@ -158,6 +179,23 @@ delete previous.content.hero.crystalJourney;
   document.querySelector('#future-content').classList.add('hidden');
  });
  await studio.setViewportSize({width:390,height:844});
+ await studio.getByLabel('ID ресурса GA4').fill('123456789');
+ await studio.getByRole('button',{name:'Загрузить статистику'}).click();
+ await studio.getByText('Популярные песни по запускам',{exact:true}).waitFor();
+ assert.equal(await studio.locator('#analytics-report-results .statistics-card').count(),4);
+ assert.equal(await studio.locator('.statistics-daily span').count(),1);
+ await studio.getByRole('button',{name:'Настройки отображения'}).click();
+ const preference=studio.getByLabel('Показывать посещения сайта',{exact:true});
+ const initialPreference=await preference.isChecked();
+ await preference.setChecked(!initialPreference);
+ await studio.getByRole('button',{name:'Настройки отображения'}).click();
+ await studio.getByRole('button',{name:'Настройки отображения'}).click();
+ assert.equal(await preference.isChecked(),!initialPreference);
+ assert.equal(await studio.locator('#statistics-preferences #landing-save').isEnabled(),true);
+ await preference.setChecked(initialPreference);
+ await studio.getByRole('button',{name:'Настройки отображения'}).click();
+ assert.equal(await studio.locator('#landing-controls-home #landing-save').count(),1);
+ await studio.getByRole('button',{name:'Поиск Google',exact:true}).click();
  await studio.getByRole('button',{name:'Загрузить отчёт Google'}).click();
  await studio.getByText('песня про любовь',{exact:true}).waitFor();
  assert.equal(await studio.locator('#statistics-search .statistics-card').count(),4);
@@ -455,6 +493,7 @@ delete previous.content.hero.crystalJourney;
   if(name.indexOf('iPhone 11')===0){
     // RUN-207: rotation changes CSS without rebuilding cards or affecting controls.
     await p.setViewportSize({width:896,height:414});
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('.cms-playlists-shared-art')).display==='none');
     const landscape=await p.evaluate(()=>{
       const grid=document.querySelector('#public-playlists-cards');
       const card=grid.querySelector('.cms-playlist-card');

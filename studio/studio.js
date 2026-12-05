@@ -283,11 +283,6 @@
   }
   var CONVERTER_URL='https://velardream-ctrl.github.io/velardream-preview/mp3-converter/?v=218';
   function clearConverter(){var frame=el('converter-admin-frame'),link=el('converter-admin-external');if(frame)frame.removeAttribute('src');if(link)link.removeAttribute('href');show(el('converter-admin'),false);}
-  if(el('statistics-settings'))el('statistics-settings').onclick=function(){
-    selectPanel('landing');
-    var settings=document.querySelector('[data-landing-tab="analytics"]');
-    if(settings){settings.click();settings.focus();}
-  };
   function selectPanel(id){
     if(id==='converter'&&!authorized)return;
     rememberPanel(id);
@@ -307,8 +302,11 @@
     // The independent workflow/overview panel must never remain visible
     // underneath the landing CMS, Lyrics or any other selected panel.
     show(el('vmm-workflows'),false);
-    if(id==='landing'&&window.VMM_LANDING)window.VMM_LANDING.open();
-    else if(window.VMM_LANDING)window.VMM_LANDING.hide();
+    if(window.VMM_LANDING){
+      if(id!=='analytics'&&window.VMM_LANDING.closeStatisticsSettings)window.VMM_LANDING.closeStatisticsSettings();
+      if(id==='landing')window.VMM_LANDING.open();
+      else window.VMM_LANDING.hide();
+    }
     if(id!=='recordings'&&window.VMM_RECORDINGS)window.VMM_RECORDINGS.hide();
     if(id!=='lyrics'){text(el('future-title'),sections[id]||'Раздел');text(el('future-message'),'Раздел работает в защищённой Firestore.');}
   }

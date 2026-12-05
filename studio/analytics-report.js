@@ -76,19 +76,88 @@
   function count(value) { return Number(value).toLocaleString('ru-RU'); }
   function date(value) { return value.slice(6,8)+'.'+value.slice(4,6)+'.'+value.slice(0,4); }
 
+  function cards(values) {
+    var grid = text(output,'div','');
+    grid.className = 'statistics-cards';
+    ['Посетители','Сеансы','Просмотры','Запуски музыки'].forEach(function (label, index) {
+      var card = text(grid,'div',label);
+      card.className = 'statistics-card';
+      text(card,'strong',values[index] === undefined ? '—' : count(values[index]));
+    });
+  }
+
+  function dailyChart(rows) {
+    if (!rows.length) return;
+    var ordered = rows.slice().reverse();
+    var max = Math.max.apply(null,[1].concat(ordered.map(function (row) { return Number(row[1]); })));
+    var figure = text(output,'figure','');
+    figure.className = 'statistics-chart';
+    text(figure,'h3','Сеансы по дням');
+    var plot = text(figure,'div','');
+    plot.className = 'statistics-daily';
+    plot.setAttribute('aria-hidden','true');
+    ordered.forEach(function (row) {
+      var bar = text(plot,'span','');
+      bar.style.height = (Number(row[1]) / max * 100) + '%';
+      bar.title = row[0] + ' · ' + count(row[1]);
+    });
+    text(figure,'figcaption',ordered[0][0] + ' — ' + ordered[ordered.length - 1][0] + ' · максимум ' + count(max));
+  }
+
+  function ranking(title, rows) {
+    if (!rows.length) return;
+    var section = text(output,'section','');
+    section.className = 'statistics-ranking';
+    text(section,'h3',title);
+    var list = text(section,'ol','');
+    var top = rows.slice(0,5);
+    var max = Math.max.apply(null,[1].concat(top.map(function (row) { return Number(row[1]); })));
+    top.forEach(function (row) {
+      var item = text(list,'li','');
+      var label = text(item,'div','');
+      text(label,'span',row[0]);
+      text(label,'strong',count(row[1]));
+      var track = text(item,'div','');
+      track.className = 'statistics-bar';
+      track.setAttribute('aria-hidden','true');
+      text(track,'span','').style.width = (Number(row[1]) / max * 100) + '%';
+    });
+  }
+
   function show(reports) {
     output.textContent = '';
-    table('Итоги', ['Посетители','Сеансы','Просмотры'], reportRows(reports[0],function (_, metrics) { return metrics.map(count); }));
-    table('По дням', ['Дата','Сеансы','Просмотры'], reportRows(reports[1],function (d,m) { return [date(d[0]),count(m[0]),count(m[1])]; }));
-    table('Страницы', ['Путь','Просмотры'], reportRows(reports[2],function (d,m) { return [d[0],count(m[0])]; }));
-    table('Страны', ['Страна','Сеансы'], reportRows(reports[4],function (d,m) { return [d[0],count(m[0])]; }));
-    table('Города', ['Город','Страна','Сеансы'], reportRows(reports[5],function (d,m) { return [d[0],d[1],count(m[0])]; }));
+    var totals = reportRows(reports[0],function (_,metrics) { return metrics; })[0] || [];
+    var activity = reportRows(reports[3],function (d,m) { return [d[0],m[0]]; });
+    var starts = activity.filter(function (row) {
+      return row[0] === 'velar_mp3_start' || row[0] === 'velar_youtube_start';
+    }).reduce(function (sum,row) { return sum + Number(row[1]); },0);
+    cards([totals[0],totals[1],totals[2],starts]);
+    var daily = reportRows(reports[1],function (d,m) { return [date(d[0]),m[0],m[1]]; });
+    dailyChart(daily);
+    var countries = reportRows(reports[4],function (d,m) { return [d[0],m[0]]; });
     if (reports[6]) {
-      table('Запуски по песням', ['Песня','Плеер','Запуски'], reportRows(reports[6],function (d,m) { return [d[0],events[d[1]],count(m[0])]; }));
+      var tracks = reportRows(reports[6],function (d,m) { return [d[0],events[d[1]],m[0]]; });
+      var byTitle = Object.create(null);
+      tracks.forEach(function (row) { byTitle[row[0]] = (byTitle[row[0]] || 0) + Number(row[2]); });
+      ranking('Популярные песни по запускам',Object.keys(byTitle).map(function (title) {
+        return [title,byTitle[title]];
+      }).sort(function (a,b) { return b[1] - a[1]; }));
+      table('Запуски по песням', ['Песня','Плеер','Запуски'],tracks.map(function (row) {
+        return [row[0],row[1],count(row[2])];
+      }));
     } else {
       text(output,'p','Рейтинг песен недоступен. Проверь, что в GA4 создан специальный параметр события song_title.');
     }
-    table('Музыкальные события', ['Событие','Количество'], reportRows(reports[3],function (d,m) { return [events[d[0]] || d[0],count(m[0])]; }));
+    ranking('Страны по количеству сеансов',countries);
+    table('Страницы', ['Путь','Просмотры'], reportRows(reports[2],function (d,m) { return [d[0],count(m[0])]; }));
+    table('Страны', ['Страна','Сеансы'],countries.map(function (row) { return [row[0],count(row[1])]; }));
+    table('Города', ['Город','Страна','Сеансы'], reportRows(reports[5],function (d,m) { return [d[0],d[1],count(m[0])]; }));
+    table('По дням', ['Дата','Сеансы','Просмотры'],daily.map(function (row) {
+      return [row[0],count(row[1]),count(row[2])];
+    }));
+    table('Музыкальные события', ['Событие','Количество'],activity.map(function (row) {
+      return [events[row[0]] || row[0],count(row[1])];
+    }));
   }
 
   function load(id, days, accessToken) {

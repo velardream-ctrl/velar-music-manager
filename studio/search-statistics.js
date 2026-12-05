@@ -5,11 +5,12 @@
   var readScope = 'https://www.googleapis.com/auth/webmasters.readonly';
   var searchForm = document.getElementById('statistics-search-form');
   var indexForm = document.getElementById('statistics-index-form');
-  var status = document.getElementById('statistics-status');
+  var searchStatus = document.getElementById('statistics-search-status');
+  var indexStatus = document.getElementById('statistics-index-status');
   var tabs = document.querySelectorAll('[data-statistics]');
   var searchResults = document.getElementById('statistics-search-results');
   var indexResults = document.getElementById('statistics-index-results');
-  var token, owner, revision = 0, selected = 'search';
+  var token, owner, revision = 0, selected = 'visits';
 
   function element(parent, tag, value, className) {
     var node = document.createElement(tag);
@@ -149,6 +150,7 @@
   function run(form, request, interactive) {
     var user = window.firebase && firebase.auth().currentUser;
     if (!user || (!interactive && (!token || owner !== user.uid))) return;
+    var status = form === searchForm ? searchStatus : indexStatus;
     var button = form.querySelector('button');
     if (button.disabled) return;
     button.disabled = true;
@@ -217,7 +219,7 @@
     var url;
     try { url = new URL(indexForm.elements.namedItem('page').value.trim()); } catch (_) {}
     if (!url || url.origin !== 'https://velardream.com' || url.username || url.password) {
-      status.textContent = 'Укажи адрес страницы https://velardream.com.';
+      indexStatus.textContent = 'Укажи адрес страницы https://velardream.com.';
       return;
     }
     url.hash = '';
@@ -241,7 +243,7 @@
     reset: function () {
       revision++;
       token = owner = null;
-      status.textContent = searchResults.textContent = indexResults.textContent = '';
+      searchStatus.textContent = indexStatus.textContent = searchResults.textContent = indexResults.textContent = '';
       searchForm.querySelector('button').disabled = indexForm.querySelector('button').disabled = false;
       searchForm.elements.namedItem('days').disabled = false;
     }
