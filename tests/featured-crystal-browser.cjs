@@ -111,8 +111,13 @@ delete previous.content.hero.crystalJourney;
  await catalog.goto(origin+'/songs/lyubov/');
  assert.equal(await catalog.locator('h1').textContent(),'Любовь');
  assert.equal(await catalog.locator('#story-player iframe').count(),0);
+ await catalog.getByRole('button',{name:'Открыть Spotify',exact:true}).waitFor();
+ assert.equal(await catalog.locator('#story-player').evaluate(node=>getComputedStyle(node).position),'fixed');
  await catalog.getByRole('button',{name:'Открыть плеер Spotify'}).click();
  assert.match(await catalog.locator('#story-player iframe').getAttribute('src'),/open\.spotify\.com\/embed\/track\/3u4nP80fuKrYdfpM7AipMK/);
+ await catalog.getByRole('button',{name:'К плееру'}).click();
+ assert.equal(await catalog.locator('#story-player iframe').count(),1);
+ assert.ok(await catalog.locator('#story-player').evaluate(node=>Math.abs(node.getBoundingClientRect().bottom-innerHeight)<2));
  assert.equal(await catalog.locator('#lyrics').count(),0);
  await catalog.waitForFunction(()=>document.querySelector('.song-cover').naturalWidth===300);
  assert.ok(await catalog.evaluate(()=>{

@@ -61,10 +61,10 @@ function write(route, title, description, body, {script=false, player=false, ima
   <meta property="og:url" content="${site+route}">
   <meta property="og:image" content="${site+image}">
   <link rel="canonical" href="${site+route}">
-  <link rel="stylesheet" href="/songs/catalog.css?v=3">
+  <link rel="stylesheet" href="/songs/catalog.css?v=4">
   <title>${esc(title)}</title>
   ${script?'<script defer src="/songs/catalog.js"></script>':''}
-  ${player?'<script defer src="/songs/story-player.js"></script>':''}
+  ${player?'<script defer src="/songs/story-player.js?v=2"></script>':''}
 </head>
 <body>
   <a class="skip" href="#content">Перейти к содержанию</a>
@@ -123,9 +123,13 @@ for (const row of featured) {
   const coverAlt = row.links.spotify ? 'Обложка «'+row.title+'»' : '';
   const spotifyId = row.links.spotify?.split('/').pop();
   const lyrics = publishedLyrics[row.slug];
-  const player = spotifyId ? `<div id="story-player" hidden>
-          <button type="button" class="action" data-spotify-track="${spotifyId}">Открыть плеер Spotify</button>
-        </div>` : '';
+  const playerButton = spotifyId ? '<button id="story-play-from-top" class="action" type="button" hidden>Открыть плеер Spotify</button>' : '';
+  const playerDock = spotifyId ? `<section id="story-player" aria-label="Плеер песни" hidden>
+      <div class="story-player-shell">
+        <div class="story-player-track"><img src="${cover}" width="40" height="40" alt=""><span><strong>${esc(row.title)}</strong><small>${esc(row.artist)}</small></span></div>
+        <div id="story-player-controls"><button type="button" class="action" data-spotify-track="${spotifyId}">Открыть Spotify</button></div>
+      </div>
+    </section>` : '';
   write('/songs/'+row.slug+'/',row.title+' — '+row.artist+' | Velar Dream Records',row.description,
     `    <p class="story-breadcrumb"><a href="/#song-stories">Истории песен</a> / ${esc(row.title)}</p>
     <div class="song-hero">
@@ -135,13 +139,14 @@ for (const row of featured) {
         <p class="artist">${esc(row.artist)}</p>
         <h2>История песни</h2>
         <p class="story">${esc(row.description)}</p>
-        ${player}
+        ${playerButton}
         ${lyrics?`<details id="lyrics" class="story-lyrics"><summary>Показать текст песни</summary><div>${esc(lyrics.trim())}</div></details>`:''}
         <h2>Где послушать</h2><ul class="links">${links}</ul>
       </div>
     </div>
     ${related?`<h2>Похожие подборки</h2><ul class="links">${related}</ul>`:''}
-    <p><a href="/songs/">Все песни Velar Dream</a></p>`,{player:!!(spotifyId||lyrics),image:row.links.spotify?cover:undefined});
+    <p><a href="/songs/">Все песни Velar Dream</a></p>
+    ${playerDock}`,{player:!!(spotifyId||lyrics),image:row.links.spotify?cover:undefined});
 }
 
 write('/custom-songs/','Авторские песни на заказ — Velar Dream Records','Закажите авторскую песню для близкого человека, праздника или особого события. Примеры песен и контакты Velar Dream Records.',
