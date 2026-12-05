@@ -3184,6 +3184,15 @@
      var name=document.createElement('span');name.textContent=label;
      row.appendChild(input);row.appendChild(name);section.appendChild(row);
    }
+   var studioReports=document.createElement('button');
+   studioReports.type='button';
+   studioReports.className='landing-add';
+   studioReports.textContent='Посмотреть статистику в Studio';
+   studioReports.onclick=function(){
+     var reportsNav=document.querySelector('#workspace [data-panel="analytics"]');
+     if(reportsNav)reportsNav.click();
+   };
+   section.appendChild(studioReports);
    check('Включить GA4 (G-ZD640V3VQ1) с добровольным согласием через помощника Velar','enabled');
    check('Разрешить показ публичного счётчика (отдельно от сбора данных)','showPublic');
    check('Показывать посещения сайта','showVisits');
