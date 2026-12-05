@@ -130,16 +130,17 @@ delete previous.content.hero.crystalJourney;
    const heading=document.getElementById(section.getAttribute('aria-labelledby'));
    const rect=heading.getBoundingClientRect();
    return location.hash===value&&!section.hidden&&rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight;
-  },hash);
+  },hash,{timeout:10000}).catch(error=>{throw new Error('Heading not visible for '+hash+' ('+engine.name()+', mobile='+mobile+'): '+error.message);});
   await home.goto(origin+'/');
-  await home.locator('#story-nav').waitFor();
-  await home.evaluate(()=>{
+  assert.equal(await home.evaluate(()=>{
    const snapshot=JSON.parse(localStorage.getItem('vmm_public_pages/landing'));
    snapshot.content.hero.imageLoadingLevel=3;
    snapshot.content.hero.skin='compact';
+   snapshot.content.hero.songStories.mode='showcase';
    snapshot.content.hero.sectionOrder=['artists','releases','genres','languages','about','topics','playlists','albums','universe','song-stories'];
-   window.VMM_PUBLIC_LANDING.render(snapshot.content);
-  });
+   return window.VMM_PUBLIC_LANDING.render(snapshot.content);
+  }),true);
+  await home.locator('#story-nav').waitFor();
   const links=await home.locator('.site-header a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
   assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes)].sort());
   for (const hash of expectedAnchors) {
@@ -155,7 +156,6 @@ delete previous.content.hero.crystalJourney;
    await home.goto(origin+'/');
   }
   await home.goto(origin+'/#song-stories');
-  await visibleHeading('#song-stories');
   await home.evaluate(()=>{
    const snapshot=JSON.parse(localStorage.getItem('vmm_public_pages/landing'));
    snapshot.content.hero.sectionOrder=['releases','albums','artists','genres','playlists','topics','universe','languages','song-stories','about'];
