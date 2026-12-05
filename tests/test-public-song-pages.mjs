@@ -27,6 +27,9 @@ for (const row of entries) {
     assert.deepEqual([...jpeg.subarray(0,3)],[255,216,255]);
     const html=read('songs/'+row.slug+'/index.html');
     assert.ok(html.includes('class="song-cover" src="'+cover+'"'));
+    assert.ok(html.includes('data-spotify-track="'+row.links.spotify.split('/').pop()+'"'));
+    assert.doesNotMatch(html,/<iframe/);
+    assert.ok(read('songs/story-pages.js').includes('"href":"/songs/'+row.slug+'/"'));
     assert.ok(html.includes('property="og:image" content="https://velardream.com'+cover+'"'));
   }
   assert.deepEqual(Object.keys(row).filter(k=>!['title','artist','links','tags','keywords','slug','aliases','description'].includes(k)),[]);
