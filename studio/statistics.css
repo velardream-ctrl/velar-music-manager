@@ -52,3 +52,68 @@
 }
 #statistics-index-form label { flex: 1 1 18rem; }
 #statistics-search-form button, #statistics-index-form button { min-height: 44px; }
+#statistics-preferences {
+  margin: .85rem 0;
+  padding: .8rem;
+  background: #152640;
+  border: 1px solid #c6b68a57;
+  border-radius: 12px;
+}
+#statistics-preferences .landing-field,
+#statistics-preferences .landing-checkbox {
+  display: block;
+  margin: .55rem 0;
+}
+#statistics-preferences .landing-checkbox input { margin-right: .55rem; }
+#statistics-preferences .landing-field input {
+  display: block;
+  max-width: 100%;
+  color: inherit;
+  background: #0c1630;
+  border: 1px solid #c6b68a57;
+  border-radius: 9px;
+  padding: .55rem;
+}
+#statistics-preferences .landing-controls button {
+  margin: .2rem;
+  padding: .55rem .8rem;
+  border: 1px solid #c6b68a57;
+  border-radius: 9px;
+  background: #101d35;
+  color: inherit;
+}
+#statistics-preferences .landing-controls #landing-save,
+#statistics-preferences .landing-controls #landing-publish {
+  background: #e6cb94;
+  color: #17223b;
+}
+.statistics-daily {
+  display: flex;
+  align-items: flex-end;
+  height: 9rem;
+  border-bottom: 1px solid #c6b68a57;
+  background: repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), #c6b68a30 calc(25% - 1px), #c6b68a30 25%);
+}
+.statistics-daily span {
+  flex: 1 1 0;
+  margin: 0 1px;
+  background: #e7cd96;
+  border-radius: 4px 4px 0 0;
+}
+.statistics-ranking {
+  margin: .8rem 0;
+  padding: .8rem;
+  background: #152640;
+  border: 1px solid #c6b68a57;
+  border-radius: 12px;
+}
+.statistics-ranking ol { margin: 0; padding: 0; list-style: none; }
+.statistics-ranking li { margin-bottom: .75rem; }
+.statistics-ranking li > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.statistics-ranking li strong { margin-left: .5rem; }
+.statistics-bar { height: .45rem; background: #0d1930; border-radius: 8px; overflow: hidden; }
+.statistics-bar span { display: block; height: 100%; background: #e7cd96; border-radius: inherit; }

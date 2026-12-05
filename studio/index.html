@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="studio.css?v=32">
   <link rel="stylesheet" href="forum-menu.css">
   <link rel="stylesheet" href="recordings.css?v=14">
-  <link rel="stylesheet" href="statistics.css">
+  <link rel="stylesheet" href="statistics.css?v=2">
   <title>VELARDREAM RECORDS · Studio</title>
   <style>
     #analytics-report .vmm-table-wrap{overflow-x:auto;margin:0 0 1.5rem}
@@ -145,11 +145,12 @@
               <button type="button" data-landing-tab="topics" aria-pressed="false">Темы песен</button>
               <button type="button" data-landing-tab="assistant" aria-pressed="false">Помощник VELAR</button>
               <button type="button" data-landing-tab="genres" aria-pressed="false">Жанры</button>
-              <button type="button" data-landing-tab="analytics" aria-pressed="false">Статистика посещений</button>
               <button type="button" data-landing-tab="about" aria-pressed="false">О проекте</button>
               <button type="button" data-landing-tab="publish" aria-pressed="false">Публикация</button>
             </div>
             <div id="landing-fields" class="landing-fields"></div>
+            <div id="landing-controls-home">
+            <div id="landing-editor-controls">
             <div class="landing-controls">
               <button type="button" id="landing-save" disabled>Сохранить черновик</button>
               <button type="button" id="landing-publish" disabled>Опубликовать</button>
@@ -163,6 +164,8 @@
             <button type="button" id="landing-merge-offline" class="vmm-offline-merge" hidden>Безопасно объединить с облачным черновиком</button>
             <p id="landing-status" class="sync-note" role="status" aria-live="polite">Открой раздел, чтобы проверить права и загрузить черновик.</p>
             <p class="sync-note">Публикация использует защищённый облачный документ. При конфликте версий не меняй правила Firestore: сначала скачай локальную резервную копию и сравни черновики. Оригинальные фонограммы, тексты и закрытый каталог сюда не выгружаются.</p>
+            </div>
+            </div>
           </section>
           <section id="panel-data" class="panel hidden" aria-labelledby="data-title">
             <p class="eyebrow">VELARDREAM / DATA MANAGEMENT</p>
@@ -197,18 +200,23 @@
             <section id="analytics-report" class="hidden" aria-labelledby="analytics-report-title">
               <div class="statistics-heading">
                 <h2 id="analytics-report-title">Статистика</h2>
-                <button type="button" class="btn-small secondary" id="statistics-settings">Настройки отображения</button>
+                <button type="button" class="btn-small secondary" id="statistics-settings" aria-expanded="false" aria-controls="statistics-preferences">Настройки отображения</button>
+              </div>
+              <div id="statistics-preferences" class="hidden">
+                <div id="statistics-preferences-fields" class="landing-fields"></div>
+                <div id="statistics-preferences-controls"></div>
               </div>
               <nav class="statistics-tabs" aria-label="Отчёты статистики">
-                <button type="button" data-statistics="search" aria-pressed="true">Поиск Google</button>
-                <button type="button" data-statistics="visits" aria-pressed="false">Посещения и прослушивания</button>
+                <button type="button" data-statistics="search" aria-pressed="false">Поиск Google</button>
+                <button type="button" data-statistics="visits" aria-pressed="true">Посещения и прослушивания</button>
                 <button type="button" data-statistics="index" aria-pressed="false">Индексация</button>
               </nav>
-              <div id="statistics-search">
+              <div id="statistics-search" class="hidden">
                 <form id="statistics-search-form" class="lyric-form">
                   <label>Период <select name="days"><option value="7">7 дней</option><option value="28" selected>28 дней</option><option value="90">90 дней</option></select></label>
                   <button type="submit" class="btn-small">Загрузить отчёт Google</button>
                 </form>
+                <p id="statistics-search-status" role="status" class="sync-note"></p>
                 <div id="statistics-search-results"></div>
               </div>
               <div id="statistics-index" class="hidden">
@@ -216,10 +224,10 @@
                   <label>Адрес страницы Velar Dream<input name="page" type="url" required placeholder="https://velardream.com/songs/lyubov/"></label>
                   <button type="submit" class="btn-small">Проверить индексацию</button>
                 </form>
+                <p id="statistics-index-status" role="status" class="sync-note"></p>
                 <div id="statistics-index-results"></div>
               </div>
-              <p id="statistics-status" role="status" class="sync-note"></p>
-              <div id="statistics-visits" class="hidden">
+              <div id="statistics-visits">
               <p class="muted">Посещения учитываются после согласия на аналитику. Запуски YouTube и открытия плееров показаны отдельно.</p>
               <form id="analytics-report-form" class="lyric-form">
                 <div class="form-grid">
@@ -252,9 +260,9 @@
   <div id="print-page" class="print-page" aria-hidden="true"><h1 id="print-title"></h1><p id="print-meta"></p><div id="print-body"></div></div>
   <script src="firebase-config.js"></script>
   <script src="offline-admin.js?v=1"></script>
-  <script src="analytics-report.js?v=2"></script>
-  <script src="search-statistics.js"></script>
-  <script src="studio.js?v=21&statistics=1"></script>
+  <script src="analytics-report.js?v=3"></script>
+  <script src="search-statistics.js?v=2"></script>
+  <script src="studio.js?v=21&statistics=2"></script>
   <script src="offline-lyrics-sync.js?v=1"></script>
   <script src="../landing-schema.js?v=40&clips=1&carousel=201&heroSong=194&orderMood=1"></script>
   <script src="artist-choices.js?v=3"></script>
@@ -269,7 +277,7 @@
   <script src="ai-lab.js?v=5&layout=203&usage=204"></script>
   <script src="album-auto-match.js?v=2"></script>
    <script src="story-batch.js?v=2"></script>
-   <script src="landing-editor.js?v=55&fix=185&analytics=189&reports=191&ai=192&carousel=201&clips=1&heroSong=194&albumCode=209&albumMatch=210&albumOrder=211&orderMood=1&statistics=1"></script>
+   <script src="landing-editor.js?v=55&fix=185&analytics=189&reports=191&ai=192&carousel=201&clips=1&heroSong=194&albumCode=209&albumMatch=210&albumOrder=211&orderMood=1&statistics=2"></script>
   <script src="import.js?v=1"></script>
   <script src="workflows.js?v=12"></script>
   <script src="print-export.js?v=6"></script>

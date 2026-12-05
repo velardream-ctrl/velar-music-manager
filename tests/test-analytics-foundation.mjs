@@ -25,7 +25,7 @@ assert.equal(read('landing-public.js').includes("VMM_ANALYTICS.record('radio_ope
 assert.equal(read('landing-public.js').includes("VMM_ANALYTICS.record('radio_next'"),true);
 assert.equal(read('public-song-ui.js').includes("VMM_ANALYTICS.record('player_open'"),true);
 assert.equal(read('artist-detail.js').includes("VMM_ANALYTICS.record('player_open'"),true);
-assert.equal(read('studio/landing-editor.js').includes('analyticsEditor(panel)'),true);
-assert.equal(read('studio/index.html').includes('data-landing-tab="analytics"'),true);
+assert.equal(read('studio/landing-editor.js').includes('analyticsEditor(fields)'),true);
+assert.equal(read('studio/index.html').includes('id="statistics-preferences-fields"'),true);
 assert.equal(read('firestore.rules').includes('match /{document=**} { allow read, write: if false; }'),true,'Do not open anonymous writes');
 console.log('PASS RUN-186: analytics stays off, private Firestore protected, click intent is not listening');

@@ -11,7 +11,7 @@ assert.match(code,/function clearConverter\(\).*removeAttribute\('src'\)/);
 assert.match(code,/function unauthorized\(note\)[\s\S]*?clearConverter\(\)/);
 assert.match(sw,/admin-converter1/);
 assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/converter-admin|mp3-converter/);
-assert.match(page,/<script src="studio\.js\?v=21&statistics=1"><\/script>/);
+assert.match(page,/<script src="studio\.js\?v=21&statistics=2"><\/script>/);
 assert.match(sw,/studio\/studio\.js\?v=21/);
 assert.doesNotMatch(sw,/studio\/studio\.js\?v=17/);
 assert.match(sw,/studio-nav20/);
