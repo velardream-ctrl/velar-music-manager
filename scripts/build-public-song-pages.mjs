@@ -137,9 +137,9 @@ for (const row of featured) {
       <div class="song-info">
         <h1>${esc(row.title)}</h1>
         <p class="artist">${esc(row.artist)}</p>
+        ${playerButton}
         <h2>История песни</h2>
         <p class="story">${esc(row.description)}</p>
-        ${playerButton}
         ${lyrics?`<details id="lyrics" class="story-lyrics"><summary>Показать текст песни</summary><div>${esc(lyrics.trim())}</div></details>`:''}
         <h2>Где послушать</h2><ul class="links">${links}</ul>
       </div>
