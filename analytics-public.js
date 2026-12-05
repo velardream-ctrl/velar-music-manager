@@ -6,11 +6,11 @@
  'use strict';
  var config={enabled:false}, consented=false, initialized=false, pageSent=false;
  var gaId='', lastKey='', lastAt=0, assistantAvailable=false;
- var allowed={page_view:true,player_open:true,radio_open:true,radio_next:true,youtube_play_start:true};
+ var allowed={page_view:true,player_open:true,radio_open:true,radio_next:true,youtube_play_start:true,mp3_play_start:true};
  var names={player_open:'velar_player_open',radio_open:'velar_radio_open',
-   radio_next:'velar_radio_next',youtube_play_start:'velar_youtube_start'};
+   radio_next:'velar_radio_next',youtube_play_start:'velar_youtube_start',mp3_play_start:'velar_mp3_start'};
  function text(s){return String(s||'').replace(/[<>]/g,'').slice(0,100);}
- function provider(p){return /^(spotify|youtube|appleMusic)$/.test(p||'')?p:'';}
+ function provider(p){return /^(spotify|youtube|appleMusic|mp3)$/.test(p||'')?p:'';}
  function consentValue(){
    try{return window.localStorage.getItem('velar-analytics-consent')||'';}
    catch(ignore){return '';}
