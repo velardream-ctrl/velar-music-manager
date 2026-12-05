@@ -1140,8 +1140,19 @@
     var x=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
     var rows=x.entries===undefined?[]:x.entries;
     if(!Array.isArray(rows)||rows.length>400)throw new Error('Истории песен: максимум 400 записей.');
+    var publicTexts=x.publicTexts===undefined?[]:x.publicTexts;
+    if(!Array.isArray(publicTexts)||publicTexts.length>400)throw new Error('Публичные тексты: максимум 400 песен.');
+    var textsSeen=Object.create(null);
+    var approved=publicTexts.map(function(row){
+      if(!row||row.approved!==true)throw new Error('Публичный текст требует явного выбора.');
+      var url=songUrl(row.url,'spotify')||songUrl(row.url,'youtube')||songUrl(row.url,'appleMusic');
+      if(!url||textsSeen[url])throw new Error('Для публичного текста нужна уникальная официальная ссылка.');
+      textsSeen[url]=true;
+      return {url:url,text:plain(row.text,'Публичный текст',12000,false),approved:true};
+    });
+    if(JSON.stringify(approved).length>60000)throw new Error('Уменьши общий объём публичных текстов.');
     var seen=Object.create(null);
-    return {mode:['showcase','open','off'].indexOf(x.mode)>=0?x.mode:'showcase',entries:rows.map(function(r,i){
+    return {publicTexts:approved,mode:['showcase','open','off'].indexOf(x.mode)>=0?x.mode:'showcase',entries:rows.map(function(r,i){
       if(!r||typeof r!=='object')throw new Error('История '+(i+1)+': неверная запись.');
       var url=songUrl(r.url,'spotify')||songUrl(r.url,'youtube')||songUrl(r.url,'appleMusic');
       if(!url||seen[url])throw new Error('История песни: нужна уникальная официальная ссылка.');
@@ -1256,6 +1267,12 @@
     });
     result.genres.tags=result.genres.entries.map(function(genre){return genre.label;});
     result.genres.entries.forEach(function(genre){delete genre.songIds;});
+    var eligible=Object.create(null);
+    homepageSongs(result).forEach(function(song){
+      [song.url,song.alternateUrl,song.thirdUrl].forEach(function(url){if(url)eligible[url]=true;});
+    });
+    var stories=result.hero.songStories;
+    if(stories&&stories.publicTexts)stories.publicTexts=stories.publicTexts.filter(function(row){return eligible[row.url];});
     return result;
   }
   function restorePrivateSelections(published,draft){

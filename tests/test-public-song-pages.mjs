@@ -29,6 +29,7 @@ for (const row of entries) {
     assert.ok(html.includes('class="song-cover" src="'+cover+'"'));
     assert.ok(html.includes('data-spotify-track="'+row.links.spotify.split('/').pop()+'"'));
     assert.doesNotMatch(html,/<iframe/);
+    assert.match(html,/id="story-text-slot"/);
     assert.ok(read('songs/story-pages.js').includes('"href":"/songs/'+row.slug+'/"'));
     assert.ok(html.includes('property="og:image" content="https://velardream.com'+cover+'"'));
   }
