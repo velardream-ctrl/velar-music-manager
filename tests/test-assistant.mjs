@@ -43,7 +43,7 @@ const custom={...settings,rules:[{keywords:'эксклюзив',answer:'У на�
 assert.equal(answer('эксклюзив',custom).text,'У нас есть особая подборка.');
 assert.match(html,/id="velar-assistant"/);
 assert.match(html,/velar-assistant\.js\?v=16&consent=190&typing=191&ai=196&hint=197&gateway=199&usage=204/);
-assert.match(html,/name="robots" content="noindex,nofollow,noarchive"/);
+assert.match(html,/name="robots" content="index,follow"/);
 assert.match(css,/\.velar-assistant-launch/);
 assert.match(css,/\.velar-assistant-wave/);
 assert.ok(css.includes("dj-velar-expressions.jpg"));
@@ -95,7 +95,7 @@ assert.match(css,/\.velar-assistant-suggestion\{min-height:28px;padding:2px 7px/
 assert.match(css,/\.velar-assistant-privacy\{padding:1px 7px 3px/);
 assert.match(css,/\.velar-assistant-header-note\{display:none\}/);
 assert.match(css,/\.velar-assistant-input\{height:36px;padding:6px 8px;font-size:16px\}/);
-assert.match(sw,/CACHE_PREFIX \+ 'v105'/);
+assert.match(sw,/CACHE_PREFIX \+ 'v106'/);
 assert.match(html,/style\.css\?v=89&consent=190/);
 assert.ok(code.includes("querySelector('.velar-assistant-launch')"));
 

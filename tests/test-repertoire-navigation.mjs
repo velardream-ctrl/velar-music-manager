@@ -58,7 +58,7 @@ assert.ok(html.includes('src="recordings.js?v=14"'));
 assert.ok(html.includes('src="offline-repertoire.js?v=4"'));
 assert.ok(html.includes('href="studio.css?v=32"'));
 assert.ok(html.includes('href="recordings.css?v=14"'));
-assert.ok(sw.includes("STUDIO_PREFIX+'v70'"));
+assert.ok(sw.includes("STUDIO_PREFIX+'v71'"));
 
 // Live behavior: exercise controller view and pin behavior, without OAuth.
 const elems={};

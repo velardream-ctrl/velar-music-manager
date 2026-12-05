@@ -55,7 +55,7 @@ const privateObject={...def,secretToken:'abc123',lyrics:[{text:'не публи�
 const clean=JSON.stringify(api.normalize(privateObject));
 assert.doesNotMatch(clean,/secretToken|не публиковать/);
 assert.match(html,/landing-public\.js\?v=67/);
-assert.match(html,/landing-schema\.js\?v=39/);
+assert.match(html,/landing-schema\.js\?v=40/);
 assert.match(studio,/landing-editor\.js\?v=55/);
 assert.match(studio,/data-panel="landing"/);
 assert.match(studio,/data-landing-tab="universe"/);

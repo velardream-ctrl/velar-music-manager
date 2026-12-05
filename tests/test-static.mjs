@@ -6,7 +6,7 @@ function read(file) { return fs.readFileSync(path.join(root, file), 'utf8'); }
 const assets = ['index.html', 'app/index.html','style.css','main.js','sw.js','manifest.webmanifest','favicon.svg'];
 for (const file of assets) assert.ok(read(file).length > 50, `Missing ${file}`);
 assert.equal(read('CNAME').trim(), 'velardream.com');
-assert.match(read('index.html'), /<meta name="robots" content="noindex/);
+assert.match(read('index.html'), /<meta name="robots" content="index,follow/);
 assert.match(read('app/index.html'), /<meta name="robots" content="noindex/);
 assert.match(read('index.html'), /lang="ru"/);
 assert.ok(!read('index.html').includes('google.script.run'));
@@ -33,7 +33,7 @@ const sw = read('sw.js');
 assert.match(sw, /CACHE_PREFIX/);
 assert.match(sw, /isPublicAsset/);
 assert.match(sw, /velardream-crystal\.png/);
-assert.match(sw, /CACHE_PREFIX \+ 'v105'/);
+assert.match(sw, /CACHE_PREFIX \+ 'v106'/);
 const css = read('style.css');
 assert.ok(homepage.includes('class="brand-emblem brand-emblem-header"'), 'Header emblem missing');
 assert.ok(homepage.includes('class="brand-emblem brand-emblem-footer"'), 'Footer emblem missing');

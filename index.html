@@ -21,10 +21,10 @@
 </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="robots" content="index,follow">
   <meta name="theme-color" content="#0a1023">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="VELARDREAM RECORDS — творческая музыкальная площадка для артистов, релизов, жанров и авторских плейлистов. Сайт готовится к открытию.">
+  <meta name="description" content="Velar Dream Records — авторские песни Velar и артистов лейбла. Слушайте релизы, находите песни по именам и настроению, читайте их истории.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="VELARDREAM RECORDS">
   <meta property="og:title" content="VELARDREAM RECORDS — музыкальный мир">
@@ -57,7 +57,7 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js" defer></script>
   <script src="studio/firebase-config.js" defer></script>
-  <script src="landing-schema.js?v=39&clips=1&heroSong=194&orderMood=1" defer></script>
+  <script src="landing-schema.js?v=40&clips=1&heroSong=194&orderMood=1" defer></script>
   <script src="image-loading.js?v=1" defer></script>
   <script src="public-offline.js?v=1" defer></script>
   <script src="playlist-resonance.js?v=2" defer></script>
@@ -92,6 +92,7 @@
     <nav class="site-nav" aria-label="Разделы сайта">
       <a href="#artists">Артисты</a>
       <a href="#releases">Релизы</a>
+      <a href="/songs/">Каталог песен</a>
       <a href="#albums">Альбомы</a>
       <a href="#playlists">Плейлисты</a>
       <a href="#genres">Жанры</a>
@@ -303,7 +304,7 @@
       </section>
 
       <!-- RUN-073: curated topic planets with the existing crystal, no hidden media.
-           Search indexing deliberately remains disabled while the site is built. -->
+           Public song pages also provide direct links outside the interactive gallery. -->
       <section id="song-stories" class="topics-section song-stories-section" aria-labelledby="song-stories-title" hidden>
         <p class="universe-overline">VELARDREAM / SONG STORIES</p>
         <h2 id="song-stories-title">У каждой песни своя история</h2>
@@ -328,9 +329,10 @@
         <div class="section-heading">
           <span class="section-number">06 / THE LABEL</span>
           <h2 id="about-title">VELARDREAM RECORDS</h2>
-          <p id="public-about-intro">Музыкальный проект, объединяющий разных исполнителей, жанры и творческие идеи. Сейчас мы создаём его официальный дом в интернете.</p>
+          <p id="public-about-intro">Музыкальный лейбл, объединяющий артистов, авторские песни и разные жанры.</p>
         </div>
-        <p class="construction" id="public-about-notice">Сайт находится в разработке. Публичные страницы артистов, релизы и плейлисты будут появляться постепенно.</p>
+        <p class="construction" id="public-about-notice"></p>
+        <p><a href="/custom-songs/">Заказать авторскую песню</a></p>
         <section id="public-catalog-progress" class="catalog-progress" aria-labelledby="public-catalog-progress-title" hidden></section>
       </section>
     </div>
