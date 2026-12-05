@@ -34,3 +34,21 @@
   .statistics-tables { display: block; }
   .statistics-tables > section + section { margin-top: .65rem; }
 }
+.statistics-tabs button, #statistics-settings {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  color: #d7e1f3;
+  background: #101d35;
+  border: 1px solid #c6b68a57;
+  border-radius: 9px;
+}
+.statistics-tabs button[aria-pressed="true"] { background: #e7cd961a; }
+#statistics-search-form, #statistics-index-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+#statistics-index-form label { flex: 1 1 18rem; }
+#statistics-search-form button, #statistics-index-form button { min-height: 44px; }
