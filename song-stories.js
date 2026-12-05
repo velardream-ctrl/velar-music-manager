@@ -33,10 +33,22 @@
    title.textContent='';title.appendChild(link);
    var cover=el('img','story-page-cover');
    cover.src=page.cover;cover.alt='';cover.width=72;cover.height=72;cover.loading='lazy';
-   card.insertBefore(cover,title);
+   card.insertBefore(cover,title);return page;
  }
- function card(r){var a=el('article','story-card'),title=el('h3','',r.song.title),meta=el('p','story-meta',[r.song.artist].concat(r.languages,r.genres).filter(Boolean).join(' · ')),desc=el('p','story-description',r.description||'Краткое описание готовится.');a.appendChild(title);addStoryPage(a,title,r.song);a.appendChild(meta);a.appendChild(desc);
+ function card(r){var a=el('article','story-card'),title=el('h3','',r.song.title),meta=el('p','story-meta',[r.song.artist].concat(r.languages,r.genres).filter(Boolean).join(' · ')),desc=el('p','story-description',r.description||'Краткое описание готовится.');a.appendChild(title);var storyPage=addStoryPage(a,title,r.song);a.appendChild(meta);a.appendChild(desc);
    var chips=el('div','story-cloud');r.topics.forEach(function(t){var b=button(t,function(){topic=t;query='';page=0;opened=true;draw();});b.setAttribute('data-tone',tone(t));chips.appendChild(b);});a.appendChild(chips);
+   var approved=(data.hero.songStories.publicTexts||[]).filter(function(row){
+     return row.approved===true&&urls(r.song).indexOf(row.url)>=0;
+   })[0];
+   if(approved&&approved.text){
+     var details=el('details','story-card-lyrics');
+     details.appendChild(el('summary','','Показать текст песни'));
+     details.appendChild(el('div','',approved.text));
+     a.appendChild(details);
+   }else if(!approved&&storyPage&&storyPage.lyrics){
+     var lyricLink=el('a','story-page-link','Читать текст песни');
+     lyricLink.href=storyPage.href+'#lyrics';a.appendChild(lyricLink);
+   }
    var links=el('div','story-links');[['provider','url'],['alternateProvider','alternateUrl'],['thirdProvider','thirdUrl']].forEach(function(keys){var p=r.song[keys[0]],u=r.song[keys[1]];if(!u)return;var l=el('a','button button-secondary',p==='spotify'?'Spotify':p==='appleMusic'?'Apple Music':'YouTube');l.href=u;l.target='_blank';l.rel='noopener noreferrer';links.appendChild(l);});a.appendChild(links);return a;
  }
  function draw(){if(!host||!data)return;clear(host);var rows=model(data),config=data.hero.songStories||{mode:'showcase'},described=rows.filter(function(r){return !!r.description;});

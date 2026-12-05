@@ -136,8 +136,18 @@ delete previous.content.hero.crystalJourney;
  await catalog.setViewportSize({width:390,height:844});
  assert.equal(await catalog.locator('link[rel=canonical]').getAttribute('href'),'https://velardream.com/songs/lyubov/');
  assert.ok(await catalog.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const publishedText='Одобренный тестовый текст <не HTML>';
+ const firestoreMap=fields=>({mapValue:{fields}});
+ const lyricRow=firestoreMap({
+  url:{stringValue:'https://open.spotify.com/track/3u4nP80fuKrYdfpM7AipMK'},
+  approved:{booleanValue:true},text:{stringValue:publishedText}
+ });
+ const stories=firestoreMap({publicTexts:{arrayValue:{values:[lyricRow]}}});
+ const content=firestoreMap({hero:firestoreMap({songStories:stories})});
+ await catalog.route('https://firestore.googleapis.com/**',r=>r.fulfill({json:{fields:{content}}}));
  await catalog.goto(origin+'/songs/lyubov/#lyrics');
- await catalog.locator('#lyrics[open] > div').waitFor();
+ await catalog.getByText(publishedText,{exact:true}).waitFor();
+ assert.equal(await catalog.locator('#lyrics[open] > div').textContent(),publishedText);
  await catalog.goto(origin+'/custom-songs/');
  await catalog.getByRole('link',{name:'Оставить заявку на песню'}).click();
  await catalog.waitForFunction(()=>document.querySelector('select[name="Тема"]')?.value==='Заказ песни');

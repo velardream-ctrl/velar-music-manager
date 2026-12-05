@@ -3396,7 +3396,7 @@
    summary.textContent='У каждой песни своя история';box.appendChild(summary);parent.appendChild(box);
    var config=data.hero.songStories||(data.hero.songStories={mode:'showcase',entries:[]});
    selectField(box,'Показ раздела',[['showcase','Одна история + открыть каталог'],['open','Каталог открыт сразу'],['off','Скрыть раздел']],config.mode,function(v){config.mode=v;});
-   heading(box,'Краткие описания','Только публичные песни и короткие описания. Полный текст и стили Suno никогда не копируются. Сохранение и публикация — обычными кнопками сайта.');
+   heading(box,'Краткие описания','Описания и выбранные тексты попадут на сайт после сохранения черновика и публикации. Публичный текст добавляется отдельно для каждой песни.');
    var songs=API.homepageSongs(data),seed=[["Taxi de Paris","Ночная поездка по Парижу превращается в гонку со временем: герой спешит в аэропорт, где его ждёт любимая.","Любовь|Путешествия","париж такси дорога франция встреча"],["Cyber Love","История любви в цифровом мире, где электронное пространство становится местом встречи двух сердец.","Любовь|Цифровой мир","интернет виртуальная любовь технологии неон"],["Ласковая, нежная","Нежное признание супруге, благодарность судьбе за встречу и любовь, которая остаётся с ними сквозь годы.","Любовь|Семья|Верность|Ностальгия","жена жены жене жену супруге супруга супруги годовщина признание"],["Galaxy Rave","Танцевальное путешествие по воображаемой галактике, где музыка объединяет людей.","Танцы|Космос","звезды галактика вселенная рейв дискотека"],["В поход","Весёлая история летнего похода с друзьями, лесными тропами и песнями у костра.","Путешествия|Дружба|Счастье|Природа","поход костер лес друзья лето"],["Дом у озера","Вдали от городского шума друзья отдыхают у озера, поют до утра и радуются простым мгновениям природы.","Счастье|Дружба|Природа","озеро сауна отдых друзья природа"],["Hiljaiset sanat","Двое гуляют по уснувшему городу, держась за руки. В тишине ночи близость говорит больше любых слов.","Любовь","финская свидание ночная прогулка тихие слова"],["Белые розы в апреле","Несостоявшееся свидание и букет белых роз остаются воспоминанием о несбывшейся любви.","Расставание|Грусть|Ностальгия|Любовь","розы разлука несчастная любовь воспоминания"],["Куда ведёт нас детство","Воспоминания о детских мечтах, дружбе и вере в чудеса помогают вспомнить, к чему мы когда-то стремились.","Ностальгия|Мечты|Надежда|Дети|Дружба","детство мечта взросление радуга вдохновение"],["Надежда","Вечер в караоке неожиданно становится началом романтической истории: голос девушки по имени Надежда покоряет героя.","Любовь|Юмор|Музыка и творчество|Имена","надежда надя нади наде надю надежде наденька караоке именная знакомство"],["Новый год","Праздничная песня о зимнем городе, общих желаниях и радости быть вместе в полночь.","Праздник|Счастье|Танцы","новый год елка куранты праздник новогодняя"],["Разбитый хрусталь","После обмана и разрушенных отношений героиня находит силы оставить прошлое и вновь открыть сердце любви.","Расставание|Грусть|Любовь|Сила духа","предательство обман разрыв не сдаваться пережить расставание"],["Самый верный друг","Песня о любимой собаке, которая ждёт хозяина, разделяет его радости и заботы и остаётся преданным другом.","Дружба|Верность|Природа","собака собаке пес питомец животные верный друг"],["Свет и Тьма","Внутренняя борьба света и тьмы становится историей выбора собственного пути и преодоления сомнений.","Сила духа|Надежда","не сдаваться выбор внутренняя борьба мотивация трудности"]];
    function key(x){return String(x||'').trim().toLowerCase().replace(/ё/g,'е');}
    function existing(s){return config.entries.filter(function(r){return [s.url,s.alternateUrl,s.thirdUrl].indexOf(r.url)>=0;})[0];}
@@ -3409,12 +3409,96 @@
      function set(k,v){if(!existing(s))config.entries.push(r);r[k]=v;refresh();}
      field(editor,'Краткое описание (до 420 знаков)',r.description,function(v){set('description',v.slice(0,420));},true);
      field(editor,'Поисковые слова (до 250 знаков)',r.keywords,function(v){set('keywords',v.slice(0,250));},true);
+     var publicTexts=config.publicTexts||(config.publicTexts=[]);
+     var songUrls=[s.url,s.alternateUrl,s.thirdUrl].filter(Boolean);
+     var savedText=publicTexts.filter(function(row){return songUrls.indexOf(row.url)>=0;})[0];
+     var textField=field(editor,'Текст для публичной страницы',savedText?savedText.text:'',function(){},true);
+     textField.maxLength=12000;
+     var note=document.createElement('p');note.className='sync-note';
+     note.textContent='Выбери версию или вставь текст. Затем добавь его в черновик, сохрани и опубликуй страницу.';
+     editor.appendChild(note);
+     var owner=uid;
+     editor.appendChild(button('Выбрать версию из раздела «Тексты»',function(){
+       var loadButton=this;
+       loadButton.disabled=true;
+       readStoryTexts().then(function(result){
+         if(!result||uid!==owner)return;
+         var matches=result.items.filter(function(item){return item.url===url;});
+         if(matches.length!==1){note.textContent='Для этой песни нет однозначно связанной версии текста.';return;}
+         var versions=matches[0].versions;
+         selectField(editor,'Версия текста',[['','Выбрать версию']].concat(versions.map(function(item,index){
+           return [String(index),[item.language,item.version].filter(Boolean).join(' · ')||'Версия '+(index+1)];
+         })), '', function(index){
+           if(index!=='')textField.value=cleanStoryText(versions[Number(index)].text);
+         });
+       }).catch(function(err){if(uid===owner)note.textContent=safeStatus(err);}).then(function(){loadButton.disabled=false;});
+     }));
+     function stagePublicText(value){
+       var index=savedText?publicTexts.indexOf(savedText):-1;
+       var next={url:s.url,text:value,approved:true};
+       if(index>=0)publicTexts[index]=next;else publicTexts.push(next);
+       savedText=next;updateButtons();
+       note.textContent=value?'Текст добавлен в редактор. Сохрани черновик и опубликуй.':'Снятие текста подготовлено. Сохрани черновик и опубликуй.';
+     }
+     editor.appendChild(button('Добавить текст в черновик публикации',function(){
+       var value=textField.value.trim();
+       if(!value||value.length>12000){note.textContent='Введи текст до 12 000 знаков.';return;}
+       stagePublicText(value);
+     }));
+     editor.appendChild(button('Снять текст с публикации',function(){textField.value='';stagePublicText('');}));
      var proposed=seed.filter(function(row){return key(row[0])===key(s.title);});
      if(proposed.length===1&&songs.filter(function(t){return key(t.title)===key(s.title);}).length===1){
        heading(editor,'Предложение из утверждённого прототипа',proposed[0][1]);
        editor.appendChild(button('Вставить описание и поисковые слова',function(){if(!r.description)set('description',proposed[0][1]);if(!r.keywords)set('keywords',proposed[0][3]);draw(url);updateButtons();}));
      }
    }
+   function cleanStoryText(text){return text.replace(/^[ \t]*\[[^\]\n]*\][ \t]*(?:\r?\n|$)/gm,'').trim();}
+   function readStoryTexts(){
+     var engine=window.VMM_STORY_BATCH,account=uid,version=loadGeneration;
+     if(!engine)return Promise.reject(new Error('Обнови Studio и попробуй снова.'));
+     return authorized().then(function(a){
+       return Promise.all(['vmm_catalog','vmm_lyrics'].map(function(name){
+         return a.db.collection(name).limit(1200).get({source:'server'}).then(function(snapshot){
+           var rows=[];snapshot.forEach(function(doc){var row=doc.data();row.id=doc.id;rows.push(row);});return rows;
+         });
+       }));
+     }).then(function(lists){
+       if(uid!==account||loadGeneration!==version||config!==data.hero.songStories)return null;
+       if(lists.some(function(rows){return rows.length>=1200;}))throw new Error('В загруженном списке достигнут предел. Полный перенос остановлен.');
+       return engine.build(data,lists[0],lists[1],API,true);
+     });
+   }
+   box.appendChild(button('Подготовить тексты опубликованных песен',function(){
+     var control=this;
+     control.disabled=true;
+     status.textContent='Сопоставляем тексты с опубликованными песнями…';
+     readStoryTexts().then(function(result){
+       if(!result)return;
+       var next=(config.publicTexts||[]).slice(),added=0,ambiguous=0,tooLarge=0;
+       var existingUrls=Object.create(null);
+       next.forEach(function(row){existingUrls[row.url]=true;});
+       var used=JSON.stringify(next).length;
+       var baseSize=JSON.stringify(data).length-used;
+       result.items.forEach(function(item){
+         var song=songs.filter(function(row){return row.url===item.url;})[0];
+         if(!song||[song.url,song.alternateUrl,song.thirdUrl].some(function(url){return existingUrls[url];}))return;
+         var variants=item.versions.map(function(version){return cleanStoryText(version.text);}).filter(Boolean);
+         var value=variants[0];
+         if(!value||variants.some(function(other){return other!==value;})){ambiguous++;return;}
+         var entry={url:item.url,text:value,approved:true};
+         var size=JSON.stringify(entry).length+1;
+         if(value.length>12000||used+size>60000||baseSize+used+size>780000){tooLarge++;return;}
+         next.push(entry);used+=size;added++;
+       });
+       var prepared=clone(data);
+       prepared.hero.songStories.publicTexts=next;
+       API.normalize(prepared);
+       config.publicTexts=next;
+       draw(pick.value);updateButtons();
+       status.textContent='В редактор добавлено: '+added+' · разные версии: '+ambiguous+' · не поместилось: '+tooLarge+
+         ' · без текста: '+result.stats.missing+' · без однозначной привязки: '+result.stats.ambiguous+'. Проверь, сохрани и опубликуй.';
+     }).catch(function(err){status.textContent=safeStatus(err);}).then(function(){control.disabled=false;});
+   }));
    box.appendChild(button('Подготовить 14 описаний из прототипа (только черновик)',function(){
      var added=0,skipped=0;seed.forEach(function(row){var matches=songs.filter(function(s){return key(s.title)===key(row[0]);});if(matches.length!==1){skipped++;return;}var s=matches[0],r=existing(s);if(r&&r.description){skipped++;return;}if(!r){r={url:s.url,description:'',keywords:''};config.entries.push(r);}r.description=row[1];if(!r.keywords)r.keywords=row[3];added++;});
      refresh();status.textContent+=' · Добавлено '+added+', пропущено '+skipped+'. Проверь названия и версии перед публикацией.';draw(pick.value);updateButtons();

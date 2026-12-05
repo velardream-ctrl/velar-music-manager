@@ -20,3 +20,6 @@ body[data-velar-palette="amethyst"] .topic-tag[data-tone="rose"]:not([aria-press
 .story-page-cover{float:left;display:block;width:72px;height:72px;border-radius:8px;object-fit:cover;margin:0 12px 6px 0}
 .story-card .story-page-link{color:inherit;text-underline-offset:.18em}
 .story-card .story-cloud,.story-card .story-links{clear:both}
+.story-card-lyrics{clear:both;border:1px solid var(--velar-edge,#495471);border-radius:8px;padding:8px 12px}
+.story-card-lyrics summary{cursor:pointer;color:#f3d394}
+.story-card-lyrics div{margin-top:8px;white-space:pre-wrap;overflow-wrap:break-word}
