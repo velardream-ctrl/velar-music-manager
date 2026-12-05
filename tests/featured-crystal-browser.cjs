@@ -137,6 +137,9 @@ delete previous.content.hero.crystalJourney;
    snapshot.content.hero.imageLoadingLevel=3;
    snapshot.content.hero.skin='compact';
    snapshot.content.hero.songStories.mode='showcase';
+   snapshot.content.genres.entries=[{id:'pop',label:'Поп',visible:true,tracks:[{
+    title:'Любовь',artist:'Velar',provider:'spotify',url:'https://open.spotify.com/track/0123456789ABCDEFGHIJKL'
+   }]}];
    snapshot.content.hero.sectionOrder=['artists','releases','genres','languages','about','topics','playlists','albums','universe','song-stories'];
    return window.VMM_PUBLIC_LANDING.render(snapshot.content);
   }),true);
