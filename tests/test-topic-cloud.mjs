@@ -117,11 +117,11 @@ assert.match(html,/id="public-topic-cloud"/);
 assert.match(html,/id="public-topic-orbit"/);
 assert.match(html,/topics-public\.js\?v=4/);
 assert.match(html,/public-song-ui\.js\?v=26/);
-assert.match(html,/<meta name="robots" content="noindex,nofollow,noarchive">/,
- 'The user explicitly wants the developing website blocked from search indexing');
+assert.match(html,/<meta name="robots" content="index,follow">/,
+ 'The public homepage is explicitly approved for indexing');
 assert.match(css,/\.topic-tag\[aria-pressed=true\]/);
 assert.match(sw,/'\.\/topics-public\.js\?v=4'/);
-assert.match(sw,/CACHE_PREFIX \+ 'v105'/);
-assert.match(sw,/STUDIO_PREFIX\+'v70'/);
+assert.match(sw,/CACHE_PREFIX \+ 'v106'/);
+assert.match(sw,/STUDIO_PREFIX\+'v71'/);
 assert.doesNotMatch(topics,/setTimeout\(|setInterval\(|fetch\(|firestore\(|autoplay=1|loop=1/);
-console.log('PASS: RUN-073 topic cloud, multiple tags per song, curator-only catalog, noindex retained and no unrequested playback');
+console.log('PASS: RUN-073 topic cloud, multiple tags per song, curator-only catalog, private indexing restrictions retained and no unrequested playback');

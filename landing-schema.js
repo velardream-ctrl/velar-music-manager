@@ -263,8 +263,8 @@
       },
       about:{
         heading:'VELARDREAM RECORDS',
-        intro:'Музыкальный проект, объединяющий разных исполнителей, жанры и творческие идеи. Сейчас мы создаём его официальный дом в интернете.',
-        notice:'Сайт находится в разработке. Публичные страницы артистов, релизы и плейлисты будут появляться постепенно.',
+        intro:'Музыкальный лейбл, объединяющий артистов, авторские песни и разные жанры.',
+        notice:'',
         progress:{enabled:false,title:'Наша музыкальная коллекция',intro:'Музыкальный каталог продолжает пополняться. Показатели обновляются владельцем после проверки.',
           metrics:[
             {label:'Композиции в каталоге',value:0,visible:true},
@@ -1238,8 +1238,10 @@
     result.genres.languages=languagesConfig(genres.languages,d.genres.languages);
     result.genres.topics=topicsConfig(genres.topics,d.genres.topics);
     result.genres.assistant=assistantConfig(genres.assistant,d.genres.assistant);
+    if(result.about.intro==='Музыкальный проект, объединяющий разных исполнителей, жанры и творческие идеи. Сейчас мы создаём его официальный дом в интернете.')result.about.intro=d.about.intro;
     result.about.notice=plain(typeof about.notice==='string'?about.notice:d.about.notice,'О проекте — объявление',600,false);
     result.about.progress=progressConfig(about.progress);
+    if(result.about.notice==='Сайт находится в разработке. Публичные страницы артистов, релизы и плейлисты будут появляться постепенно.')result.about.notice='';
     if(JSON.stringify(result).length>780000)throw new Error('Изображений слишком много: уменьшай фотографии или используй меньше карточек (ограничение размера страницы).');
     return result;
   }

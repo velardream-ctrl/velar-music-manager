@@ -93,5 +93,5 @@ assert.match(editor,/VMM_TITLE_LANGUAGE\.attach/);
 assert.match(sw,/'\.\/studio\/title-language\.js\?v=2'/);
 assert.match(rules,/match \/vmm_catalog\/\{itemId\} \{ allow read, write: if studioAdmin\(\); \}/);
 assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|setInterval\(|setTimeout\(|getUserMedia|autoplay|WebSocket/);
-assert.match(read('index.html'),/name="robots" content="noindex,nofollow,noarchive"/);
-console.log('PASS RUN-075: high-confidence title language detection, review ambiguous, admin-only batch writes, draft-only public language matching, noindex unchanged');
+assert.match(read('index.html'),/name="robots" content="index,follow"/);
+console.log('PASS RUN-075: high-confidence title language detection, review ambiguous, admin-only batch writes, draft-only public language matching, indexing scopes preserved');

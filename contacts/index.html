@@ -43,6 +43,7 @@
         <select name="Тема" required><option value="">Выберите тему</option><option>Ошибка на сайте</option><option>Заказ песни</option><option>Вопрос администратору</option></select>
       </label>
       <label>Ваша электронная почта<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+      <input type="text" name="_gotcha" tabindex="-1" aria-hidden="true" autocomplete="off" hidden>
       <label>Сообщение<textarea name="message" rows="7" minlength="3" maxlength="5000" required></textarea></label>
       <p id="hint" class="muted" aria-live="polite"></p>
       <p>Сообщение и ваш адрес получит администратор через Formspree. При отправке может появиться проверка reCAPTCHA.</p>
@@ -54,6 +55,10 @@
     const form = document.getElementById('contact-form');
     const hints = {'Ошибка на сайте':'Укажите страницу, устройство и что произошло.', 'Заказ песни':'Песни на заказ — платная услуга. Расскажите о поводе, пожеланиях и нужной дате.', 'Вопрос администратору':''};
     form.elements['Тема'].onchange = event => { document.getElementById('hint').textContent = hints[event.target.value] || ''; };
+    if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)){
+      form.elements['Тема'].value='Заказ песни';
+      form.elements['Тема'].dispatchEvent(new Event('change'));
+    }
     fetch('https://firestore.googleapis.com/v1/projects/velardream-records-studio/databases/(default)/documents/velar_contact_settings/topics')
       .then(function(response){return response.ok ? response.json() : null;})
       .then(function(doc){
@@ -61,6 +66,7 @@
         if(!field || typeof field.stringValue!=='string')return;
         var names=field.stringValue.split('\n').filter(Boolean);
         if(!names.length)return;
+        if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)&&names.indexOf('Заказ песни')<0)names.push('Заказ песни');
         var select=form.elements['Тема'], previous=select.value;
         select.options.length=1;
         names.forEach(function(name){select.add(new Option(name,name));});
