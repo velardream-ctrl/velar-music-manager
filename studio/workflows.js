@@ -146,7 +146,7 @@
     var m=metrics(),todo=catalog.filter(function(t){return !direct('spotify',urlValue(t,'spotify'))||!direct('appleMusic',urlValue(t,'appleMusic'))||!direct('youtube',urlValue(t,'youtube'));});
     var totalSlots=m.total*3,doneSlots=m.spotify+m.appleMusic+m.youtube;
     var overall=totalSlots?Math.round(100*doneSlots/totalSlots):0;
-    pane.innerHTML=heading('Обзор каталога','Статистика по прямым ссылкам на песни · Spotify, Apple Music, YouTube')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="artist-manager">Управление артистами</button></div>'+
+    pane.innerHTML=heading('Обзор каталога','Статистика по прямым ссылкам на песни · Spotify, Apple Music, YouTube')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button></div>'+
       '<div class="vmm-metrics vmm-metrics-progress">'+
       progressCard('Всего композиций',m.total,m.total,'Единый музыкальный каталог','releases')+
       progressCard('Apple Music',m.appleMusic,m.total,'Не хватает: '+(m.total-m.appleMusic),'apple')+
@@ -252,14 +252,82 @@
     };
   }
 
+// Audit entry
+  function reviewCodes(){
+    var api=window.VMMIsrcReview,uid=user.uid;
+    pane.innerHTML='<h2>Сверка ISRC</h2><p>Выберите частный файл Velar-43-review.json. Проверка не меняет каталог.</p>'+
+      '<input type="file" id="codes-file" accept=".json"><div id="codes-result"></div><button data-act="catalog">К каталогу</button>';
+    var input=id('codes-file'),box=id('codes-result');
+    function active(){
+      var u=firebase.auth().currentUser;
+      return u && u.uid===uid && id('codes-result')===box && id('workspace').className.indexOf('hidden')<0;
+    }
+    function read(){return window.VMMCatalogAudit.read(db,'vmm_catalog',firebase.firestore.FieldPath.documentId());}
+    input.onchange=function(){
+      if(!input.files.length)return;
+      input.disabled=true;
+      var reader=new FileReader();
+      function failed(){box.textContent='Не удалось проверить файл или данные каталога. Ничего не записано.';}
+      reader.onerror=failed;
+      reader.onload=function(){
+        api.decode(reader.result).then(function(rows){
+          return read().then(function(tracks){
+            if(!active())return;
+            var changes=api.plan(rows,tracks);
+            box.innerHTML=rows.map(function(r){
+              return '<p>'+esc(r.title)+' · '+esc(r.artist)+' · '+esc(r.upc)+'<br>'+esc(r.was||'пусто')+' → '+esc(r.isrc)+'<br>'+esc(r.provider)+' · '+esc(r.source)+'</p>';
+            }).join('')+'<label><input id="codes-confirm" type="checkbox"> Я сверил каждую запись и её версию с первичными данными дистрибьюторов.</label><button id="codes-save" disabled>Обновить 43 ISRC</button>';
+            var confirmBox=id('codes-confirm'),save=id('codes-save');
+            confirmBox.onchange=function(){save.disabled=!confirmBox.checked;};
+            save.onclick=function(){
+              if(!active()||!confirmBox.checked||!window.confirm('Записать 43 ISRC и сохранить предыдущие значения в закрытом журнале?'))return;
+              box.textContent='Проверяем и сохраняем…';
+              read().then(function(latest){
+                if(!active()||JSON.stringify(api.plan(rows,latest))!==JSON.stringify(changes))throw Error();
+                return api.apply(db,changes,uid,ts);
+              }).then(read).then(function(after){
+                if(!changes.every(function(c){return after.some(function(t){return t.id===c.id && t.isrc===c.row.isrc;});}))throw Error();
+                box.textContent='Сервер подтвердил обновление 43 ISRC.';
+              }).catch(function(){box.textContent='Обновление не подтверждено. Проверьте каталог и журнал перед повтором.';});
+            };
+          });
+        }).catch(failed);
+      };
+      reader.readAsArrayBuffer(input.files[0]);
+    };
+  }
+  function catalogAudit(){
+    var api=window.VMMCatalogAudit, uid=user.uid;
+    pane.innerHTML='<p id="audit-progress">Проверяем каталог и фонограммы…</p>';
+    var marker=id('audit-progress');
+    function active(){
+      var u=firebase.auth().currentUser;
+      return marker && marker===id('audit-progress') && u && u.uid===uid && id('workspace').className.indexOf('hidden')<0;
+    }
+    var key=firebase.firestore.FieldPath.documentId();
+    Promise.all([api.read(db,'vmm_catalog',key),api.read(db,'vmm_recordings',key)]).then(function(data){
+      if(!active())return;
+      var r=api.audit(data[0],data[1]);
+      pane.innerHTML='<h2>Distribution · Аудит каталога</h2><button data-act="catalog">К каталогу</button> <button data-act="catalog-audit">Повторить</button>'+
+        '<p>Композиций: '+r.total+' · Различных ISRC: '+r.isrc+' · UPC/EAN: '+r.upc+' (включая спорные форматы)</p>'+
+        '<p>Группы совпадений по исполнителю и названию: '+r.similar+' · Повторные ISRC: '+r.reused+' · Общие UPC/EAN: '+r.shared+'. Альбомы и переиздания могут иметь совпадения.</p>'+
+        '<h3>Не найдено в карточках</h3><p>Поля прав и обложки предварительные. Проверена связь с активной фонограммой, доступность файлов и документы не проверялись.</p><ul>'+
+        Object.keys(r.missing).map(function(k){return '<li>'+esc(api.fields[k])+': '+r.missing[k]+'</li>';}).join('')+
+        '</ul><h3>Пробелы и замечания</h3>'+r.issues.map(function(row){
+          return '<details><summary>'+esc(row.label)+'</summary>'+esc(row.notes.join(' · '))+'</details>';
+        }).join('');
+    }).catch(function(){
+      if(active())pane.innerHTML='<p>Аудит не выполнен. Проверьте соединение и права доступа.</p><button data-act="catalog">К каталогу</button>';
+    });
+  }
   function catalogPage(){
-    if(!catalog.length){pane.innerHTML=heading('Каталог релизов','Защищённая база данных')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-card"><h3>В Firebase пока нет композиций</h3><p>Для заполнения используй прежний файл импорта. Не создавай дубликаты вручную.</p><button data-act="open-import">Открыть безопасный импорт</button></div>';return;}
+    if(!catalog.length){pane.innerHTML=heading('Каталог релизов','Защищённая база данных')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-card"><h3>В Firebase пока нет композиций</h3><p>Для заполнения используй прежний файл импорта. Не создавай дубликаты вручную.</p><button data-act="open-import">Открыть безопасный импорт</button></div>';return;}
     var a=searchRows(),begin=page*30;if(begin>=a.length&&page>0){page=0;begin=0;}
     var allArtists=Object.create(null);artistList().forEach(function(n){allArtists[n]=true;});
     var actorOptions=Object.keys(allArtists).sort().map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>';}).join('');
     var picked=Object.keys(chosen).filter(function(k){return chosen[k];}).length;
     pane.innerHTML=heading('Каталог релизов','Поиск по названию, артисту, UPC и ISRC')+
-      '<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-filter"><input id="vmm-search" type="search" placeholder="Поиск композиции, UPC, ISRC" value="'+esc(filter)+'">'+
+      '<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-filter"><input id="vmm-search" type="search" placeholder="Поиск композиции, UPC, ISRC" value="'+esc(filter)+'">'+
       '<select id="vmm-mode"><option value="all">Все</option><option value="missing">Недостающие ссылки</option><option value="ready">Все три площадки</option><option value="spotify">Без Spotify</option><option value="appleMusic">Без Apple Music</option><option value="youtube">Без YouTube</option></select>'+
       '<select id="vmm-artist"><option value="all">Все артисты</option>'+actorOptions+'</select></div>'+
       '<div class="vmm-action-links"><button data-act="bulk-artist">Перенести выбранные песни к артисту</button><button data-act="print-catalog">Печать / PDF каталога</button><button data-act="clear-selection">Снять отметки</button><span id="vmm-selected-count" class="sync-note">Выбрано: '+picked+' (если ничего не выбрано, печатается весь каталог)</span></div>'+
@@ -531,6 +599,8 @@
     if(a==='open-import'){if(window.VMM_STUDIO&&window.VMM_STUDIO.openData)window.VMM_STUDIO.openData();var details=id('data-import');if(details){details.open=true;details.scrollIntoView();}return;}
     if(a==='catalog')return open('catalog');
     if(a==='new-release')return releaseEditor(null);
+    if(a==="review-codes")return authenticated(reviewCodes);
+    if(a==="catalog-audit")return authenticated(catalogAudit);
     if(a==='artist-manager')return artistManager();
     if(a==='edit-release')return releaseEditor(t.getAttribute('data-id'));
     if(a==='missing-catalog'){current='catalog';filter='';mode='missing';page=0;navActive('catalog');catalogPage();return;}
