@@ -320,14 +320,60 @@
       if(active())pane.innerHTML='<p>Аудит не выполнен. Проверьте соединение и права доступа.</p><button data-act="catalog">К каталогу</button>';
     });
   }
+  function exportCatalog(button) {
+    var uid=user.uid, status=id('catalog-export-status');
+    function active(){
+      var currentUser=firebase.auth().currentUser;
+      return currentUser && currentUser.uid===uid && status===id('catalog-export-status') &&
+        id('workspace').className.indexOf('hidden')===-1 && pane.className.indexOf('hidden')===-1;
+    }
+    function scalar(value){
+      if(value==null)return '';
+      if(typeof value==='string'||Number.isSafeInteger(value))return String(value);
+      throw new Error('Invalid catalog field');
+    }
+    function project(doc){
+      var t=doc.data();
+      if(t.sourceRow!=null && typeof t.sourceRow!=='string' && !Number.isSafeInteger(t.sourceRow)){
+        throw new Error('Invalid sourceRow');
+      }
+      return {id:doc.id,sourceRow:t.sourceRow==null?null:t.sourceRow,
+        title:scalar(t.title),artist:scalar(t.artist),upc:scalar(t.upc),isrc:scalar(t.isrc)};
+    }
+    if(!status || !active() || button.disabled)return;
+    button.disabled=true;
+    status.textContent='Читаем весь каталог с сервера…';
+    // One query snapshot, independent of filters, selections and the 1200-row UI limit.
+    db.collection('vmm_catalog').get({source:'server'}).then(function(snapshot){
+      if(!active())return;
+      if(snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)throw new Error('Unconfirmed snapshot');
+      var data={exportedAt:new Date().toISOString(),catalog:snapshot.docs.map(project)};
+      var link=document.createElement('a');
+      link.download='Velar-catalog-review-'+data.exportedAt.replace(/[:.]/g,'-')+'.json';
+      var url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+      try {
+        link.href=url;
+        document.body.appendChild(link);
+        link.click();
+        status.textContent='Записей в JSON: '+data.catalog.length+'. Проверьте загрузки браузера.';
+      } finally {
+        link.remove();
+        window.setTimeout(function(){URL.revokeObjectURL(url);},30000);
+      }
+    }).catch(function(){
+      if(active())status.textContent='Экспорт не выполнен. Проверьте доступ, сеть и формат данных.';
+    }).then(function(){button.disabled=false;});
+  }
   function catalogPage(){
-    if(!catalog.length){pane.innerHTML=heading('Каталог релизов','Защищённая база данных')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-card"><h3>В Firebase пока нет композиций</h3><p>Для заполнения используй прежний файл импорта. Не создавай дубликаты вручную.</p><button data-act="open-import">Открыть безопасный импорт</button></div>';return;}
+    var exportAction='<button type="button" data-act="export-catalog">Экспорт для проверки</button>'+
+      '<span id="catalog-export-status" role="status" class="sync-note">Закрытый JSON всего каталога без учёта фильтров</span>';
+    if(!catalog.length){pane.innerHTML=heading('Каталог релизов','Защищённая база данных')+'<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button>'+exportAction+'</div><div class="vmm-card"><h3>В Firebase пока нет композиций</h3><p>Для заполнения используй прежний файл импорта. Не создавай дубликаты вручную.</p><button data-act="open-import">Открыть безопасный импорт</button></div>';return;}
     var a=searchRows(),begin=page*30;if(begin>=a.length&&page>0){page=0;begin=0;}
     var allArtists=Object.create(null);artistList().forEach(function(n){allArtists[n]=true;});
     var actorOptions=Object.keys(allArtists).sort().map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>';}).join('');
     var picked=Object.keys(chosen).filter(function(k){return chosen[k];}).length;
     pane.innerHTML=heading('Каталог релизов','Поиск по названию, артисту, UPC и ISRC')+
-      '<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button></div><div class="vmm-filter"><input id="vmm-search" type="search" placeholder="Поиск композиции, UPC, ISRC" value="'+esc(filter)+'">'+
+      '<div class="vmm-actions"><button data-act="new-release">+ Добавить песню</button><button data-act="catalog-audit">Аудит Distribution</button><button data-act="review-codes">Сверка ISRC</button><button data-act="artist-manager">Управление артистами</button>'+exportAction+'</div><div class="vmm-filter"><input id="vmm-search" type="search" placeholder="Поиск композиции, UPC, ISRC" value="'+esc(filter)+'">'+
       '<select id="vmm-mode"><option value="all">Все</option><option value="missing">Недостающие ссылки</option><option value="ready">Все три площадки</option><option value="spotify">Без Spotify</option><option value="appleMusic">Без Apple Music</option><option value="youtube">Без YouTube</option></select>'+
       '<select id="vmm-artist"><option value="all">Все артисты</option>'+actorOptions+'</select></div>'+
       '<div class="vmm-action-links"><button data-act="bulk-artist">Перенести выбранные песни к артисту</button><button data-act="print-catalog">Печать / PDF каталога</button><button data-act="clear-selection">Снять отметки</button><span id="vmm-selected-count" class="sync-note">Выбрано: '+picked+' (если ничего не выбрано, печатается весь каталог)</span></div>'+
@@ -604,6 +650,9 @@
     if(a==='artist-manager')return artistManager();
     if(a==='edit-release')return releaseEditor(t.getAttribute('data-id'));
     if(a==='missing-catalog'){current='catalog';filter='';mode='missing';page=0;navActive('catalog');catalogPage();return;}
+    if(a==='export-catalog')return authenticated(function(){
+      if(pane.contains(t))exportCatalog(t);
+    });
     if(a==='print-catalog')return printCatalog();
     if(a==='bulk-artist')return bulkArtist();
     if(a==='clear-selection'){chosen=Object.create(null);return catalogPage();}

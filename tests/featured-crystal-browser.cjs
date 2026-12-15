@@ -23,6 +23,7 @@ delete previous.content.hero.crystalJourney;
  const engine={webkit,chromium,firefox}[process.env.RUN205_ENGINE]||chromium;
  const browser=await engine.launch();
  try {
+ if(engine===webkit)await require('./catalog-export-browser.cjs')(browser);
  let unexpected=[];
  async function setup(options,admin=false){
   const browserOptions={...options,serviceWorkers:'block'};
