@@ -23,6 +23,7 @@ delete previous.content.hero.crystalJourney;
  const engine={webkit,chromium,firefox}[process.env.RUN205_ENGINE]||chromium;
  const browser=await engine.launch();
  try {
+ if(engine===webkit)await require('./catalog-export-browser.cjs')(browser);
  let unexpected=[];
  async function setup(options,admin=false){
   const browserOptions={...options,serviceWorkers:'block'};
@@ -552,6 +553,7 @@ delete previous.content.hero.crystalJourney;
   if(name.indexOf('iPhone 11')===0){
     // RUN-207: rotation changes CSS without rebuilding cards or affecting controls.
     await p.setViewportSize({width:896,height:414});
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector(".cms-playlists-shared-art")).display==="none");
     const landscape=await p.evaluate(()=>{
       const grid=document.querySelector('#public-playlists-cards');
       const card=grid.querySelector('.cms-playlist-card');

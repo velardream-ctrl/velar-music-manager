@@ -53,7 +53,7 @@ assert.match(css,/env\(safe-area-inset-bottom,0px\)/);
 assert.match(recordingsCss,/vmm-r-pinned/);
 assert.match(recordingsCss,/vmm-r-player-title/);
 assert.ok(html.includes('src="studio.js?v=21&statistics=1"'));
-assert.ok(html.includes('src="workflows.js?v=13"'));
+assert.ok(html.includes('src="workflows.js?v=14"'));
 assert.ok(html.includes('src="recordings.js?v=14"'));
 assert.ok(html.includes('src="offline-repertoire.js?v=4"'));
 assert.ok(html.includes('href="studio.css?v=32"'));

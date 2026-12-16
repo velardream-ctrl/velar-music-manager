@@ -11,3 +11,4 @@ private/
 *.pfx
 *.jsonl
 .DIRECTORY
+Velar-catalog-review-*.json
