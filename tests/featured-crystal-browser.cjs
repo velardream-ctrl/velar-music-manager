@@ -182,7 +182,9 @@ delete previous.content.hero.crystalJourney;
   }),true);
   await home.locator('#story-nav').waitFor();
   const links=await home.locator('.site-header a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
-  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes)].sort());
+  const portfolioUrl='https://studio.velardream.com/';
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl].sort());
+  assert.equal((await home.locator('.site-nav a[href="'+portfolioUrl+'"]').textContent()).trim(),'Реклама и видео');
   for (const hash of expectedAnchors) {
    await activate(home.locator('.site-nav a[href="'+hash+'"]'));
    await visibleHeading(hash);
