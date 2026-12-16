@@ -1,0 +1,14 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const page=read('studio/index.html'), tabs=page.match(/<nav class="sidebar"[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...tabs.matchAll(/data-panel="([^"]+)"/g)].map(m=>m[1]).slice(-2),['data','showcase']);
+assert.match(page,/<section id="panel-showcase" class="panel hidden"/);
+assert.doesNotMatch(page.match(/<section id="panel-showcase"[\s\S]*?<\/section>/)[0],/<iframe/i);
+const src=read('studio/showcase-editor.js'), owner=read('studio/studio.js');
+assert.match(owner,/!authorized\|\|!owner\|\|authorizedUid!==owner\.uid/);
+assert.match(src,/credentials:'omit',mode:'cors',redirect:'error'/);
+assert.match(src,/BASE\+'\/studio-api\/'\+path/);
+assert.doesNotMatch(src,/\b(?:localStorage|sessionStorage|indexedDB)\b/);
+assert.match(read('sw.js'),/publicLyrics1-showcase-promo1/);
+console.log('PASS native Showcase last menu tab, owner gate and versioned offline shell');

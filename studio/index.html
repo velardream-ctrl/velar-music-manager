@@ -27,6 +27,7 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="studio.css?v=32">
+  <link rel="stylesheet" href="showcase-editor.css?v=1">
   <link rel="stylesheet" href="forum-menu.css">
   <link rel="stylesheet" href="recordings.css?v=14">
   <link rel="stylesheet" href="statistics.css">
@@ -73,8 +74,14 @@
           <button type="button" data-panel="outreach">Рассылки</button>
           <button type="button" data-panel="audit">Журнал</button>
           <button type="button" data-panel="data">Данные</button>
+          <button type="button" data-panel="showcase">Витрина</button>
         </nav>
         <div class="workspace-content">
+          <section id="panel-showcase" class="panel hidden" aria-labelledby="showcase-title">
+            <div class="section-top"><div><p class="eyebrow">VELAR DREAM STUDIO</p><h2 id="showcase-title">Витрина</h2></div></div>
+            <p id="showcase-status" class="sync-note" role="status" aria-live="polite"></p>
+            <div id="showcase-content"></div>
+          </section>
           <section id="panel-lyrics" class="panel lyrics-workspace" aria-labelledby="lyrics-title">
             <div class="section-top lyrics-head">
               <div><p class="eyebrow">LYRICS STUDIO / V1.3</p><h2 id="lyrics-title">Тексты песен</h2><p class="sync-note">Редактор вокалиста · один лист A4 · адаптивная верстка</p></div>
@@ -254,7 +261,8 @@
   <script src="offline-admin.js?v=1"></script>
   <script src="analytics-report.js?v=2"></script>
   <script src="search-statistics.js"></script>
-  <script src="studio.js?v=21&statistics=1"></script>
+  <script src="showcase-editor.js?v=1"></script>
+  <script src="studio.js?v=22&statistics=1"></script>
   <script src="offline-lyrics-sync.js?v=1"></script>
   <script src="../landing-schema.js?v=40&clips=1&carousel=201&heroSong=194&orderMood=1&publicLyrics=1"></script>
   <script src="artist-choices.js?v=3"></script>
@@ -273,12 +281,12 @@
   <script src="import.js?v=1"></script>
   <script src="catalog-audit.js?v=1"></script>
   <script src="isrc-review.js?v=1"></script>
-  <script src="workflows.js?v=14"></script>
+  <script src="workflows.js?v=15"></script>
   <script src="print-export.js?v=6"></script>
   <script src="lyrics-tools.js?v=7"></script>
   <script src="offline-repertoire.js?v=4"></script>
   <script src="offline-cloud-sync.js?v=1"></script>
-  <script src="recordings.js?v=14"></script>
+  <script src="recordings.js?v=15"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(function(){});</script>
 </body>
 </html>

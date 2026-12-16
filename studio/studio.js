@@ -265,7 +265,7 @@
   }
   // Hash-based tab state: only a fixed, nonsensitive panel name appears in
   // the URL. No localStorage/sessionStorage, tokens, titles or lyrics.
-  function validPanel(p){return ['overview','landing','forum','analytics','lyrics','catalog','recordings','converter','platforms','contacts','outreach','extras','audit','data'].indexOf(p)>=0;}
+  function validPanel(p){return ['overview','landing','forum','analytics','lyrics','catalog','recordings','converter','platforms','contacts','outreach','extras','audit','data','showcase'].indexOf(p)>=0;}
   function rememberPanel(p){
     if(!validPanel(p))return;
     try{
@@ -290,16 +290,20 @@
   };
   function selectPanel(id){
     if(id==='converter'&&!authorized)return;
+    if(id==='showcase'&&!authorized)return;
+    if(id!=='showcase'&&window.VMM_SHOWCASE&&!window.VMM_SHOWCASE.leave())return;
     rememberPanel(id);
     var keys=document.querySelectorAll('#workspace [data-panel]');
     for(var i=0;i<keys.length;i++)keys[i].className=keys[i].getAttribute('data-panel')===id?'nav-active':'';
-    show(el('panel-lyrics'),id==='lyrics');show(el('panel-landing'),id==='landing');show(el('panel-future'),id!=='lyrics'&&id!=='data'&&id!=='landing');show(el('panel-data'),id==='data');
+    show(el('panel-showcase'),id==='showcase');
+    show(el('panel-lyrics'),id==='lyrics');show(el('panel-landing'),id==='landing');show(el('panel-future'),id!=='lyrics'&&id!=='data'&&id!=='landing'&&id!=='showcase');show(el('panel-data'),id==='data');
     var forumFrame=el('forum-admin-frame');
     show(forumFrame,id==='forum');show(el('future-content'),id!=='forum'&&id!=='analytics'&&id!=='converter');
     var converterFrame=el('converter-admin-frame'),converterLink=el('converter-admin-external');
     show(el('converter-admin'),id==='converter'&&authorized);
     if(id==='converter'&&authorized&&converterFrame&&!converterFrame.hasAttribute('src')){converterFrame.setAttribute('src',CONVERTER_URL);if(converterLink)converterLink.setAttribute('href',CONVERTER_URL);}
     show(el('analytics-report'),id==='analytics');
+    if(id==='showcase'&&window.VMM_SHOWCASE)window.VMM_SHOWCASE.open();
     if(id==='analytics'&&authorized&&window.VMM_SEARCH_STATISTICS)window.VMM_SEARCH_STATISTICS.open();
     if(id==='forum'&&authorized&&!forumFrame.hasAttribute('src')){
       forumFrame.setAttribute('src','forum-admin.html?embedded=1');
@@ -320,6 +324,7 @@
       return;
     }
     if(authorized&&authorizedUid!==user.uid){
+      if(window.VMM_SHOWCASE)window.VMM_SHOWCASE.reset();
       el('forum-admin-frame').removeAttribute('src');clearConverter();
       if(window.VMM_ANALYTICS_REPORT)window.VMM_ANALYTICS_REPORT.reset();
       if(window.VMM_SEARCH_STATISTICS)window.VMM_SEARCH_STATISTICS.reset();
@@ -331,7 +336,7 @@
     text(el('account-label'),user.email||'Google');text(el('net-state'),navigator.onLine?'В сети':'Без сети');
     text(el('sync-status'),'Читаем личную базу…');
     var section=rememberedPanel();
-    if(section==='forum'||section==='analytics'||section==='converter'||(section==='landing'&&window.VMM_LANDING))selectPanel(section);
+    if(section==='forum'||section==='analytics'||section==='showcase'||section==='converter'||(section==='landing'&&window.VMM_LANDING))selectPanel(section);
     else if(section==='recordings'&&window.VMM_RECORDINGS)window.VMM_RECORDINGS.open();
     else if(section!=='lyrics'&&window.VMM_WORKFLOWS)window.VMM_WORKFLOWS.open(section);
     else selectPanel('lyrics');
@@ -341,6 +346,7 @@
     }).catch(function(){});
   }
   function unauthorized(note){
+    if(window.VMM_SHOWCASE)window.VMM_SHOWCASE.reset();
     authorized=false;authorizedUid='';saveBusy=false;lyrics=[];catalog=[];songs=[];selectedRecord=null;selectedDraft=null;baseline='';songKey='';
     if(window.VMM_RECORDINGS&&window.VMM_RECORDINGS.reset)window.VMM_RECORDINGS.reset();
     if(window.VMM_LANDING&&window.VMM_LANDING.reset)window.VMM_LANDING.reset();
@@ -552,7 +558,7 @@
     });
   };
   el('sign-out').onclick=function(){
-    if(!confirmDiscard()||(window.VMM_LANDING&&!window.VMM_LANDING.canLeave()))return;
+    if(!confirmDiscard()||(window.VMM_LANDING&&!window.VMM_LANDING.canLeave())||(window.VMM_SHOWCASE&&!window.VMM_SHOWCASE.canLeave()))return;
     if(auth)auth.signOut().then(function(){try{var here=window.location;window.history.replaceState(null,'',here.pathname+here.search);}catch(ignore){}unauthorized('Вы вышли из рабочего кабинета.');}).catch(function(err){message(err.message);});
   };
   el('lyric-group').onchange=function(){
@@ -642,7 +648,7 @@
     nav[i].onclick=function(){selectPanel(this.getAttribute('data-panel'));};
   }
   window.addEventListener('beforeunload',function(e){
-    if(!isDirty()&&!(window.VMM_LANDING&&window.VMM_LANDING.isDirty&&window.VMM_LANDING.isDirty()))return;
+    if(!isDirty()&&!(window.VMM_LANDING&&window.VMM_LANDING.isDirty&&window.VMM_LANDING.isDirty())&&!(window.VMM_SHOWCASE&&window.VMM_SHOWCASE.isDirty()))return;
     e.preventDefault();e.returnValue='';
   });
   window.addEventListener('online',function(){
@@ -651,6 +657,14 @@
   });
   window.addEventListener('offline',function(){text(el('net-state'),'Без сети');});
   window.VMM_STUDIO={
+    showcaseToken:function(force){
+      var owner=user;
+      if(!authorized||!owner||authorizedUid!==owner.uid)return Promise.reject(new Error('Войдите как владелец.'));
+      return owner.getIdToken(force===true).then(function(token){
+        if(!authorized||user!==owner||authorizedUid!==owner.uid)throw new Error('Войдите как владелец.');
+        return token;
+      });
+    },
     rememberPanel:rememberPanel,
     rememberedPanel:rememberedPanel,
     openData:function(){selectPanel('data');},

@@ -629,6 +629,7 @@
   function open(type) {
     if(type==='data'&&window.VMM_STUDIO&&window.VMM_STUDIO.openData){window.VMM_STUDIO.openData();return;}
     if(!labels[type]||type==='lyrics'||type==='recordings')return;
+    if(window.VMM_SHOWCASE&&!window.VMM_SHOWCASE.leave())return;
     if(window.VMM_STUDIO&&window.VMM_STUDIO.rememberPanel)window.VMM_STUDIO.rememberPanel(type);
     current=type;filter='';page=0;mode=type==='platforms'?'pending':'all';navActive(type);loading(labels[type]);
     authenticated(function(){

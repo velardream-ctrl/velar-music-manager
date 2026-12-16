@@ -13,7 +13,7 @@ assert.match(source,/if\(!editOpen\|\|!r\|\|r\.archived\|\|r\.catalogId!==songId
 assert.doesNotMatch(source,/data-r-offline=/,'Do not expose live offline checkbox');
 assert.doesNotMatch(source,/data-r-action="trash"/,'Do not expose per-track trash in playback list');
 assert.match(source,/duplicate&&!window\.confirm/,'Duplicate variant upload must require confirmation');
-assert.ok(html.includes('src="recordings.js?v=14"'));
+assert.ok(html.includes('src="recordings.js?v=15"'));
 assert.ok(html.includes('href="recordings.css?v=14"'));
 assert.ok(sw.includes("STUDIO_PREFIX+'v71'"));
 assert.match(css,/\.vmm-r-edit-toggle/);

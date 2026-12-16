@@ -691,6 +691,7 @@
     }).catch(function(e){if(generation===loadGeneration)msg('Ошибка репертуара: '+e.message);});
   }
   function open(trackId,preferredLyric){
+    if(window.VMM_SHOWCASE&&!window.VMM_SHOWCASE.leave())return;
     if(active&&!trackId){show(panel,true);updateMiniPlayer();return;}
     suggestOpen=false;textVisible=false;playerVisible=false;formSongId='';
     active=true;header();
