@@ -70,3 +70,12 @@ sendLanding(false);
 assert.deepEqual(chart(),['700','846'],'opting out restores the published snapshot');
 assert(!JSON.stringify(panel).includes('PRIVATE SAMPLE TEXT'));
 console.log('PASS homepage live overlay: manual fallback, synchronized chart, deleted/failed/invalid feed and opt-out');
+
+const studioHtml=fs.readFileSync('studio/index.html','utf8');
+const studioBoot=studioHtml.indexOf('src="studio.js?');
+assert(studioBoot>0);
+for(const dependency of ['../landing-schema.js?','story-batch.js?','../catalog-stats.js?']){
+  const script=studioHtml.indexOf('src="'+dependency);
+  assert(script>=0&&script<studioBoot,dependency+' must be ready even when Studio already has a Google session');
+}
+console.log('PASS Studio loads catalog statistics dependencies before authentication can start');
