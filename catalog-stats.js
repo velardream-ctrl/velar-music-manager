@@ -62,21 +62,42 @@
    function schedule(){
      clearTimeout(timer);
      if(!cat||!lyr||!progress||closed||cat.length>=1200||lyr.length>=1000)return;
-     timer=setTimeout(function(){
-       // Verify both inputs are still the currently observed server snapshots and
-       // compare the published revision in the same transaction. Never publish a draft.
-       var cc=cat,ll=lyr,p=progress,next=calculate(cc,ll,p.content,api,story);
-       db.runTransaction(function(tx){
-         return Promise.all([tx.get(landingRef),tx.get(ref)]).then(function(d){
-           if(closed||cc!==cat||ll!==lyr||p!==progress||!d[0].exists)return;
-           var live=d[0].data(),prior=d[1].exists?d[1].data():{};
-           if(live.revision!==p.revision||live.status!=='published'||!live.content||!live.content.about||!live.content.about.progress||!live.content.about.progress.enabled||!live.content.about.progress.autoCatalog)return;
-           var old=parse(prior), stale=old&&Date.now()-prior.updatedAt.toDate().getTime()>86400000;
-           if(old&&!stale&&keys.every(function(k){return old[k]===next[k];}))return;
-           tx.set(ref,Object.assign({},next,{schemaVersion:1,updatedAt:stamp()}));
-         });
-       }).catch(function(e){if(!closed)console.warn('Catalog metrics not synchronized:',e.code||e.message);});
-     },600);
+     timer=setTimeout(reconcile,1200);
+   }
+   function version(s){
+     var t=s.exists&&s.data().updatedAt;
+     return t ? String(t.seconds)+':'+String(t.nanoseconds) : '';
+   }
+   function sameFresh(doc,next){
+     var data=doc.exists?doc.data():{}, old=parse(data);
+     return old&&Date.now()-data.updatedAt.toDate().getTime()<=86400000&&keys.every(function(k){return old[k]===next[k];});
+   }
+   function reconcile(){
+     if(closed||!cat||!lyr||!progress)return;
+     var p=progress, cc=cat, ll=lyr, candidate=calculate(cc,ll,p.content,api,story);
+     return ref.get({source:'server'}).then(function(base){
+       if(closed||p!==progress||cc!==cat||ll!==lyr||sameFresh(base,candidate))return;
+       // Before any write, bracket fresh full server reads with the aggregate
+       // version. Older snapshots from a concurrent Studio tab cannot overwrite
+       // an aggregate committed since these reads began. No reread on no-op.
+       var expected=version(base);
+       return Promise.all([db.collection('vmm_catalog').limit(1200).get({source:'server'}),
+         db.collection('vmm_lyrics').limit(1000).get({source:'server'})]).then(function(s){
+         if(closed||p!==progress||cc!==cat||ll!==lyr||!ready(s[0])||!ready(s[1])||
+            s[0].size>=1200||s[1].size>=1000)return;
+         var next=calculate(rows(s[0]),rows(s[1]),p.content,api,story);
+         return db.runTransaction(function(tx){
+           return Promise.all([tx.get(landingRef),tx.get(ref)]).then(function(d){
+             if(closed||cc!==cat||ll!==lyr||p!==progress||!d[0].exists)return;
+             var live=d[0].data();
+             if(live.revision!==p.revision||live.status!=='published'||!live.content||!live.content.about||!live.content.about.progress||!live.content.about.progress.enabled||!live.content.about.progress.autoCatalog)return;
+             if(sameFresh(d[1],next))return;
+             if(version(d[1])!==expected)return 'retry';
+             tx.set(ref,Object.assign({},next,{schemaVersion:1,updatedAt:stamp()}));
+           });
+         }).then(function(result){if(result==='retry'&&!closed)schedule();});
+       });
+     }).catch(function(e){if(!closed)console.warn('Catalog metrics not synchronized:',e.code||e.message);});
    }
    function fail(){detach();progress=null;}
    unsubLanding=landingRef.onSnapshot({includeMetadataChanges:true},function(s){
