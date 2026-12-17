@@ -1695,7 +1695,10 @@
  }
  // RUN-183: optional footer row, no third-party SDK, no automatic sharing.
  // RUN-184: render only curated published aggregate snapshot, never the private catalog.
+ var latestProgress=null, liveCatalogMetrics=null;
  function renderCatalogProgress(p){
+   latestProgress=p;
+   if(window.VMM_CATALOG_STATS)p=window.VMM_CATALOG_STATS.overlay(p,liveCatalogMetrics);
    var host=byId('public-catalog-progress');if(!host)return;
    empty(host);
    if(!p||p.enabled!==true){host.hidden=true;return;}
@@ -1810,7 +1813,14 @@
    if(!window.firebase||!window.VELAR_FIREBASE_CONFIG)return;
    try{
      if(!firebase.apps.length)firebase.initializeApp(window.VELAR_FIREBASE_CONFIG);
-     // Anonymous public document only. Never load private drafts or catalog.
+     // Anonymous reads are limited to the approved homepage and numeric snapshot.
+     if(window.VMM_CATALOG_STATS)firebase.firestore().collection('vmm_public_stats').doc('catalog').onSnapshot(function(snapshot){
+       liveCatalogMetrics=snapshot.exists?window.VMM_CATALOG_STATS.parse(snapshot.data()):null;
+       if(latestProgress)renderCatalogProgress(latestProgress);
+     },function(){
+       liveCatalogMetrics=null;
+       if(latestProgress)renderCatalogProgress(latestProgress);
+     });
      firebase.firestore().collection('vmm_public_pages').doc('landing').onSnapshot(function(snapshot){
        if(!snapshot.exists)return;
        var d=snapshot.data()||{};

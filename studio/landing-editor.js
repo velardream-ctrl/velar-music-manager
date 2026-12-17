@@ -3078,6 +3078,8 @@
      row.appendChild(input);host.appendChild(row);
    }
    toggle('Показывать статистику посетителям',p,'enabled');
+   toggle('Обновлять цифры и графики из каталога автоматически',p,'autoCatalog');
+   var autoTip=document.createElement('p');autoTip.className='sync-note';autoTip.textContent='После отдельной публикации этой настройки Studio обновляет публичные числа при сохранении каталога или текста. Названия и тексты не передаются. При закрытой Studio изменения, сделанные вне неё, учитываются при следующем входе.';section.appendChild(autoTip);
    field(section,'Заголовок публичного блока',p.title||'',function(v){p.title=v;});
    field(section,'Пояснение под заголовком',p.intro||'',function(v){p.intro=v;},true);
    var tip=document.createElement('p');tip.className='sync-note';

@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Предпросмотр статистики · демонстрационные данные</title><style>
+  .catalog-progress{margin:32px auto 0;padding:clamp(18px,4vw,32px);border:1px solid rgba(226,195,134,.35);border-radius:20px;background:linear-gradient(140deg,rgba(32,48,79,.85),rgba(12,22,44,.9));color:#f6f2ee}
+  .catalog-progress[hidden],#velar-school-nav[hidden]{display:none}
+  .catalog-progress h3{margin:0 0 8px;font-size:clamp(1.25rem,3.5vw,1.7rem);line-height:1.3;color:#f0d39c}
+  .catalog-progress-intro,.catalog-progress-note,.catalog-progress-date{color:#b8c6df;line-height:1.55}
+  .catalog-progress-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;margin:20px 0}
+  .catalog-progress-item{border:1px solid rgba(218,192,146,.24);border-radius:14px;background:rgba(5,15,36,.4);padding:16px;min-width:0}
+  .catalog-progress-number{display:block;color:#f3d8a4;font-weight:750;font-size:clamp(1.65rem,5vw,2.15rem);line-height:1.2;font-variant-numeric:tabular-nums}
+  .catalog-progress-label{display:block;color:#c5d0e3;font-size:.9rem;overflow-wrap:anywhere}
+  .catalog-progress-barhead{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;font-weight:600}
+  .catalog-progress-track{height:12px;border-radius:12px;background:#344768;overflow:hidden;margin:8px 0}
+  .catalog-progress-fill{display:block;height:100%;border-radius:12px;background:#eacc8f}
+  .catalog-progress-note{margin:16px 0 0}
+  .catalog-progress-date{font-size:.8rem;margin:12px 0 0}
+</style><link rel="stylesheet" href="../style.css"><body><main style="width:min(720px,92%);margin:2rem auto"><p>Предпросмотр · демонстрационные данные (не опубликовано)</p><button id="demo-add">Добавить прямую ссылку к ожидающей песне</button><section id="public-catalog-progress" class="catalog-progress" hidden aria-labelledby="public-catalog-progress-title"></section></main>
+<script src="../landing-schema.js"></script><script src="../catalog-stats.js"></script><script>
+(function(){
+ var listen={},test=window.VMM_LANDING_SCHEMA.defaults(),p=test.about.progress;
+ p.enabled=p.autoCatalog=true;p.title='Наша музыкальная коллекция';
+ p.metrics=p.metrics.filter(function(m){return m.label!=='Альбомы в работе';});p.metrics.forEach(function(m){m.visible=true;});
+ var data={schemaVersion:1,songs:314,pending:32,missing:2,eligible:282,spotify:261,appleMusic:262,youtube:160,textCompleted:180,textTotal:277,storiesCompleted:121,storiesTotal:236,updatedAt:{toDate:function(){return new Date('2026-12-17T12:00:00Z');}}};
+ function feed(k,d){listen[k]({exists:true,data:function(){return d;}});}
+ window.VELAR_FIREBASE_CONFIG={};
+ window.firebase={apps:[1],firestore:function(){return {collection:function(name){return {doc:function(){return {onSnapshot:function(cb){listen[name]=cb;}};}};}};}};
+ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){
+   feed('vmm_public_pages',{status:'published',schemaVersion:1,content:test});feed('vmm_public_stats',data);
+   document.getElementById('demo-add').onclick=function(){data=Object.assign({},data,{pending:data.pending-1,eligible:data.eligible+1,spotify:data.spotify+1});feed('vmm_public_stats',data);this.disabled=true;};
+ },0);});
+}());
+</script><script src="../landing-public.js"></script></body></html>

@@ -1102,7 +1102,7 @@
     if(coverage.textCompleted>coverage.textTotal||coverage.storiesCompleted>coverage.storiesTotal)throw new Error('Заполненных песен не может быть больше общего числа.');
     coverage.updatedAt=plain(typeof c.updatedAt==='string'?c.updatedAt:'','Дата заполненности',10,false);
     if(coverage.updatedAt&&!/^\d{4}-\d{2}-\d{2}$/.test(coverage.updatedAt))throw new Error('Дата заполненности: формат YYYY-MM-DD.');
-    return {enabled:p.enabled===true,coverage:coverage,
+    return {enabled:p.enabled===true,autoCatalog:p.autoCatalog===true,coverage:coverage,
       title:plain(typeof p.title==='string'?p.title:d.title,'Название статистики',110,true),
       intro:plain(typeof p.intro==='string'?p.intro:d.intro,'Описание статистики',350,false),
       metrics:clean,showBar:p.showBar!==false,
