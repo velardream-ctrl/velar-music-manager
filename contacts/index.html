@@ -53,11 +53,20 @@
   </main>
   <script>
     const form = document.getElementById('contact-form');
+    const schoolLink = /(?:^|[?&])topic=school(?:&|$)/.test(window.location.search);
+    const schoolTopic = 'Занятия Velar Dream School';
     const hints = {'Ошибка на сайте':'Укажите страницу, устройство и что произошло.', 'Заказ песни':'Песни на заказ — платная услуга. Расскажите о поводе, пожеланиях и нужной дате.', 'Вопрос администратору':''};
     form.elements['Тема'].onchange = event => { document.getElementById('hint').textContent = hints[event.target.value] || ''; };
     if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)){
       form.elements['Тема'].value='Заказ песни';
       form.elements['Тема'].dispatchEvent(new Event('change'));
+    }
+    if(schoolLink){
+      hints[schoolTopic]='Напишите, какое направление вас интересует и занимались ли вы раньше.';
+      const select=form.elements['Тема'];
+      select.add(new Option(schoolTopic,schoolTopic));
+      select.value=schoolTopic;
+      select.dispatchEvent(new Event('change'));
     }
     fetch('https://firestore.googleapis.com/v1/projects/velardream-records-studio/databases/(default)/documents/velar_contact_settings/topics')
       .then(function(response){return response.ok ? response.json() : null;})
@@ -67,6 +76,7 @@
         var names=field.stringValue.split('\n').filter(Boolean);
         if(!names.length)return;
         if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)&&names.indexOf('Заказ песни')<0)names.push('Заказ песни');
+        if(schoolLink&&names.indexOf(schoolTopic)<0)names.push(schoolTopic);
         var select=form.elements['Тема'], previous=select.value;
         select.options.length=1;
         names.forEach(function(name){select.add(new Option(name,name));});

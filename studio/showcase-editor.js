@@ -107,7 +107,7 @@
   }
   function controls(root){
     var bar=add(root,'div');bar.className='sc-toolbar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Разделы витрины');
-    tabs.forEach(function(pair){
+    tabs.concat(state.school?[['school','Школа']]:[]).forEach(function(pair){
       var b=button(bar,pair[1],function(){if(current===pair[0]||!canLeave())return;current=pair[0];render();status('');});
       b.setAttribute('aria-pressed',String(current===pair[0]));if(current===pair[0])b.classList.add('sc-selected');
     });
@@ -194,6 +194,36 @@
       state.cases.filter(function(row){return row.kind===g[0];}).forEach(function(row){card(root,row,false);});
     });
   }
+  function school(root){
+    var box=makeDetails(root,'Velar Dream School');box.open=true;
+    var copy=state.school, f=editorForm(box,'showcase/school','Сохранить школу',false,true);
+    var blob=add(f,'input');blob.type='hidden';blob.name='school_json';
+    var enabled=field(f,'schoolEnabled','Показывать школу на сайте',copy.enabled,{type:'checkbox'});
+    var fields={}, specs=[['title','Название школы',90],['headline','Заголовок',100],['intro','Вступление',400],['teacher','Имя преподавателя',100],['bio','О преподавателе',800],['section','Заголовок списка направлений',70],['cta','Подпись кнопки заявки',60]];
+    specs.forEach(function(s){fields[s[0]]=field(f,'',s[1],copy[s[0]],{required:true,max:s[2],type:s[2]>=400?'textarea':'text'});});
+    var list=add(f,'div');list.className='sc-card';
+    add(list,'h3','Направления');
+    var rows=add(list,'div');
+    function dirty(){f.setAttribute('data-sc-dirty','yes');}
+    function lesson(title,text){
+      var row=add(rows,'fieldset');row.className='sc-card';add(row,'legend','Направление');
+      var name=field(row,'','Название',title,{required:true,max:85});name.setAttribute('data-school-title','');
+      var description=field(row,'','Описание',text,{type:'textarea',required:true,max:400});description.setAttribute('data-school-text','');
+      button(row,'Выше',function(){if(row.previousElementSibling){rows.insertBefore(row,row.previousElementSibling);dirty();}});
+      button(row,'Ниже',function(){if(row.nextElementSibling){rows.insertBefore(row.nextElementSibling,row);dirty();}});
+      button(row,'Удалить',function(){if(rows.children.length<=1){status('Оставь хотя бы одно направление.',true);return;}row.remove();dirty();});
+    }
+    copy.lessons.forEach(function(x){lesson(x.title,x.text);});
+    button(list,'Добавить направление',function(){if(rows.children.length>=12){status('Максимум 12 направлений.',true);return;}lesson('','');dirty();rows.lastElementChild.querySelector('input').focus();});
+    f.addEventListener('submit',function(){
+      var doc={enabled:enabled.checked};
+      specs.forEach(function(s){doc[s[0]]=fields[s[0]].value;});
+      doc.lessons=Array.prototype.map.call(rows.children,function(row){return {title:row.querySelector('[data-school-title]').value,text:row.querySelector('[data-school-text]').value};});
+      blob.value=JSON.stringify(doc);
+    },true);
+    f.finish();
+    var link=add(box,'a','Открыть страницу школы');link.href=BASE+'/school/';link.target='_blank';link.rel='noopener';
+  }
   function render(){
     var root=id('showcase-content');clear(root);if(!state||!root)return;
     controls(root);
@@ -201,6 +231,7 @@
     if(current==='copy')copyEditor(root);
     else if(current==='visibility')visibility(root);
     else if(current==='videos')videos(root);
+    else if(current==='school'&&state.school)school(root);
     else state.projects.forEach(function(row){card(root,row,true);});
   }
   function load(note){
