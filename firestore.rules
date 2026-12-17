@@ -81,6 +81,37 @@ service cloud.firestore {
       allow list, delete: if false;
       allow create, update: if pageId == 'landing' && validLandingWrite('published');
     }
+    function boundedCatalogCount(n) {
+      return n is int && n >= 0 && n <= 1000000;
+    }
+    function validCatalogStats() {
+      let d = request.resource.data;
+      let p = get(/databases/$(database)/documents/vmm_public_pages/landing).data;
+      return studioAdmin() && p.status == 'published'
+        && p.content.about.progress.enabled == true && p.content.about.progress.autoCatalog == true
+        && d.keys().hasOnly(['schemaVersion','updatedAt','songs','pending','missing','spotify','appleMusic','youtube','eligible','textTotal','textCompleted','storiesTotal','storiesCompleted'])
+        && d.schemaVersion == 1 && d.updatedAt == request.time
+        && boundedCatalogCount(d.songs)
+        && boundedCatalogCount(d.pending)
+        && boundedCatalogCount(d.missing)
+        && boundedCatalogCount(d.spotify)
+        && boundedCatalogCount(d.appleMusic)
+        && boundedCatalogCount(d.youtube)
+        && boundedCatalogCount(d.eligible)
+        && boundedCatalogCount(d.textTotal)
+        && boundedCatalogCount(d.textCompleted)
+        && boundedCatalogCount(d.storiesTotal)
+        && boundedCatalogCount(d.storiesCompleted)
+        && d.songs == d.pending + d.eligible && d.missing <= d.eligible
+        && d.spotify <= d.eligible && d.appleMusic <= d.eligible && d.youtube <= d.eligible
+        && d.textCompleted <= d.textTotal && d.textTotal <= d.songs
+        && d.storiesCompleted <= d.storiesTotal;
+    }
+    match /vmm_public_stats/catalog {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create, update: if validCatalogStats();
+    }
     match /vmm_lyrics/{itemId} { allow read, write: if studioAdmin(); }
     match /vmm_catalog/{itemId} { allow read, write: if studioAdmin(); }
     match /vmm_recordings/{itemId} { allow read, write: if studioAdmin(); }

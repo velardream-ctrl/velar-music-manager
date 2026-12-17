@@ -3053,6 +3053,47 @@
  }
 
  // RUN-184: curator-approved public aggregates, independent of the private overview.
+ function applyCatalogMode(next){
+   if(!loaded||busy||dirty()||offlineConflict||trackSaving||!published||!navigator.onLine){
+     info('Для отдельного включения нужны интернет и сохранённый черновик.');return;
+   }
+   if(!window.confirm((next?'Включить':'Выключить')+' только автопересчёт публичной статистики? Другие правки черновика не опубликуются.'))return;
+   var account=uid, expectedLive=publishedRev, expectedDraft=draftRev, generation=loadGeneration;
+   busy=true;updateButtons();info('Обновляем только режим публичной статистики…');
+   function progressOf(doc){return doc&&doc.content&&doc.content.about&&doc.content.about.progress;}
+   function updateOnlyMode(tx,ref,doc){
+     var patch={'content.about.progress.autoCatalog':next,revision:doc.revision+1,
+       updatedBy:account,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+     tx.update(ref,patch);
+     return doc.revision+1;
+   }
+   authorized().then(function(a){
+     if(a.user.uid!==account||loadGeneration!==generation)throw new Error('Вход изменился.');
+     var r=refs();
+     return a.db.runTransaction(function(tx){
+       return Promise.all([tx.get(r.live),tx.get(r.draft)]).then(function(list){
+         var live=list[0].exists?list[0].data():null,draft=list[1].exists?list[1].data():null;
+         if(uid!==account||loadGeneration!==generation)throw new Error('Вход изменился.');
+         if(!live||live.status!=='published'||live.revision!==expectedLive||
+           (draft?draft.revision:0)!==expectedDraft)
+           throw new Error('Версия была изменена в другом окне. Обнови редактор.');
+         if(!progressOf(live)||progressOf(live).enabled!==true)
+           throw new Error('Сначала нужно опубликовать сам блок статистики.');
+         if(draft&&(!progressOf(draft)||draft.status!=='draft'))
+           throw new Error('Черновик имеет старый формат. Сохрани его перед включением.');
+         // Never run the full publish workflow for this preference.
+         var lv=updateOnlyMode(tx,r.live,live);
+         return [lv,draft?updateOnlyMode(tx,r.draft,draft):0];
+       });
+     });
+   }).then(function(v){
+     if(uid!==account||loadGeneration!==generation)return;
+     publishedRev=v[0];draftRev=v[1];published.about.progress.autoCatalog=next;
+     data.about.progress.autoCatalog=next;
+     var b=JSON.parse(baseline);b.about.progress.autoCatalog=next;baseline=JSON.stringify(b);
+     busy=false;render();info(next?'Автопересчёт включён. Другие правки не опубликованы.':'Автопересчёт выключен. Другие правки не опубликованы.');
+   }).catch(function(e){if(uid===account&&loadGeneration===generation){busy=false;updateButtons();info(safeStatus(e));}});
+ }
  function publicProgressEditor(parent){
    if(!data.about.progress)data.about.progress=API.defaults().about.progress;
    var p=data.about.progress;
@@ -3078,6 +3119,13 @@
      row.appendChild(input);host.appendChild(row);
    }
    toggle('Показывать статистику посетителям',p,'enabled');
+   toggle('Обновлять цифры и графики из каталога автоматически',p,'autoCatalog');
+   if(published&&published.about.progress.enabled){
+     var liveMode=published.about.progress.autoCatalog===true;
+     section.appendChild(button(liveMode?'Выключить только автопересчёт':'Включить только автопересчёт',
+       function(){applyCatalogMode(!liveMode);},'landing-small'));
+   }
+   var autoTip=document.createElement('p');autoTip.className='sync-note';autoTip.textContent='После отдельной публикации этой настройки Studio обновляет публичные числа при сохранении каталога или текста. Названия и тексты не передаются. При закрытой Studio изменения, сделанные вне неё, учитываются при следующем входе.';section.appendChild(autoTip);
    field(section,'Заголовок публичного блока',p.title||'',function(v){p.title=v;});
    field(section,'Пояснение под заголовком',p.intro||'',function(v){p.intro=v;},true);
    var tip=document.createElement('p');tip.className='sync-note';
