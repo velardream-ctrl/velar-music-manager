@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Предпросмотр статистики · демонстрационные данные</title><link rel="stylesheet" href="../style.css"><body><main style="width:min(720px,92%);margin:2rem auto"><p>Предпросмотр · демонстрационные данные (не опубликовано)</p><button id="demo-add">Добавить прямую ссылку к ожидающей песне</button><section id="public-catalog-progress" class="catalog-progress" hidden aria-labelledby="public-catalog-progress-title"></section></main>
+<script src="../landing-schema.js"></script><script src="../catalog-stats.js"></script><script>
+(function(){
+ var listen={},test=window.VMM_LANDING_SCHEMA.defaults(),p=test.about.progress;
+ p.enabled=p.autoCatalog=true;p.title='Наша музыкальная коллекция';
+ p.metrics=p.metrics.filter(function(m){return m.label!=='Альбомы в работе';});p.metrics.forEach(function(m){m.visible=true;});
+ var data={schemaVersion:1,songs:314,pending:32,missing:2,eligible:282,spotify:261,appleMusic:262,youtube:160,textCompleted:180,textTotal:277,storiesCompleted:121,storiesTotal:236,updatedAt:{toDate:function(){return new Date('2026-12-17T12:00:00Z');}}};
+ function feed(k,d){listen[k]({exists:true,data:function(){return d;}});}
+ window.VELAR_FIREBASE_CONFIG={};
+ window.firebase={apps:[1],firestore:function(){return {collection:function(name){return {doc:function(){return {onSnapshot:function(cb){listen[name]=cb;}};}};}};}};
+ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){
+   feed('vmm_public_pages',{status:'published',schemaVersion:1,content:test});feed('vmm_public_stats',data);
+   document.getElementById('demo-add').onclick=function(){data=Object.assign({},data,{pending:data.pending-1,eligible:data.eligible+1,spotify:data.spotify+1});feed('vmm_public_stats',data);this.disabled=true;};
+ },0);});
+}());
+</script><script src="../landing-public.js"></script></body></html>
