@@ -7,14 +7,16 @@
     var title=key(row.title),artist=key(row.artist);
     if(query===title||query===title+' '+artist||query===artist+' '+title)return 100;
     var tags=key((row.tags||[]).join(' '));
-    var all=[title,artist,tags,key(row.aliases),key(row.keywords)].join(' ');
+    var all=[title,artist,tags,key(row.aliases),key(row.keywords),key(row.description)].join(' ');
     var tokens=query.split(' ').filter(function(word){
       return ['песни','песня','песню','для','по','имя','имени','на','про','слушать','о'].indexOf(word)<0;
     });
     if(!tokens.length&&/(?:имя|имени)/.test(query))tokens=['имена'];
     if(!tokens.length||!tokens.every(function(word){
       return (' '+all+' ').indexOf(' '+word+' ')>=0||
-        (word.length>=4&&all.indexOf(word)>=0);
+        (word.length>=4&&all.indexOf(word)>=0)||
+        (/^[а-я]{6,}(?:иями|иях|ием|иям|ие|ию|ия|ии)$/.test(word)&&
+          all.indexOf(word.replace(/(?:иями|иях|ием|иям|ие|ию|ия|ии)$/,''))>=0);
     }))return 0;
     if(title.indexOf(query)===0)return 80;
     if((' '+key(row.aliases)+' ').indexOf(' '+query+' ')>=0)return 70;
@@ -52,6 +54,7 @@
         link.textContent=row.title;
         li.appendChild(link);
         if(row.artist){var artist=document.createElement('span');artist.textContent=row.artist;li.appendChild(artist);}
+        if(row.description&&typeof row.description==='string'){var detail=document.createElement('p');detail.textContent=row.description;li.appendChild(detail);}
         list.appendChild(li);
       });
     }
