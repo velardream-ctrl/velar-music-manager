@@ -184,7 +184,9 @@ delete previous.content.hero.crystalJourney;
   await home.locator('#story-nav').waitFor();
   const links=await home.locator('.site-header a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
   const portfolioUrl='https://studio.velardream.com/';
-  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl].sort());
+  const schoolUrl='https://studio.velardream.com/school/';
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl].sort());
+  assert.equal((await home.locator('.site-nav a[href="'+schoolUrl+'"]').textContent()).trim(),'Школа');
   assert.equal((await home.locator('.site-nav a[href="'+portfolioUrl+'"]').textContent()).trim(),'Реклама и видео');
   for (const hash of expectedAnchors) {
    await activate(home.locator('.site-nav a[href="'+hash+'"]'));
