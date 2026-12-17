@@ -78,7 +78,17 @@ delete previous.content.hero.crystalJourney;
     };},
     async runTransaction(fn){
      const changes=[];
-     const result=await fn({get:async ref=>read(ref.key),set:(ref,value)=>changes.push([ref.key,value])});
+     const result=await fn({get:async ref=>read(ref.key),set:(ref,value)=>changes.push([ref.key,value]),
+       update:(ref,patch)=>{
+        const value=read(ref.key).data();
+        for(const [key,replacement] of Object.entries(patch)){
+          const components=key.split('.');
+          const parent=components.slice(0,-1).reduce((a,k)=>a[k],value);
+          parent[components.at(-1)]=replacement;
+        }
+        changes.push([ref.key,value]);
+       }
+     });
      changes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));return result;
     }
    };
@@ -219,6 +229,33 @@ delete previous.content.hero.crystalJourney;
   await navContext.close();
  }
  console.log('PASS every homepage header link on desktop and phone, direct story link and CMS reordering.');
+ const scoped=await setup({},true);
+ await scoped.route('**/studio/studio.js?*',route=>route.fulfill({body:'',contentType:'application/javascript'}));
+ const modePage=await scoped.newPage();observe(modePage);modePage.on('dialog',d=>d.accept());
+ await modePage.goto(origin+'/studio/');
+ await modePage.waitForFunction(()=>window.VMM_LANDING);
+ await modePage.evaluate(()=>{
+   const live=JSON.parse(localStorage.getItem('vmm_public_pages/landing'));
+   live.content.about.progress.enabled=true;live.content.about.notice='Working website';
+   localStorage.setItem('vmm_public_pages/landing',JSON.stringify(live));
+   const draft=structuredClone(live);draft.status='draft';draft.content.about.notice='PRIVATE PENDING CHANGE';
+   localStorage.setItem('vmm_public_drafts/landing',JSON.stringify(draft));
+   document.querySelector('#workspace').classList.remove('hidden');window.VMM_LANDING.open();
+ });
+ await modePage.locator('[data-landing-tab=about]').click();
+ const savedMode=()=>modePage.evaluate(()=>['vmm_public_pages','vmm_public_drafts'].map(k=>{
+   const d=JSON.parse(localStorage.getItem(k+'/landing'));
+   return [d.content.about.progress.autoCatalog,d.content.about.notice];
+ }));
+ await modePage.getByRole('button',{name:'Включить только автопересчёт',exact:true}).click();
+ await modePage.getByText('Автопересчёт включён. Другие правки не опубликованы.',{exact:true}).waitFor();
+ assert.deepEqual(await savedMode(),[[true,'Working website'],[true,'PRIVATE PENDING CHANGE']]);
+ await modePage.getByRole('button',{name:'Выключить только автопересчёт',exact:true}).click();
+ await modePage.getByText('Автопересчёт выключен. Другие правки не опубликованы.',{exact:true}).waitFor();
+ assert.deepEqual(await savedMode(),[[false,'Working website'],[false,'PRIVATE PENDING CHANGE']]);
+ await scoped.close();
+ console.log('PASS automatic catalog mode changes without publishing unrelated draft content.');
+
  const admin=await setup({},true);
  await admin.route('**/studio/studio.js?*',route=>route.fulfill({body:'',contentType:'application/javascript'}));
  const studio=await admin.newPage(); observe(studio);studio.on('dialog',d=>d.accept());
