@@ -186,6 +186,24 @@
       field(up,'image','JPG, PNG или WebP до 2 МБ',null,{type:'file',required:true});up.finish();
     }
   }
+  function projects(root){
+    if(state.projectCreate===true){
+      var box=makeDetails(root,'Добавить сайт или приложение');
+      add(box,'p','Новая карточка всегда скрыта. Ссылку, статус и публикацию можно настроить отдельно после сохранения.');
+      if(state.projects.length>=100){add(box,'p','Достигнут лимит в 100 проектов.');}
+      else {
+        var f=editorForm(box,'project/new','Создать скрытый проект',false,true);
+        var props=add(f,'div');props.className='sc-fields';
+        field(props,'title','Название (RU)','',{required:true,max:130});
+        field(props,'title_en','Название (EN)','',{required:true,max:130});
+        field(props,'notes','Описание (RU)','',{type:'textarea',required:true,max:600});
+        field(props,'notes_en','Описание (EN)','',{type:'textarea',required:true,max:600});
+        f.finish();
+      }
+    }
+    state.projects.forEach(function(row){card(root,row,true);});
+  }
+
   function videos(root){
     var box=makeDetails(root,'Добавить ролик или клип'), f=editorForm(box,'new','Добавить',false,true);
     field(f,'kind','Тип','ad',{type:'select',options:[['ad','Рекламный ролик'],['clip','Видеоклип']]});f.finish();
@@ -232,7 +250,7 @@
     else if(current==='visibility')visibility(root);
     else if(current==='videos')videos(root);
     else if(current==='school'&&state.school)school(root);
-    else state.projects.forEach(function(row){card(root,row,true);});
+    else projects(root);
   }
   function load(note){
     if(loading||busy)return;
