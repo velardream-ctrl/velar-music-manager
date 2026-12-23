@@ -55,6 +55,7 @@ function el(tag='div'){
 const nodes={};
 for(const id of ['public-topic-orbit','public-topic-cloud','public-topic-detail','topics-title','topics-intro'])
  nodes[id]=el();
+const disclosure=el('details');disclosure.open=false;disclosure.appendChild(nodes['public-topic-cloud']);
 const document={readyState:'complete',getElementById:x=>nodes[x]||null,createElement:el};
 let stopCalls=0;
 window.VMM_PUBLIC_LANDING={stopExternalPlayers(){stopCalls++;}};
@@ -62,7 +63,10 @@ vm.runInNewContext(playerUI,{window,document,Array,String,Object,Number,Math,Err
 vm.runInNewContext(topics,{window,document,Array,String,Object,Number,Math,Error},{timeout:1000});
 window.VELAR_TOPICS.render(edited.genres.topics);
 assert.equal(nodes['public-topic-orbit'].children.length,2,'Only nonempty groups on the orbit');
+assert.equal(nodes['public-topic-cloud'].children.length,0,'No cloud DOM before opening');
+disclosure.open=true;disclosure.ontoggle();
 assert.deepEqual(nodes['public-topic-cloud'].children.map(x=>x.textContent),['Любовь','Праздник']);
+const cachedTag=nodes['public-topic-cloud'].children[0];disclosure.open=false;disclosure.ontoggle();disclosure.open=true;disclosure.ontoggle();assert.equal(nodes['public-topic-cloud'].children[0],cachedTag,'Reopening does not rebuild cloud');
 assert.match(nodes['public-topic-detail'].children[0].textContent,/Выберите тему/);
 nodes['public-topic-cloud'].children[1].onclick();
 const wedding=nodes['public-topic-detail'].children[0].children.at(-1).children.find(x=>x.textContent==='Свадьба');
@@ -120,7 +124,7 @@ assert.match(html,/public-song-ui\.js\?v=26/);
 assert.match(html,/<meta name="robots" content="index,follow">/,
  'The public homepage is explicitly approved for indexing');
 assert.match(css,/\.topic-tag\[aria-pressed=true\]/);
-assert.match(sw,/'\.\/topics-public\.js\?v=4'/);
+assert.match(sw,/'\.\/topics-public\.js\?v=4&closed=1'/);
 assert.match(sw,/CACHE_PREFIX \+ 'v106'/);
 assert.match(sw,/STUDIO_PREFIX\+'v71'/);
 assert.doesNotMatch(topics,/setTimeout\(|setInterval\(|fetch\(|firestore\(|autoplay=1|loop=1/);

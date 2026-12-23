@@ -25,7 +25,7 @@ assert.match(css,/\.has-living-art \.crystal-journey-stage\{/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 assert.match(sw,/CACHE_PREFIX \+ 'v106'/);
 assert.match(sw,/'\.\/living-art\.js\?v=8'/);
-assert.match(sw,/'\.\/universe\.js\?v=7'/);
+assert.match(sw,/'\.\/universe\.js\?v=7&closed=1'/);
 assert.doesNotMatch(art,/setTimeout\(|setInterval\(|fetch\(|firebase|firestore\(|XMLHttpRequest|WebSocket|getContext\(/);
 assert.doesNotMatch(universe,/setTimeout\(|setInterval\(|fetch\(|firestore\(/);
 assert.doesNotMatch(art,/autoplay|\.play\(|\.pause\(/);
