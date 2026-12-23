@@ -61,10 +61,20 @@ try{
  for(const item of many.slice(0,16)){assert.equal((await assertSucceeds(getDoc(doc(anonymous,'vmm_song_details/'+item.id)))).data().canonicalUrl,item.data.canonicalUrl);}
  await assertFails(getDoc(doc(anonymous,'vmm_song_detail_drafts/'+many[0].id)));
  console.log('PASS mixed-link 238-song manifest; two-row owner transactions including idempotent partial retry');
- const nextLanding={...fixture,revision:2,updatedAt:serverTimestamp(),updatedBy:'owner'};
+ const pendingDraft={...fixture,status:'draft',revision:55,updatedAt:serverTimestamp(),updatedBy:'owner',
+   content:{...fixture.content,hero:{unsaved:'PRIVATE DRAFT'},about:{test:'unrelated pending'}}};
+ await assertSucceeds(setDoc(doc(owner,'vmm_public_drafts/landing'),pendingDraft));
+ const draftBefore=(await assertSucceeds(getDoc(doc(owner,'vmm_public_drafts/landing')))).data();
+ const nextLanding={...fixture,revision:2,content:{...fixture.content,hero:{songStories:{entries:[],publicTexts:[],detailFlags:{},detailMode:'separate'}}},updatedAt:serverTimestamp(),updatedBy:'owner'};
  await assertFails(setDoc(doc(owner,'vmm_public_pages/landing'),nextLanding));
  const batch=writeBatch(owner);batch.set(doc(owner,'vmm_public_pages/landing'),nextLanding);batch.set(doc(owner,'vmm_song_details_manifest/current'),{...manifest,landingRevision:2,urls:{},updatedAt:serverTimestamp()});
  await assertSucceeds(batch.commit());
+ const draftAfter=(await assertSucceeds(getDoc(doc(owner,'vmm_public_drafts/landing')))).data();
+ assert.deepEqual(draftAfter.content,draftBefore.content);assert.equal(draftAfter.revision,55);
+ assert.deepEqual(draftAfter.updatedAt,draftBefore.updatedAt);
+ await assertFails(getDoc(doc(anonymous,'vmm_public_drafts/landing')));
+ assert.equal((await assertSucceeds(getDoc(doc(anonymous,'vmm_public_pages/landing')))).data().content.hero.songStories.detailMode,'separate');
+ console.log('PASS atomic public-only compaction preserves unrelated private draft and timestamps');
  await assertFails(getDoc(doc(anonymous,'vmm_song_details/'+id)));
  const preserved=await assertSucceeds(getDoc(doc(owner,'vmm_song_details/'+id)));
  assert.equal(preserved.data().text,'Approved');
