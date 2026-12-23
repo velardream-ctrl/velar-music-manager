@@ -114,3 +114,13 @@ const key=e.window.VELAR_SONG_DETAIL_STORE.identity(directRecord.canonicalUrl,e.
 assert.equal(reader.individual(encoded({...directRecord,status:'draft'}).mapValue,key,e.window.VELAR_SONG_DETAIL_STORE),null);
 assert.equal(reader.individual(encoded({...directRecord,canonicalUrl:hidden.url}).mapValue,key,e.window.VELAR_SONG_DETAIL_STORE),null);
 console.log('PASS direct public document fetch (one request), 60-second cache, draft and wrong identity rejected');
+const storyEnv={window:{},Object,JSON,Number,Date};
+for(const name of ['landing-schema.js','song-details-store.js','song-stories.js'])vm.runInNewContext(read(name),storyEnv);
+const compactPublic=api.publicSnapshot(api.normalize(compact.content));
+const storyRows=storyEnv.window.VELAR_STORIES.model(compactPublic);
+assert.equal(storyRows.filter(row=>row.hasStory).length,128);
+assert.equal(storyRows.filter(row=>row.description).length,0);
+const found=storyEnv.window.VELAR_STORIES.lookup(compactPublic,'Synthetic song 1');
+assert.ok(found.some(row=>row.song.title==='Synthetic song 1'&&row.hasStory));
+assert.doesNotMatch(read('song-stories.js'),/vmm_song_details|firestore\.googleapis\.com/);
+console.log('PASS lazy homepage model uses compact published flags without detail requests');

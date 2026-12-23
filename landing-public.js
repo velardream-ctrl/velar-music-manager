@@ -1303,16 +1303,26 @@
    // RUN-168: apply exact radius after the halo node is mounted.
    applyRadioVisual(config);
    var cover=create('img','velar-radio-cover');cover.alt='';
+   var caption=null,programmeSrc='';
+   function pauseProgramme(){
+     if(radioTimer!==null){window.clearTimeout(radioTimer);radioTimer=null;}
+   }
+   function updateProgramme(){
+     if(!tracks.length)return;
+     // This cover and caption are invisible in the floating bubble. Do not
+     // fetch thumbnails or run a schedule timer until the bubble is opened.
+     if(host.className.indexOf('velar-radio--bubble')>=0){radioTimer=null;return;}
+     var slot=radioSchedule(tracks,Math.floor(Date.now()/1000));
+     caption.textContent='В эфире · '+slot.track.title;
+     var src='https://i.ytimg.com/vi/'+slot.track.url.split('v=')[1]+'/default.jpg';
+     if(programmeSrc!==src){programmeSrc=src;cover.src=src;}
+     radioTimer=window.setTimeout(updateProgramme,(slot.track.seconds-slot.offset)*1000);
+   }
+   function resumeProgramme(){if(tracks.length&&radioTimer===null)updateProgramme();}
    if(tracks.length){
      toggle.insertBefore(cover,toggle.firstChild);
-     var caption=create('span','velar-radio-caption');toggle.appendChild(caption);
-     function updateProgramme(){
-       var slot=radioSchedule(tracks,Math.floor(Date.now()/1000));
-       caption.textContent='В эфире · '+slot.track.title;
-       cover.src='https://i.ytimg.com/vi/'+slot.track.url.split('v=')[1]+'/default.jpg';
-       radioTimer=window.setTimeout(updateProgramme,(slot.track.seconds-slot.offset)*1000);
-     }
-     updateProgramme();
+     caption=create('span','velar-radio-caption');toggle.appendChild(caption);
+     if(station)resumeProgramme();
    }
    var panel=create('div','velar-radio-panel hidden');panel.id='velar-radio-panel';
    panel.appendChild(create('strong','',config.title+' · музыкальный плейлист'));
@@ -1415,7 +1425,7 @@
        panel.className=hasEmbed(player)?'velar-radio-panel velar-radio-panel--mini':'velar-radio-panel hidden';
        toggle.setAttribute('aria-expanded','false');
        host.className=host.className.replace(/\svelar-radio--chat-open/g,'')+' velar-radio--bubble';
-       radioDrag.sync();
+       pauseProgramme();radioDrag.sync();
        toggle.setAttribute('aria-label','Развернуть VELAR RADIO');
      };
      panel.appendChild(bubble);
@@ -1433,7 +1443,7 @@
      if(radioDrag.ignoreClick())return;
      if(host.className.indexOf('velar-radio--bubble')!==-1){
        host.className=host.className.replace(/\svelar-radio--bubble|\svelar-radio--popup-left|\svelar-radio--popup-above/g,'');
-       radioDrag.sync();
+       resumeProgramme();radioDrag.sync();
        panel.className='velar-radio-panel';
        toggle.setAttribute('aria-expanded','true');
        toggle.setAttribute('aria-label','Свернуть VELAR RADIO');

@@ -109,7 +109,8 @@ assert.equal(frame.src,'https://open.spotify.com/embed/album/ABCDEFGHIJKLMNOPQRS
 assert.equal(frame.loading,'lazy');
 assert.match(body.children.find(el=>el.className==='cms-album-count').textContent,/Spotify/);
 toggle.onclick();
-assert.equal(card.children[2].children.length,0,'Closing unloads Spotify embed');
+assert.equal(card.children[2].hidden,true);assert.equal(card.children[2].children.filter(el=>el.tagName==='iframe').length,0,'Closing unloads Spotify embed');
+const label=card.children[2].children[0];toggle.onclick();assert.equal(card.children[2].children[0],label,'Reopen retains cached tracklist label');assert.equal(card.children[2].children.filter(el=>el.tagName==='iframe').length,1);
 window.VELAR_ALBUMS.render({entries:[{...official,kind:'collection'}],view:'grid'});
 const collection=nodes['public-albums-cards'].children[0];
 collection.children[1].children.find(el=>el.tagName==='button').onclick();
