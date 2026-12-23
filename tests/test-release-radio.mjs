@@ -330,8 +330,11 @@ const scheduled={...page,releases:{...page.releases,radio:{...page.releases.radi
 assert.throws(()=>api.radioConfig({...scheduled.releases.radio,tracks:[tracks[0],tracks[0]]}),/повторы/);
 observer({exists:true,data:()=>({status:'published',schemaVersion:1,content:scheduled})});
 assert.equal(doc.querySelectorAll('iframe.velar-radio-iframe').length,0);
-assert.match(radio.children[0].children.at(-1).textContent,/В эфире · (Первая|Вторая)/);
+assert.equal(radio.children[0].children[0].src,undefined,'Hidden radio cover is not requested');
+assert.equal(radio.children[0].children.at(-1).textContent,'','No hidden programme timer before expansion');
 radio.children[0].onclick();
+assert.match(radio.children[0].children.at(-1).textContent,/В эфире · (Первая|Вторая)/);
+assert.match(radio.children[0].children[0].src,/i.ytimg.com/);
 radio.children[1].children[2].onclick();
 assert.match(doc.querySelectorAll('iframe.velar-radio-iframe')[0].src,/^https:\/\/www.youtube-nocookie.com\/embed\/[A-Za-z]{11}\?start=\d+/);
 

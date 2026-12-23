@@ -12,7 +12,10 @@
  function closeCurrent(){
    if(!active)return;
    if(active.player)active.player.close();
-   clear(active.host);
+   // Keep the built track rows and their cover cache. Never retain a third-
+   // party player in a closed album: it can keep running invisibly.
+   if(active.spotifyFrame){active.host.removeChild(active.spotifyFrame);}
+   active.host.hidden=true;
    active.button.setAttribute('aria-expanded','false');
    active.button.textContent='Показать песни';
    if(active.card)active.card.className=active.card.className.replace(/ is-expanded/g,'');
@@ -69,27 +72,31 @@
      }
      var open=el('button','cms-album-toggle','Показать песни');
      open.type='button';open.setAttribute('aria-expanded','false');
-     var songs=el('div','cms-album-songs');
+     var songs=el('div','cms-album-songs');songs.hidden=true;
+     var built=false,player=null;
      open.onclick=function(){
        if(active&&active.button===open){closeCurrent();return;}
-       closeCurrent();clear(songs);
+       closeCurrent();songs.hidden=false;
        open.setAttribute('aria-expanded','true');open.textContent='Скрыть песни';
        card.className+=' is-expanded';
-       var player=null;
-       if(album.tracks.length&&window.VELAR_PUBLIC_SONGS){
+       var spotifySrc=album.kind==='official'?spotifyEmbedUrl(album.mediaUrl):'';
+       if(!built){
+         built=true;
+         if(album.tracks.length&&window.VELAR_PUBLIC_SONGS){
          player=window.VELAR_PUBLIC_SONGS.mount(songs,album.tracks,{
            prefix:'album',batch:12,view:config.trackView||'rows',cover:cover,keepOrder:true
          });
-       }else if(!spotifyEmbedUrl(album.mediaUrl)){
-         songs.appendChild(el('p','cms-album-empty','Песни ещё не добавлены.'));
+         }else if(!spotifySrc){
+           songs.appendChild(el('p','cms-album-empty','Песни ещё не добавлены.'));
+         }
+         if(spotifySrc)songs.appendChild(el('p','cms-album-spotify-label',
+           'Полный список песен официального альбома в Spotify'));
        }
        // Spotify owns the official album tracklist. Its embed is shown only
        // after a visitor clicks: no unauthorized API reads or pre-click tracking.
-       var spotifySrc=album.kind==='official'?spotifyEmbedUrl(album.mediaUrl):'';
+       var frame=null;
        if(spotifySrc){
-         songs.appendChild(el('p','cms-album-spotify-label',
-           'Полный список песен официального альбома в Spotify'));
-         var frame=el('iframe','cms-album-spotify-embed');
+         frame=el('iframe','cms-album-spotify-embed');
          frame.src=spotifySrc;
          frame.title='Spotify: альбом «'+album.title+'»';
          frame.loading='lazy';
@@ -97,7 +104,7 @@
          frame.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
          songs.appendChild(frame);
        }
-       active={button:open,host:songs,player:player,card:card};
+       active={button:open,host:songs,player:player,card:card,spotifyFrame:frame};
      };
      openers[album.id]=function(){
        if(!active||active.button!==open)open.onclick();
