@@ -281,7 +281,9 @@
        var headline=make('div','artist-track-headline');
        var artwork=null;
        if(layout!=='compact'){
-         artwork=make('span','artist-track-artwork');
+         var artUrl=window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.pageHref&&window.VELAR_PUBLIC_SONGS.pageHref(artTrack(track));
+         artwork=make(artUrl?'a':'span','artist-track-artwork');
+         if(artUrl){artwork.href=artUrl;artwork.setAttribute('aria-label','Открыть страницу песни: '+track.title);}
          headline.appendChild(artwork);
        }
        headline.appendChild(make('strong','artist-track-name',track.title));

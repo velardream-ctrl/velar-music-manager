@@ -99,7 +99,7 @@
      return panel;
    }
    view=item.homeDisplay||view;
-   if((view==='auto'||view==='rows'||view==='carousel'||view==='classic')&&window.VELAR_PUBLIC_SONGS){
+   if(window.VELAR_PUBLIC_SONGS){
      var carousel=create('div','public-artist-song-list');
      panel.appendChild(carousel);
      // Retain the curator's explicit manual order for an artist's best songs.
@@ -109,7 +109,7 @@
          thirdProvider:t.thirdProvider,thirdUrl:t.thirdUrl};
      });
      window.VELAR_PUBLIC_SONGS.mount(carousel,curated,{
-       prefix:'artist',motion:item.homeDisplayMotion,view:view==='auto'?'auto':view==='carousel'?'carousel':'rows',batch:30,keepOrder:true
+       prefix:'artist',motion:item.homeDisplayMotion,view:view==='classic'?'rows':view, batch:30,keepOrder:true
      });
      return panel;
    }
@@ -714,6 +714,13 @@
    }
    if(item.spotlight!=='none'&&feature)
      art.appendChild(create('span','cms-release-ribbon',isVideo?'ВИДЕОПРЕМЬЕРА':'ИЗБРАННЫЙ РЕЛИЗ'));
+   // Only single releases, not album covers or videos, are song pages.
+   var songPage=window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.releasePageHref&&window.VELAR_PUBLIC_SONGS.releasePageHref(item);
+   if(songPage){
+     var detailLink=create('a','cms-release-song-detail');
+     detailLink.href=songPage;detailLink.setAttribute('aria-label','Открыть страницу песни: '+item.title);
+     detailLink.title='Открыть страницу песни: '+item.title;art.appendChild(detailLink);
+   }
    card.appendChild(art);
    var copy=create('div','cms-release-copy');
    copy.appendChild(create('span','cms-release-type',isVideo?'Видеоклип':item.kind==='album'?'Альбом':'Сингл'));

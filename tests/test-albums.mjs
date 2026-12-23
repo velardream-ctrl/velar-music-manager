@@ -77,7 +77,7 @@ assert.equal(cfg.albums.entries[0].tracks[0].title,'Северный олень'
  'Public ordering must not mutate the source album track array');
 const row=list.children[1],title=row.children[0];
 assert.match(row.className,/public-song-entry--covers/);
-assert.equal(title.children[1].className.includes('--empty'),true,
+assert.equal(title.children[1].children[0].className.includes('--empty'),true,
  'YouTube-only album track uses local note, never the album or video thumbnail');
 const spotifyRow=list.children[0],primary=spotifyRow.children[2].children[0];
 primary.onclick();

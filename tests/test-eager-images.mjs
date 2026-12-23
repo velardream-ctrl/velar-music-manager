@@ -32,8 +32,8 @@ for(const versioned of [
   assert.ok(index.includes(versioned),'Homepage must load '+versioned);
   assert.ok(sw.includes('./'+versioned),'Service worker should precache '+versioned);
 }
-assert.ok(artist.includes('artist-detail.js?v=5'));
-assert.ok(sw.includes('./artist-detail.js?v=5'));
+assert.ok(artist.includes('artist-detail.js?v=5&songPage=1'));
+assert.ok(sw.includes('./artist-detail.js?v=5&songPage=1'));
 assert.ok(sw.includes("CACHE_PREFIX + 'v106'"));
 assert.match(read('public-song-ui.js'),/frame\.loading='lazy'/,
   'Music players remain click-to-open without preloading');
@@ -74,7 +74,7 @@ for(const complete of promises)
 await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
 for(const item of host.children){
   const label=item.children[0];
-  const img=label.children.find(x=>x.tagName==='span'&&x.className==='public-song-row-artwork');
+  const img=label.children.find(x=>x.tagName==='a'&&x.className==='public-song-row-artwork');
   assert.ok(img&&img.children.length===1,'Each row should have its cover');
   assert.equal(img.children[0].tagName,'img');
   assert.equal(img.children[0].loading,'eager');
