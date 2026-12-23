@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <script>
 /* Remove only the unwanted incoming referral marker; preserve other URL data. */
@@ -22,7 +22,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Контакты — Velar Dream Records</title>
+  <title>Contact — Velar Dream Records</title>
   <link rel="stylesheet" href="../forum/forum.css?v=6">
   <style>
     .contact-page { max-width: 42rem; margin: auto; padding: 1.5rem 1rem 4rem }
@@ -31,58 +31,104 @@
     .contact-page label { display: grid; gap: .35rem }
     .contact-page :is(input,select,textarea) { width: 100%; padding: .7rem }
     .contact-page button { justify-self: start }
+    .contact-languages {display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;margin:0 0 .5rem}
+    .contact-languages button {background:transparent;color:inherit;border:1px solid currentColor;border-radius:.4rem;padding:.45rem .65rem;font:inherit;cursor:pointer;min-height:44px}
+    .contact-languages button[aria-pressed="true"] {background:#d9b866;color:#141414;font-weight:700;border-color:#d9b866}
+    .contact-languages button:focus-visible {outline:2px solid #d9b866;outline-offset:3px}
+    .contact-page form select,.contact-page form input,.contact-page form textarea {box-sizing:border-box}
+    .contact-page form button[disabled] {opacity:.65;cursor:wait}
   </style>
 </head>
 <body>
-  <header class="masthead"><a class="brand" href="/"><img src="../assets/velardream-crystal.png" alt="" width="36" height="44">VELARDREAM <small>RECORDS</small></a><a href="/">← На главную сайта</a></header>
+  <header class="masthead"><a class="brand" href="/"><img src="../assets/velardream-crystal.png" alt="" width="36" height="44">VELARDREAM <small>RECORDS</small></a><a href="/" data-i18n="back">← Home</a></header>
   <main class="contact-page">
-    <h1>Контакты</h1>
-    <p>Здесь можно лично написать администратору Velar Dream Records. Ответ придёт на указанную вами почту.</p>
+    <nav class="contact-languages" aria-label="Language">
+      <button type="button" lang="fi" data-lang="fi" aria-label="Suomi" aria-pressed="false">FI</button>
+      <button type="button" lang="en" data-lang="en" aria-label="English" aria-pressed="true">EN</button>
+      <button type="button" lang="ru" data-lang="ru" aria-label="Русский" aria-pressed="false">RU</button>
+    </nav>
+    <h1 data-i18n="title">Contact us</h1>
+    <p data-i18n="intro">Contact the administrator of Velar Dream Records. We will reply to your email address.</p>
     <form action="https://formspree.io/f/mgaklgbw" method="post" id="contact-form">
-      <label>Тема обращения
-        <select name="Тема" required><option value="">Выберите тему</option><option>Ошибка на сайте</option><option>Заказ песни</option><option>Вопрос администратору</option></select>
+      <label><span data-i18n="topic">Subject</span>
+        <select name="Тема" required><option value="">Choose a subject</option><option value="Ошибка на сайте">Website issue</option><option value="Заказ песни">Order a song</option><option value="Вопрос администратору">Question for the administrator</option><option value="Создание сайта">Website development</option><option value="Заказ рекламного ролика">Advertising video</option><option value="Рекламная музыка и джинглы">Advertising music and jingles</option></select>
       </label>
-      <label>Ваша электронная почта<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+      <label><span data-i18n="email">Your email address</span><input type="email" name="email" autocomplete="email" required maxlength="254"></label>
       <input type="text" name="_gotcha" tabindex="-1" aria-hidden="true" autocomplete="off" hidden>
-      <label>Сообщение<textarea name="message" rows="7" minlength="3" maxlength="5000" required></textarea></label>
+      <input type="hidden" name="_language" value="en">
+      <label><span data-i18n="message">Message</span><textarea name="message" rows="7" minlength="3" maxlength="5000" required></textarea></label>
       <p id="hint" class="muted" aria-live="polite"></p>
-      <p>Сообщение и ваш адрес получит администратор через Formspree. При отправке может появиться проверка reCAPTCHA.</p>
-      <button class="gold" type="submit">Отправить сообщение</button>
-      <p>Также можно написать на <a href="mailto:velardream@gmail.com">velardream@gmail.com</a>.</p>
+      <p data-i18n="privacy">Your message and email address are sent to the administrator via Formspree. You may be asked to complete a reCAPTCHA verification.</p>
+      <button class="gold" type="submit" data-i18n="send">Send message</button>
+      <p><span data-i18n="alternative">You can also email us at</span> <a href="mailto:velardream@gmail.com">velardream@gmail.com</a>.</p>
     </form>
   </main>
   <script>
-    const form = document.getElementById('contact-form');
-    const schoolLink = /(?:^|[?&])topic=school(?:&|$)/.test(window.location.search);
-    const schoolTopic = 'Занятия Velar Dream School';
-    const hints = {'Ошибка на сайте':'Укажите страницу, устройство и что произошло.', 'Заказ песни':'Песни на заказ — платная услуга. Расскажите о поводе, пожеланиях и нужной дате.', 'Вопрос администратору':''};
-    form.elements['Тема'].onchange = event => { document.getElementById('hint').textContent = hints[event.target.value] || ''; };
-    if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)){
-      form.elements['Тема'].value='Заказ песни';
-      form.elements['Тема'].dispatchEvent(new Event('change'));
+  (function(){
+    'use strict';
+    var topics=['Ошибка на сайте','Заказ песни','Вопрос администратору','Создание сайта','Заказ рекламного ролика','Рекламная музыка и джинглы'];
+    var schoolTopic='Занятия Velar Dream School';
+    var all=topics.concat([schoolTopic]);
+    var i18n={
+      en:{title:'Contact us',back:'← Home',intro:'Contact the administrator of Velar Dream Records. We will reply to your email address.',topic:'Subject',choose:'Choose a subject',email:'Your email address',message:'Message',privacy:'Your message and email address are sent to the administrator via Formspree. You may be asked to complete a reCAPTCHA verification.',send:'Send message',sending:'Sending…',alternative:'You can also email us at',language:'Language',required:'Please fill in this field.',chooseError:'Please choose a subject.',invalidEmail:'Please enter a valid email address.',short:'Please enter at least 3 characters.',labels:['Website issue','Order a song','Question for the administrator','Website development','Advertising video','Advertising music and jingles','Velar Dream School lessons'],hints:['Tell us the page, device and what happened.','Custom songs are a paid service. Tell us the occasion, your wishes and deadline.','','Tell us about your business and the website you would like.','Describe your product, audience and the video you have in mind.','Tell us about your brand, the type of music and intended use.','Tell us what you would like to study and your previous experience.']},
+      fi:{title:'Ota yhteyttä',back:'← Etusivulle',intro:'Voit lähettää viestin suoraan Velar Dream Recordsin ylläpitäjälle. Vastaamme ilmoittamaasi sähköpostiosoitteeseen.',topic:'Viestin aihe',choose:'Valitse aihe',email:'Sähköpostiosoitteesi',message:'Viesti',privacy:'Viestisi ja sähköpostiosoitteesi välitetään ylläpitäjälle Formspree-palvelun kautta. Lähettäessä saatetaan pyytää reCAPTCHA-vahvistusta.',send:'Lähetä viesti',sending:'Lähetetään…',alternative:'Voit myös lähettää sähköpostia osoitteeseen',language:'Kieli',required:'Täytä tämä kenttä.',chooseError:'Valitse viestin aihe.',invalidEmail:'Anna kelvollinen sähköpostiosoite.',short:'Kirjoita vähintään 3 merkkiä.',labels:['Virhe sivustolla','Tilaa kappale','Kysymys ylläpitäjälle','Verkkosivujen toteutus','Mainosvideon tilaaminen','Mainosmusiikki ja mainosjinglet','Velar Dream Schoolin oppitunnit'],hints:['Kerro sivu, käyttämäsi laite ja mitä tapahtui.','Tilauskappaleet ovat maksullisia. Kerro tilaisuudesta, toiveistasi ja aikataulusta.','','Kerro yrityksestäsi ja millaiset verkkosivut haluaisit.','Kerro tuotteestasi, kohderyhmästäsi ja videotoiveistasi.','Kerro brändistäsi, musiikkitoiveistasi ja käyttötarkoituksesta.','Kerro, mitä haluaisit opiskella ja onko sinulla aiempaa kokemusta.']},
+      ru:{title:'Связаться с нами',back:'← На главную сайта',intro:'Здесь можно лично написать администратору Velar Dream Records. Ответ придёт на указанную вами почту.',topic:'Тема обращения',choose:'Выберите тему',email:'Ваша электронная почта',message:'Сообщение',privacy:'Сообщение и ваш адрес получит администратор через Formspree. При отправке может появиться проверка reCAPTCHA.',send:'Отправить сообщение',sending:'Отправляем…',alternative:'Также можно написать на',language:'Язык',required:'Заполните это поле.',chooseError:'Выберите тему обращения.',invalidEmail:'Введите действительный адрес электронной почты.',short:'Введите не менее 3 символов.',labels:all,hints:['Укажите страницу, устройство и что произошло.','Песни на заказ — платная услуга. Расскажите о поводе, пожеланиях и нужной дате.','','Расскажите о вашем бизнесе и о том, какой сайт вы хотели бы создать.','Расскажите о продукте, аудитории и идее видеоролика.','Расскажите о бренде, пожеланиях к музыке и её назначении.','Напишите, какое направление вас интересует и занимались ли вы раньше.']}
+    };
+    var form=document.getElementById('contact-form'), select=form.elements['Тема'], hint=document.getElementById('hint');
+    var buttons=document.querySelectorAll('[data-lang]'), submit=form.querySelector('button[type="submit"]');
+    var schoolLink=/(?:^|[?&])topic=school(?:&|$)/.test(window.location.search);
+    var songLink=/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search);
+    var lang='en', names=topics.slice(), langMatch=window.location.search.match(/(?:^|[?&])lang=(fi|en|ru)(?:&|$)/i);
+    function supported(value){var key=String(value||'').toLowerCase().split('-')[0];return Object.prototype.hasOwnProperty.call(i18n,key)?key:null;}
+    function initialLanguage(){
+      if(langMatch)return langMatch[1].toLowerCase();
+      return supported(navigator.language||(navigator.languages&&navigator.languages[0]))||'en';
     }
-    if(schoolLink){
-      hints[schoolTopic]='Напишите, какое направление вас интересует и занимались ли вы раньше.';
-      const select=form.elements['Тема'];
-      select.add(new Option(schoolTopic,schoolTopic));
-      select.value=schoolTopic;
-      select.dispatchEvent(new Event('change'));
+    function renderTopics(){
+      var previous=select.value||'';
+      select.options.length=0;select.add(new Option(i18n[lang].choose,''));
+      names.forEach(function(name){var n=all.indexOf(name);select.add(new Option(n>=0?i18n[lang].labels[n]:name,name));});
+      select.value=names.indexOf(previous)>=0?previous:'';
+      updateHint();
     }
-    fetch('https://firestore.googleapis.com/v1/projects/velardream-records-studio/databases/(default)/documents/velar_contact_settings/topics')
-      .then(function(response){return response.ok ? response.json() : null;})
+    function updateHint(){var n=all.indexOf(select.value);hint.textContent=n>=0?i18n[lang].hints[n]:'';}
+    function applyLanguage(value){
+      lang=supported(value)||'en';
+      document.documentElement.lang=lang;
+      document.title=i18n[lang].title+' — Velar Dream Records';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'),function(node){node.textContent=i18n[lang][node.getAttribute('data-i18n')];});
+      document.querySelector('.contact-languages').setAttribute('aria-label',i18n[lang].language);
+      Array.prototype.forEach.call(buttons,function(btn){btn.setAttribute('aria-pressed',String(btn.getAttribute('data-lang')===lang));});
+      form.elements['_language'].value=lang;
+      [select,form.elements.email,form.elements.message].forEach(function(field){field.setCustomValidity('');});
+      renderTopics();
+    }
+    if(schoolLink)names.push(schoolTopic);
+    applyLanguage(initialLanguage());
+    if(songLink)select.value=topics[1];
+    if(schoolLink)select.value=schoolTopic;
+    updateHint();
+    select.addEventListener('change',updateHint);
+    Array.prototype.forEach.call(buttons,function(btn){btn.addEventListener('click',function(){applyLanguage(btn.getAttribute('data-lang'));try{var u=new URL(window.location.href);u.searchParams.set('lang',lang);history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){} });});
+    [select,form.elements.email,form.elements.message].forEach(function(field){
+      function reset(){field.setCustomValidity('');}
+      field.addEventListener('input',reset);field.addEventListener('change',reset);
+      field.addEventListener('invalid',function(){if(field.validity.valueMissing)field.setCustomValidity(field===select?i18n[lang].chooseError:i18n[lang].required);else if(field.validity.typeMismatch)field.setCustomValidity(i18n[lang].invalidEmail);else if(field.validity.tooShort)field.setCustomValidity(i18n[lang].short);});
+    });
+    form.addEventListener('submit',function(){submit.disabled=true;submit.textContent=i18n[lang].sending;});
+    window.addEventListener('pageshow',function(){submit.disabled=false;submit.textContent=i18n[lang].send;});
+    if(typeof fetch==='function')fetch('https://firestore.googleapis.com/v1/projects/velardream-records-studio/databases/(default)/documents/velar_contact_settings/topics')
+      .then(function(response){return response.ok?response.json():null;})
       .then(function(doc){
-        var field=doc && doc.fields && doc.fields.names;
-        if(!field || typeof field.stringValue!=='string')return;
-        var names=field.stringValue.split('\n').filter(Boolean);
-        if(!names.length)return;
-        if(/(?:^|[?&])topic=song-order(?:&|$)/.test(window.location.search)&&names.indexOf('Заказ песни')<0)names.push('Заказ песни');
-        if(schoolLink&&names.indexOf(schoolTopic)<0)names.push(schoolTopic);
-        var select=form.elements['Тема'], previous=select.value;
-        select.options.length=1;
-        names.forEach(function(name){select.add(new Option(name,name));});
-        select.value=names.indexOf(previous)>=0?previous:'';
-        select.dispatchEvent(new Event('change'));
+        var field=doc&&doc.fields&&doc.fields.names;
+        if(!field||typeof field.stringValue!=='string')return;
+        var configured=field.stringValue.split('\n').map(function(name){return name.trim();}).filter(Boolean);
+        if(!configured.length)return;
+        if(songLink&&configured.indexOf(topics[1])<0)configured.push(topics[1]);
+        if(schoolLink&&configured.indexOf(schoolTopic)<0)configured.push(schoolTopic);
+        names=configured;renderTopics();
       }).catch(function(){ /* Keep built-in topics when offline. */ });
+  }());
   </script>
 </body>
 </html>
