@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-41L7bUxnJL8+MyvYwJcxgw/qj60mMwn4Ivuersk+DGE=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; media-src blob:; connect-src 'self' https://studio.velardream.com/api/converter-track; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script>
+/* Remove only the unwanted incoming referral marker; preserve other URL data. */
+(function(){
+  try{
+    var q=window.location.search;
+    if(!q||!window.history||!window.history.replaceState)return;
+    var parts=q.slice(1).split('&'),kept=parts.filter(function(part){
+      var i=part.indexOf('=');if(i<0)return true;
+      try{
+        var key=decodeURIComponent(part.slice(0,i)).toLowerCase();
+        var val=decodeURIComponent(part.slice(i+1)).toLowerCase();
+        return !(key==='utm_source'&&/^(?:chatgpt(?:\.com)?|gptchat(?:\.com)?)$/.test(val));
+      }catch(ignore){return true;}
+    });
+    if(kept.length!==parts.length)window.history.replaceState(window.history.state,'',window.location.pathname+(kept.length?'?'+kept.join('&'):'')+window.location.hash);
+  }catch(ignore){}
+}());
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://velardream.com/audio-converter/">
+<title>Бесплатный аудиоконвертер: MP3, WAV, FLAC · Velar Dream Records</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#1b315c,#081126 72%);color:#f5f2ec}
+main{max-width:760px;margin:auto;padding:24px 16px 64px}
+a{color:#f6d48c}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.brand{font-family:Georgia,serif;letter-spacing:.07em;font-size:1.1rem;color:#f4d795}
+.stage{font-size:.75rem;letter-spacing:.12em;color:#a6b9d7}
+h1{font-size:clamp(1.9rem,6vw,3.1rem);font-family:Georgia,serif;font-weight:400;margin:35px 0 12px}
+.intro{color:#c5d2e5;line-height:1.6;max-width:640px}
+.panel{margin-top:26px;border-radius:22px;border:1px solid #536786;background:linear-gradient(150deg,rgba(25,43,75,.95),rgba(10,20,43,.98));padding:clamp(16px,4vw,30px);box-shadow:0 20px 50px #0003}
+.drop{display:block;position:relative;border:2px dashed #647da5;border-radius:18px;padding:32px 16px;text-align:center;background:#0c1b35;cursor:pointer;transition:background .15s,border-color .15s}
+.drop.drag{background:#203d67;border-color:#f4d795}
+.drop strong{display:block;font-size:1.13rem;color:#f4d795;margin-bottom:9px}
+.drop small{display:block;color:#b7c8e0;line-height:1.6}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1}
+.file-fallback{margin-top:12px}.file-fallback input{display:block;width:100%;min-height:44px;color:#f5f2ec;font:inherit}.file-fallback input::file-selector-button{background:#263d60;color:#f5f2ec;border:1px solid #546e96;border-radius:9px;padding:10px;font:inherit;margin-right:8px}
+.drop:focus-within{outline:3px solid #ffe0a2;outline-offset:3px}
+.fileinfo{overflow-wrap:anywhere;color:#e8e6dc;margin-top:15px;min-height:24px}
+fieldset{border:0;padding:0;margin:22px 0}
+legend{font-weight:650;margin-bottom:10px}
+.choices{display:flex;gap:9px;flex-wrap:wrap}
+.choices label{cursor:pointer;border:1px solid #50658b;border-radius:12px;background:#0a1932;padding:10px 15px;display:flex;gap:8px;align-items:center}
+.choices input{accent-color:#f6d48c}
+.option-select{display:block;width:100%;max-width:430px;min-height:48px;padding:12px 14px;border-radius:12px;border:1px solid #647da5;background:#0a1932;color:#f5f2ec;font:inherit}
+.option-help{margin:12px 0 5px;color:#b8c9df;font-size:.92rem;line-height:1.6}
+fieldset[hidden]{display:none!important}
+.format-tag{color:#eacc8f;font-size:.82rem;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
+.info-grid{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.info-grid span{border:1px solid #435978;border-radius:10px;padding:7px 10px;color:#c3d6ed;font-size:.84rem}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button,.download{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:12px 20px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.primary,.download{color:#151c2b;background:#f4d48b}
+button.secondary{background:#263d60;color:#ebf2fd;border:1px solid #546e96}
+button:disabled{cursor:not-allowed;opacity:.48}
+.status{margin-top:18px;line-height:1.55;color:#d2dded;min-height:24px}
+progress{width:100%;height:15px;accent-color:#edca74;margin-top:6px}
+.download{margin-top:12px}
+[hidden]{display:none!important}
+#batch-files{padding-left:23px;line-height:1.6;overflow-wrap:break-word}#batch-output>div{margin:9px 0;padding:12px;border:1px solid #536786;border-radius:12px;overflow-wrap:break-word}#batch-output .download{min-height:44px;margin:8px 0 0;padding:8px 12px}#batch-output p{margin:5px 0;color:#c5d2e5}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:22px}
+.facts p{margin:0;padding:15px;border:1px solid #334c70;border-radius:14px;color:#bdcbe0;line-height:1.5;font-size:.92rem}
+.facts strong{color:#f2d38f}
+footer{margin-top:30px;color:#a2b3d0;font-size:.88rem;line-height:1.6}
+@media(max-width:480px){.actions button{width:100%}.download{width:100%}}
+.converter-support{margin-top:15px;padding-top:12px;border-top:1px solid #536585}
+.converter-support p{margin:0 0 7px;font-size:.88rem;color:#c0cde4}
+.converter-support-links{display:flex;flex-wrap:wrap;gap:6px 12px}
+.converter-support a{display:inline-flex;align-items:center;min-height:36px;color:#edcf93;text-decoration:underline;text-underline-offset:.18em;font-size:.88rem}
+.converter-support a:focus-visible{outline:2px solid #fff3cf;outline-offset:3px;border-radius:2px}
+.converter-support .converter-support-site{font-size:.8rem;color:#c0cde4}
+.converter-support[hidden]{display:none}
+/* The listener's choice: a quiet card, no player or external assets. */
+.track-card{border:1px solid #536585;border-radius:12px;padding:13px 15px;margin:16px 0 12px;background:#142541;color:#e5eafa}
+.track-card p{margin:0 0 7px;font-size:.88rem;color:#c0cde4}
+.track-card a{display:inline-block;color:#eed498;text-decoration:underline;text-underline-offset:.2em;line-height:1.55;padding:3px 0;font-weight:650;overflow-wrap:anywhere}
+.track-card a:focus-visible{outline:2px solid #fff3cf;outline-offset:3px;border-radius:2px}
+.track-card[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a class="brand" href="/">VELAR DREAM RECORDS</a><span class="stage">AUDIO STUDIO · V222</span></div>
+<h1>Аудиоконвертер</h1>
+<p class="intro">Конвертируйте MP3, WAV и FLAC, независимо изменяйте тональность и темп или сохраняйте оригинал без изменений. Бесплатно, без регистрации и без загрузки аудио на сервер.</p>
+<section class="panel" aria-label="Конвертация файла">
+<label class="drop" id="drop">
+<strong>♫ Выбрать одну или несколько песен</strong>
+<small>Нажмите или перетащите файлы: WAV, FLAC (в том числе Hi-Res), MP3, M4A, AAC или другой аудиоформат, который читает браузер.</small>
+<input id="file" type="file" multiple accept=".mp3,audio/mpeg,audio/mp3,.wav,.flac,.m4a,.aac,.aif,.aiff,.ogg,.opus,.mp4,audio/*" aria-label="Выбрать аудиофайлы">
+</label>
+<details class="file-fallback"><summary>MP3 не выбирается? Открыть все файлы</summary><p class="option-help">Выберите аудиозапись из приложения «Файлы» без фильтра расширений. Если файл в iCloud, сначала дождитесь его загрузки на устройство.</p><input id="file-any" type="file" multiple aria-label="Выбрать файл без фильтра форматов"></details>
+<div id="fileinfo" class="fileinfo" aria-live="polite">Файл пока не выбран.</div>
+<div id="batch-selection" hidden><p class="option-help">Общие настройки применяются ко всем песням. Файлы обрабатываются по очереди. До 20 файлов за один запуск.</p><ol id="batch-files"></ol></div>
+<fieldset>
+<legend><label for="target-format">В какой формат конвертировать?</label></legend>
+<select id="target-format" class="option-select">
+<option value="same" selected>Как у оригинала</option>
+<option value="mp3">MP3 — компактный файл</option>
+<option value="wav">WAV — без сжатия (PCM)</option>
+<option value="flac">FLAC — сжатие без потерь</option>
+</select>
+<p id="quality-hint" class="option-help" aria-live="polite">Выберите подходящий формат.</p>
+</fieldset>
+<fieldset id="music-controls">
+<legend>Тональность и темп</legend>
+<label for="pitch">Тональность: <output id="pitch-label">0 полутонов</output></label>
+<input id="pitch" type="range" min="-12" max="12" step="1" value="0" style="width:100%;accent-color:#f4d795">
+<p class="option-help">Изменяет высоту звука независимо от темпа.</p>
+<label for="tempo">Скорость: <output id="tempo-label">100%</output></label>
+<input id="tempo" type="range" min="50" max="150" step="1" value="100" style="width:100%;accent-color:#f4d795">
+<p class="option-help">Изменяет скорость без намеренного изменения тональности. Сохранение формант не гарантируется.</p>
+<button id="reset-transform" type="button" class="secondary">Сбросить тональность и темп</button>
+</fieldset>
+<div id="original-wrap" hidden><strong>Оригинал</strong><audio id="original-player" controls preload="metadata" style="width:100%;margin:8px 0"></audio></div>
+<fieldset id="mp3-options">
+<legend>Качество MP3</legend>
+<div class="choices">
+<label><input type="radio" name="bitrate" value="128">128 кбит/с</label>
+<label><input type="radio" name="bitrate" value="192" checked>192 кбит/с</label>
+<label><input type="radio" name="bitrate" value="320">320 кбит/с</label>
+</div>
+</fieldset>
+<fieldset id="wav-options" hidden>
+<legend>Разрядность WAV (PCM)</legend>
+<div class="choices">
+<label><input type="radio" name="wav-bits" value="16" checked>16 бит — стандарт</label>
+<label><input type="radio" name="wav-bits" value="24">24 бита — студийное качество</label>
+</div>
+</fieldset>
+<fieldset id="flac-options" hidden>
+<legend>Разрядность FLAC</legend>
+<div class="choices">
+<label><input type="radio" name="flac-bits" value="16" checked>16 бит</label>
+<label><input type="radio" name="flac-bits" value="24">24 бита</label>
+</div>
+<label for="flac-compression" class="option-help">Степень сжатия FLAC (на качество звука не влияет)</label>
+<select id="flac-compression" class="option-select">
+<option value="0">Быстрое кодирование (уровень 0)</option>
+<option value="5" selected>Сбалансированное (уровень 5)</option>
+<option value="8">Максимальное сжатие (уровень 8)</option>
+</select>
+</fieldset>
+<fieldset id="rate-options" hidden>
+<legend><label for="target-rate">Частота дискретизации WAV / FLAC</label></legend>
+<select id="target-rate" class="option-select">
+<option value="original" selected>Оставить исходную частоту (рекомендуется)</option>
+<option value="44100">44,1 кГц</option>
+<option value="48000">48 кГц</option>
+<option value="96000">96 кГц</option>
+</select>
+<p class="option-help">Увеличение частоты или разрядности не улучшает качество уже сжатой записи.</p>
+</fieldset>
+<div class="actions"><button id="convert" class="primary" type="button" disabled>Конвертировать</button><button id="cancel" class="secondary" type="button" disabled>Отменить</button></div>
+<div class="status" id="status" role="status" aria-live="polite">Ожидание файла.</div>
+<progress id="progress" value="0" max="100" aria-label="Прогресс конвертации" hidden></progress>
+<aside id="converter-track" class="track-card" aria-label="Трек Velar Dream" hidden>
+<p>Пока готовится файл, послушайте трек Velar Dream.</p>
+<a id="converter-track-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><span id="converter-track-title"></span> · Открыть в Spotify</a>
+</aside>
+<div id="batch-results" hidden><strong>Результаты пакетной обработки</strong><p id="batch-summary" role="status" class="option-help"></p><progress id="batch-progress" value="0" max="100" aria-label="Общий прогресс"></progress><div id="batch-output"></div><p class="option-help">Скачивайте готовые файлы по одному. Результаты остаются в браузере до выбора нового набора или изменения настроек.</p></div>
+<div id="result-wrap" hidden><strong>Результат</strong><audio id="result-player" controls preload="metadata" style="width:100%;margin:8px 0"></audio></div>
+<a id="download" class="download" hidden download>Скачать готовый файл</a>
+<aside id="converter-support" class="converter-support" aria-label="Поддержите Velar Dream" hidden>
+<p>Понравился конвертер? Поддержите Velar Dream.</p>
+<div class="converter-support-links" aria-label="Velar Dream на музыкальных площадках">
+<a href="https://open.spotify.com/artist/1PNzGsDcFVuOMBN7Gw12tw" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Spotify</a>
+<a href="https://music.apple.com/fi/artist/ilia-dmitriev/352494080" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Apple Music</a>
+<a href="https://www.youtube.com/@DjVelar" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">YouTube</a>
+<a href="https://vk.ru/artist/6919024079560818233" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">VK Музыка</a>
+<a href="https://music.yandex.ru/artist/7373905" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Яндекс Музыка</a>
+</div>
+<a class="converter-support-site" href="https://velardream.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Каталог Velar Dream</a>
+</aside>
+</section>
+<div class="facts">
+<p><strong>MP3</strong> — маленький размер для повседневного прослушивания и обмена. 128, 192 или 320 кбит/с; кодирование с потерями.</p>
+<p><strong>WAV</strong> — несжатый PCM 16 или 24 бит. Для редактирования и архива; обычно занимает больше места.</p>
+<p><strong>FLAC</strong> — сжатие без потерь, 16 или 24 бит. Подходит для хранения исходного качества, если не уменьшать разрядность и частоту.</p>
+<p><strong>Локальная обработка</strong> — файл остаётся в браузере. Для M4A/AAC и других форматов входное декодирование зависит от устройства. Старый iPad может не справиться с большими файлами. DRM и ссылки на стриминг не поддерживаются.</p>
+</div>
+<footer>Конвертируйте только файлы, на которые у вас есть права. Аудио обрабатывается на устройстве; библиотеки загружаются отдельно, исходные файлы не отправляются в Firebase, на сервер или в сторонние сервисы. MP3 — <a href="https://github.com/zhuker/lamejs">lamejs (LGPL-3.0)</a>, FLAC — <a href="https://github.com/mmig/libflac.js">libflac.js (MIT)</a> и <a href="https://github.com/eshaz/wasm-audio-decoders">FLAC-декодер (MIT)</a>. Преобразование MP3 → FLAC/WAV не восстанавливает потерянное качество. Для изменения высоты и темпа используется SoundTouchJS из студии вокалиста (LGPL-2.1); максимальное качество зависит от записи и настроек. Максимальный исходный файл — 120 МБ, продолжительность — 45 минут. <a href="vendor/NOTICE.html">Лицензии и исходный код библиотек</a>.</footer>
+</main>
+<script src="vendor/lame.min.js" integrity="sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK" crossorigin="anonymous"></script>
+<script src="audio-converter.js?v=222&domain=1"></script>
+</body>
+</html>
