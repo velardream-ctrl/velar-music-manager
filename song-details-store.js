@@ -115,6 +115,45 @@
    conf.detailFlags=flags;conf.detailMode='separate';
    return {content:copy,removed:removed};
  }
+ // Compare exact public and draft snapshots without relying on Firestore map
+ // iteration order. Never use a private draft as the source for this publication.
+ function stable(value){
+   if(Array.isArray(value))return '['+value.map(stable).join(',')+']';
+   if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(function(k){return JSON.stringify(k)+':'+stable(value[k]);}).join(',')+'}';
+   return JSON.stringify(value);
+ }
+ function scopedPublic(content,verifiedPublic,api,date){
+   var copy=JSON.parse(JSON.stringify(content)),listData=list(content,api),flags={},count=0,texts=0,removed=0;
+   var conf=copy.hero&&copy.hero.songStories;
+   if(!conf||!Array.isArray(conf.entries)||!Array.isArray(conf.publicTexts))throw Error('Не найдена прежняя публичная структура историй.');
+   listData.rows.forEach(function(row){
+     var pub=verifiedPublic[row.id];
+     if(!pub||pub.schemaVersion!==1||pub.status!=='published'||pub.canonicalUrl!==row.canonicalUrl||pub.title!==row.title)
+       throw Error('Нет проверенной отдельной публичной страницы: '+row.id);
+     if(pub.description)count++;if(pub.text)texts++;
+     if(pub.description||pub.text)flags[row.id]=(pub.description?1:0)+(pub.text?2:0);
+   });
+   function remove(row,field){
+     var found=exact(listData,row.url,api),doc=found&&verifiedPublic[found.id];
+     if(!doc||field==='story'&&(str(doc.description)!==str(row.description)||str(doc.keywords)!==str(row.keywords))||
+        field==='text'&&(row.approved!==true||str(doc.text)!==str(row.text)))
+       throw Error('Прежняя публичная запись не совпадает с проверенной отдельной: '+(found&&found.id||'неизвестная ссылка'));
+     removed++;
+   }
+   conf.entries.forEach(function(row){remove(row,'story');});
+   conf.publicTexts.forEach(function(row){remove(row,'text');});
+   conf.entries=[];conf.publicTexts=[];conf.detailMode='separate';conf.detailFlags=flags;
+   var c=copy.about&&copy.about.progress&&copy.about.progress.coverage;
+   if(c){c.storiesTotal=listData.rows.length;c.storiesCompleted=count;c.updatedAt=date;}
+   api.normalize(copy); // validate bounds, but DO NOT use normalized result to replace unrelated content.
+   var before=JSON.parse(JSON.stringify(content)),after=JSON.parse(JSON.stringify(copy));
+   delete before.hero.songStories;delete after.hero.songStories;
+   if(c){
+     ['storiesTotal','storiesCompleted','updatedAt'].forEach(function(k){delete before.about.progress.coverage[k];delete after.about.progress.coverage[k];});
+   }
+   if(stable(before)!==stable(after))throw Error('За пределами историй изменился публичный контент.');
+   return {content:copy,stories:count,texts:texts,total:listData.rows.length,removed:removed,flags:flags};
+ }
  function rollbackLegacy(content,backup,api){
    if(!backup||backup.schemaVersion!==1||!backup.draft||!backup.published)throw Error('Резервная копия не найдена.');
    var copy=JSON.parse(JSON.stringify(content));copy.hero.songStories=JSON.parse(JSON.stringify(backup.draft));
@@ -144,5 +183,5 @@
    for(var i=0;i<urls.length;i++)if(aliases[urls[i]])return aliases[urls[i]];
    var result=canonical(keys,api);return result?result.url:'';
  }
- window.VELAR_SONG_DETAIL_STORE={identity:identity,keysFor:keysFor,list:list,manifest:manifest,record:record,legacyPlan:legacyPlan,compactVerified:compactVerified,rollbackLegacy:rollbackLegacy,mergeCandidate:mergeCandidate,publishField:publishField,same:same,exact:exact,configure:configure,primary:primary,isSeparate:function(){return separate;}};
+ window.VELAR_SONG_DETAIL_STORE={identity:identity,keysFor:keysFor,list:list,manifest:manifest,record:record,legacyPlan:legacyPlan,compactVerified:compactVerified,scopedPublic:scopedPublic,stable:stable,rollbackLegacy:rollbackLegacy,mergeCandidate:mergeCandidate,publishField:publishField,same:same,exact:exact,configure:configure,primary:primary,isSeparate:function(){return separate;}};
 }());

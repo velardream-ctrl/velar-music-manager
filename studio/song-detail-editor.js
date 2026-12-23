@@ -3,7 +3,7 @@
 (function(){
  'use strict';
  var D=window.VELAR_SONG_DETAIL_STORE,API=window.VMM_LANDING_SCHEMA;
- function refs(db){return {manifest:db.collection('vmm_song_details_manifest').doc('current'),live:db.collection('vmm_public_pages').doc('landing'),
+ function refs(db){return {manifest:db.collection('vmm_song_details_manifest').doc('current'),live:db.collection('vmm_public_pages').doc('landing'),landingDraft:db.collection('vmm_public_drafts').doc('landing'),
    draft:function(id){return db.collection('vmm_song_detail_drafts').doc(id);},pub:function(id){return db.collection('vmm_song_details').doc(id);},
    backup:function(rev){return db.collection('vmm_song_detail_migration_backups').doc('landing-'+rev);}};}
  function stamped(record,stamp){var r=Object.assign({},record);r.updatedAt=stamp();return r;}
@@ -18,6 +18,59 @@
  function readRows(db){return Promise.all(['vmm_song_detail_drafts','vmm_song_details'].map(function(name){
    return db.collection(name).limit(1201).get({source:'server'}).then(function(s){if(s.size>1200)throw Error('Слишком много отдельных песен.');var out={};s.forEach(function(doc){out[doc.id]=doc.data();});return out;});
  }));}
+ function readPublicRows(db){return db.collection('vmm_song_details').limit(1201).get({source:'server'}).then(function(s){
+   if(s.size>1200)throw Error('Слишком много отдельных песен.');var out={};s.forEach(function(doc){out[doc.id]=doc.data();});return out;
+ });}
+ function scopedPreview(db,date){
+   var r=refs(db);
+   return Promise.all([r.live.get({source:'server'}),r.manifest.get({source:'server'}),r.landingDraft.get({source:'server'}),readPublicRows(db)]).then(function(s){
+     var live=data(s[0]),manifest=data(s[1]),draft=data(s[2]);
+     if(!live||live.status!=='published'||live.schemaVersion!==1||!manifest||manifest.landingRevision!==live.revision)
+       throw Error('Публичная версия и манифест не совпадают.');
+     var expected=D.manifest(live.content,live.revision,API);
+     if(D.stable(expected.urls)!==D.stable(manifest.urls))throw Error('Изменился перечень публичных песен.');
+     var next=D.scopedPublic(live.content,s[3],API,date);
+     return r.backup(live.revision).get({source:'server'}).then(function(b){
+       var backup=data(b),legacy=live.content.hero.songStories;
+       if(next.removed&&(!backup||backup.landingRevision!==live.revision||D.stable(backup.published)!==D.stable(legacy)))
+         throw Error('Нет точного закрытого резерва текущей публичной структуры.');
+       return {revision:live.revision,live:live.content,manifest:manifest.urls,draft:draft,
+         next:next,date:date};
+     });
+   });
+ }
+ function scopedPublish(db,review,account,stamp){
+   // Refresh the public documents and draft separately: fail on any drift
+   // before committing the public-only update. The existing draft is read
+   // for equality proof only; it is never passed to tx.set.
+   return scopedPreview(db,review.date).then(function(fresh){
+     if(fresh.revision!==review.revision||D.stable(fresh.live)!==D.stable(review.live)||
+         D.stable(fresh.manifest)!==D.stable(review.manifest)||
+         D.stable(fresh.next.content)!==D.stable(review.next.content)||
+         D.stable(fresh.draft)!==D.stable(review.draft))
+       throw Error('Данные изменились после проверки. Повторите проверку, ничего не опубликовано.');
+     var r=refs(db);
+     return db.runTransaction(function(tx){
+       return Promise.all([tx.get(r.live),tx.get(r.manifest),tx.get(r.landingDraft)]).then(function(s){
+         var live=data(s[0]),manifest=data(s[1]),draft=data(s[2]);
+         if(!live||!manifest||live.revision!==fresh.revision||manifest.landingRevision!==fresh.revision||
+             D.stable(live.content)!==D.stable(fresh.live)||D.stable(manifest.urls)!==D.stable(fresh.manifest)||
+             D.stable(draft)!==D.stable(fresh.draft))throw Error('Публичная версия или черновик изменились в другом окне.');
+         var revision=live.revision+1;
+         tx.set(r.live,{schemaVersion:1,status:'published',revision:revision,content:fresh.next.content,updatedBy:account,updatedAt:stamp()});
+         tx.set(r.manifest,{schemaVersion:1,landingRevision:revision,urls:manifest.urls,updatedAt:stamp()});
+         return revision;
+       });
+     }).then(function(revision){return Promise.all([r.live.get({source:'server'}),r.manifest.get({source:'server'}),r.landingDraft.get({source:'server'})]).then(function(s){
+       var live=data(s[0]),manifest=data(s[1]),draft=data(s[2]);
+       if(!live||!manifest||live.revision!==revision||manifest.landingRevision!==revision||
+          D.stable(live.content)!==D.stable(fresh.next.content)||D.stable(manifest.urls)!==D.stable(fresh.manifest))
+          throw Error('Публикация могла завершиться, но проверка версии не совпала. Не повторяйте без сверки.');
+       if(D.stable(draft)!==D.stable(fresh.draft))throw Error('Публичная версия обновлена, но черновик изменился в другом окне. Не повторяйте.');
+       return {revision:revision,stories:fresh.next.stories,texts:fresh.next.texts,total:fresh.next.total,removed:fresh.next.removed};
+     });});
+   });
+ }
  function migrate(db,live,draft,stamp){
    var r=refs(db),plan=D.legacyPlan(live,draft,API),conflicts=[];
    // A private rollback snapshot, exact source revision; no full private catalog.
@@ -103,7 +156,7 @@
    function button(text,fn){var b=el('button',text);b.type='button';b.onclick=fn;section.appendChild(b);return b;}
    var note=el('p','Отдельные документы песен: истории и полные тексты не занимают место главной страницы. Только опубликованные песни; запись и публикация раздельны.');section.appendChild(note);
    var status=el('p','Сначала проверьте перенос.');status.className='sync-note';section.appendChild(status);
-   var list=el('div'),prepared=null,chosen=[],field='',working=false,saved=false;section.appendChild(list);
+   var list=el('div'),prepared=null,scoped=null,chosen=[],field='',working=false,saved=false;section.appendChild(list);
    function run(start,fn){if(working)return;working=true;status.textContent=start;
      Promise.resolve().then(ctx.authorize).then(fn).catch(function(e){status.textContent='Операция остановлена: '+e.message;}).then(function(){working=false;});}
    function currentPublic(db){return refs(db).live.get({source:'server'}).then(function(s){var live=data(s);if(!live||live.status!=='published')throw Error('Нет опубликованной главной.');return live;});}
@@ -132,6 +185,22 @@
      if(!window.confirm('Убрать из черновика главной только точно проверенные перенесённые описания и тексты? Резерв и отдельные документы останутся.'))return;
      var r=D.compactVerified(ctx.getData(),prepared.verified.drafts,prepared.verified.published,API);
      ctx.applyCompact(r.content);status.textContent='Из тяжёлого черновика убрано '+r.removed+' точно перенесённых полей. Теперь сохрани черновик и отдельно опубликуй.';
+   });
+   button('Проверить уплотнение только публичной страницы (черновик не трогаем)',function(){
+     run('Проверяем публичную страницу и отдельные документы…',function(a){
+       return scopedPreview(a.db,new Date().toISOString().slice(0,10)).then(function(s){scoped=s;
+         status.textContent='Публичная версия '+s.revision+': '+s.next.stories+' историй, '+s.next.texts+' текстов, '+s.next.total+
+           ' песен. Будет удалено только '+s.next.removed+' точно совпавших прежних полей. Остальные разделы и закрытый черновик без изменений. Ничего не опубликовано.';
+       });
+     });
+   });
+   button('Опубликовать только проверенные истории и отметки (без черновика)',function(){
+     if(!scoped){status.textContent='Сначала проверьте уплотнение публичной страницы.';return;}
+     if(!window.confirm('Обновить только истории, их отметки и счётчик на открытой главной? Существующий черновик и другие разделы останутся без изменений.'))return;
+     run('Обновляем только публичные истории…',function(a){return scopedPublish(a.db,scoped,a.user.uid,ctx.timestamp).then(function(r){
+       scoped=null;status.textContent='Проверена новая публичная версия '+r.revision+': '+r.stories+' историй, '+r.texts+' текстов из '+r.total+
+         ' песен. Старый черновик и другие разделы сохранены. Обновите редактор перед дальнейшими изменениями.';
+     });});
    });
    var rollbackRevision=el('input');rollbackRevision.type='number';rollbackRevision.min='1';rollbackRevision.placeholder='Версия резерва главной';section.appendChild(rollbackRevision);
    button('Восстановить старую структуру из резерва (только черновик)',function(){
@@ -205,5 +274,5 @@
        status.textContent='Отметок обновлено: '+Object.keys(flags).length+'. Сохрани и опубликуй черновик главной при необходимости.';});
    });});
  }
- window.VELAR_SONG_DETAIL_EDITOR={mount:mount,migrate:migrate,stage:stage,publishField:publishField,activeManifest:activeManifest,prepareLanding:prepareLanding};
+ window.VELAR_SONG_DETAIL_EDITOR={mount:mount,migrate:migrate,stage:stage,publishField:publishField,activeManifest:activeManifest,prepareLanding:prepareLanding,scopedPreview:scopedPreview,scopedPublish:scopedPublish};
 }());
