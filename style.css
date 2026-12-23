@@ -2630,3 +2630,6 @@ html.legacy-ipad-crystal [data-many-stages][data-journey-phase] .crystal-journey
 .cms-release-song-detail{position:absolute;inset:0;top:0;right:0;bottom:0;left:0;z-index:1}
 .cms-release-art>.cms-release-player:not(:empty){z-index:2}
 .story-page-cover-link:focus .story-page-cover{outline:2px solid #efce90}
+/* A floated image must have a clickable, measurable anchor box itself. */
+.story-page-cover-link{float:left;display:block;width:72px;height:72px;margin:0 12px 6px 0}
+.story-page-cover-link .story-page-cover{float:none;margin:0}
