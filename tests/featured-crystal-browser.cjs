@@ -196,7 +196,8 @@ delete previous.content.hero.crystalJourney;
   const portfolioUrl='https://studio.velardream.com/';
   const schoolUrl='https://studio.velardream.com/school/';
   const businessUrl='https://websites.velardream.com/';
-  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl].sort());
+  const converterUrl='https://velardream-ctrl.github.io/velardream-preview/mp3-converter/';
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl,converterUrl].sort());
   const business=home.locator('.site-nav > a[href="'+businessUrl+'"]');
   assert.equal((await business.textContent()).trim(),'Для бизнеса');
   assert.equal(await business.getAttribute('href'),businessUrl);
@@ -219,6 +220,14 @@ delete previous.content.hero.crystalJourney;
     await home.setViewportSize({width,height:844});
     assert.ok(await checkBusinessFit(), 'Ordinary business link and brand fit at '+width+'px');
    }
+   await home.setViewportSize({width:390,height:844});
+  }
+  const converter=home.locator('.site-nav a[href="'+converterUrl+'"]');
+  assert.equal((await converter.textContent()).trim(),'Аудиоконвертер');
+  assert.ok(await converter.evaluate(link=>link.previousElementSibling.getAttribute('href')==='/forum/'));
+  if(mobile){
+   await home.setViewportSize({width:768,height:355});
+   assert.equal(await home.locator('.site-nav').evaluate(nav=>getComputedStyle(nav).justifyContent),'center');
    await home.setViewportSize({width:390,height:844});
   }
   assert.equal((await home.locator('.site-nav a[href="'+schoolUrl+'"]').textContent()).trim(),'Школа');
@@ -256,6 +265,9 @@ delete previous.content.hero.crystalJourney;
   await activate(business);
   await home.waitForURL(businessUrl);
   assert.equal(await home.title(),'Business website fixture');
+  await navContext.route(converterUrl,r=>r.fulfill({body:'<title>Audio converter fixture</title><p>Converter opened</p>',contentType:'text/html'}));
+  await home.goto(origin+'/');await activate(converter);await home.waitForURL(converterUrl);
+  assert.equal(await home.title(),'Audio converter fixture');
   await navContext.close();
  }
  console.log('PASS every homepage header link on desktop and phone, direct story link and CMS reordering.');
