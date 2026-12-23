@@ -48,15 +48,29 @@ const multi=clone(live);multi.genres.topics.entries.find(x=>x.slug==='friendship
 D.configure(multi,api);
 assert.equal(D.primary(['https://www.youtube.com/watch?v=abcdefghijk'],api),songs[0].url);
 const docs=new Map([['vmm_public_pages/landing',published]]);
+let denyAt=plan.publicRecords[40].id;
 function snapshot(path){return {exists:docs.has(path),id:path.split('/').pop(),data:()=>clone(docs.get(path))};}
 function ref(path){return {path,get:async()=>snapshot(path)};}
 const db={collection(name){return {doc:id=>ref(name+'/'+id),limit(){return {get:async()=>{const keys=[...docs.keys()].filter(k=>k.startsWith(name+'/'));return {size:keys.length,forEach(fn){keys.forEach(k=>fn(snapshot(k)));}};}};}};},
 async runTransaction(fn){const writes=[];let wrote=false;
  const result=await fn({get:async r=>{assert.equal(wrote,false,'Read before writes');return snapshot(r.path);},set(r,d){wrote=true;writes.push([r.path,clone(d)]);}});
+ const separateWrites=writes.filter(([k])=>/^vmm_song_detail(?:s|_drafts)\//.test(k));
+ assert.ok(separateWrites.length<=2,'Owner detail transaction never exceeds the conservative safe group');
+ if(denyAt&&separateWrites.some(([k])=>k.endsWith('/'+denyAt)))throw Error('Missing or insufficient permissions.');
  writes.forEach(([k,v])=>docs.set(k,v));return result;
 }};
 const stamp=()=>123;
+await assert.rejects(E.migrate(db,published,draft,stamp),new RegExp('Группа 41–42.*'+denyAt+'.*Missing or insufficient permissions'));
+assert.equal([...docs.keys()].filter(k=>k.startsWith('vmm_song_details/')).length,40);
+assert.equal([...docs.keys()].filter(k=>k.startsWith('vmm_song_detail_drafts/')).length,0);
+assert.ok(docs.has('vmm_song_detail_migration_backups/landing-17'));
+assert.equal(docs.get('vmm_public_pages/landing').revision,17);
+assert.equal(docs.get('vmm_public_pages/landing').content.hero.songStories.entries.length,128);
+const protectedBackup=clone(docs.get('vmm_song_detail_migration_backups/landing-17'));
+denyAt=null;
 const migrated=await E.migrate(db,published,draft,stamp);
+assert.deepEqual(docs.get('vmm_song_detail_migration_backups/landing-17'),protectedBackup);
+console.log('PASS synthetic 40-document partial denial: exact group diagnostic, no subsequent writes, unchanged legacy landing, idempotent restart');
 assert.equal(Object.keys(migrated.published).length,236);
 assert.equal(Object.keys(migrated.drafts).length,128);
 assert.equal(docs.get('vmm_song_detail_migration_backups/landing-17').draft.publicTexts[0].text,'OWNER ONLY newer private text');

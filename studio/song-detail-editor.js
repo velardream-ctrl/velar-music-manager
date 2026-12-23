@@ -7,7 +7,13 @@
    draft:function(id){return db.collection('vmm_song_detail_drafts').doc(id);},pub:function(id){return db.collection('vmm_song_details').doc(id);},
    backup:function(rev){return db.collection('vmm_song_detail_migration_backups').doc('landing-'+rev);}};}
  function stamped(record,stamp){var r=Object.assign({},record);r.updatedAt=stamp();return r;}
- function chunks(items,size,work){var p=Promise.resolve();for(var i=0;i<items.length;i+=size)(function(rows){p=p.then(function(){return work(rows);});}(items.slice(i,i+size)));return p;}
+ // Firestore separately limits access calls and evaluated expressions across each transaction.
+ // Keep small groups even when server-side rule caching is unavailable. Never retry a denial.
+ var DETAIL_GROUP_SIZE=2;
+ function chunks(items,size,work){var p=Promise.resolve();for(var i=0;i<items.length;i+=size)(function(rows,offset){p=p.then(function(){return work(rows).catch(function(e){
+   var ids=rows.map(function(x){return x.id||(x.row&&x.row.id)||'unknown';}).join(', ');
+   throw Error('Группа '+(offset+1)+'–'+(offset+rows.length)+' ('+ids+'): '+(e&&e.message||e));
+ });});}(items.slice(i,i+size),i));return p;}
  function data(s){return s&&s.exists?s.data():null;}
  function readRows(db){return Promise.all(['vmm_song_detail_drafts','vmm_song_details'].map(function(name){
    return db.collection(name).limit(1201).get({source:'server'}).then(function(s){if(s.size>1200)throw Error('Слишком много отдельных песен.');var out={};s.forEach(function(doc){out[doc.id]=doc.data();});return out;});
@@ -25,7 +31,7 @@
      // Existing independent documents aren't overwritten; each batch is idempotent.
      var work=plan.publicRecords.map(function(x){return {id:x.id,data:x.data,ref:r.pub(x.id)};})
        .concat(plan.draftRecords.map(function(x){return {id:x.id,data:x.data,ref:r.draft(x.id)};}));
-     return chunks(work,8,function(batch){return db.runTransaction(function(tx){
+     return chunks(work,DETAIL_GROUP_SIZE,function(batch){return db.runTransaction(function(tx){
        return Promise.all(batch.map(function(item){return tx.get(item.ref);})).then(function(s){
          batch.forEach(function(item,i){var old=data(s[i]);if(old){if(!D.same(old,item.data))conflicts.push(item.id);return;}
            tx.set(item.ref,stamped(item.data,stamp));});
@@ -36,7 +42,7 @@
    });
  }
  function stage(db,items,field,overwrite,stamp){
-   var r=refs(db);return chunks(items,8,function(batch){return db.runTransaction(function(tx){
+   var r=refs(db);return chunks(items,DETAIL_GROUP_SIZE,function(batch){return db.runTransaction(function(tx){
      var draftRefs=batch.map(function(x){return r.draft(x.row.id);});
      return Promise.all(draftRefs.map(function(ref){return tx.get(ref);}).concat(batch.map(function(x){return tx.get(r.pub(x.row.id));}))).then(function(s){
        batch.forEach(function(x,i){
@@ -49,7 +55,7 @@
    });});
  }
  function publishField(db,items,field,stamp){
-   var r=refs(db);return chunks(items,8,function(batch){return db.runTransaction(function(tx){
+   var r=refs(db);return chunks(items,DETAIL_GROUP_SIZE,function(batch){return db.runTransaction(function(tx){
      return Promise.all([tx.get(r.manifest),tx.get(r.live)].concat(batch.map(function(x){return tx.get(r.draft(x.row.id));}),batch.map(function(x){return tx.get(r.pub(x.row.id));}))).then(function(s){
        var manifest=data(s[0]),live=data(s[1]);if(!manifest||!live||manifest.landingRevision!==live.revision)throw Error('Манифест не соответствует опубликованной версии.');
        batch.forEach(function(x,i){
