@@ -7,7 +7,7 @@ assert.doesNotMatch(page,/converter-admin-frame/);
 assert.match(code,/if\(id==='converter'&&!authorized\)return/);
 assert.match(code,/window.location.assign\(CONVERTER_URL\)/);
 assert.match(sw,/converter222-center1/);
-assert.match(home,/<a href="\/forum\/">Форум<\/a>\s*<a href="https:\/\/velardream-ctrl.github.io\/velardream-preview\/mp3-converter\/">Аудиоконвертер<\/a>/);
+assert.match(home,/<a href="\/forum\/">Форум<\/a>\s*<a href="\/audio-converter\/">Аудиоконвертер<\/a>/);
 assert.match(home,/orientation:landscape\)\{\.site-header \.site-nav\{justify-content:center/);
 assert.match(page,/<script src="studio\.js\?v=23&statistics=1&catalogStats=1"><\/script>/);
 assert.match(sw,/studio\/studio\.js\?v=23/);

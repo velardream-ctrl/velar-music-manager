@@ -224,7 +224,7 @@ delete previous.content.hero.crystalJourney;
   const portfolioUrl='https://studio.velardream.com/';
   const schoolUrl='https://studio.velardream.com/school/';
   const businessUrl='https://websites.velardream.com/';
-  const converterUrl='https://velardream-ctrl.github.io/velardream-preview/mp3-converter/';
+  const converterUrl='/audio-converter/';
   assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl,converterUrl].sort());
   const business=home.locator('.site-nav > a[href="'+businessUrl+'"]');
   assert.equal((await business.textContent()).trim(),'Для бизнеса');
@@ -304,9 +304,37 @@ delete previous.content.hero.crystalJourney;
   await activate(business);
   await home.waitForURL(businessUrl);
   assert.equal(await home.title(),'Business website fixture');
-  await navContext.route(converterUrl,r=>r.fulfill({body:'<title>Audio converter fixture</title><p>Converter opened</p>',contentType:'text/html'}));
-  await home.goto(origin+'/');await activate(converter);await home.waitForURL(converterUrl);
-  assert.equal(await home.title(),'Audio converter fixture');
+  await home.goto(origin+'/');await activate(converter);await home.waitForURL(origin+converterUrl);
+  assert.match(await home.title(),/Бесплатный аудиоконвертер/);
+  assert.equal(await home.locator('link[rel=canonical]').getAttribute('href'),'https://velardream.com/audio-converter/');
+  assert.equal(await home.locator('a.brand').getAttribute('href'),'/');
+  assert.equal(await home.locator('h1').textContent(),'Аудиоконвертер');
+  assert.equal(await home.locator('script[src^="http"]').count(),0,'All codec runtime scripts are same-domain');
+  assert.equal(await home.locator('#converter-track').isVisible(),false,'Promotion remains optional');
+  assert.ok(await home.evaluate(()=>!!window.lamejs&&typeof window.lamejs.Mp3Encoder==='function'),'Local MP3 library loads');
+  if(!mobile){
+   // Exercise real same-origin codecs from the new public entry point.
+   // Files are synthetic and the optional commercial content is a mock.
+   await home.route('https://studio.velardream.com/api/converter-track',r=>r.fulfill({
+    headers:{'access-control-allow-origin':origin},json:{enabled:false,title:'',spotifyUrl:''}
+   }));
+   const rate=44100,n=rate/2,buffer=Buffer.alloc(44+2*n);
+   buffer.write('RIFF',0);buffer.writeUInt32LE(36+2*n,4);buffer.write('WAVEfmt ',8);
+   buffer.writeUInt32LE(16,16);buffer.writeUInt16LE(1,20);buffer.writeUInt16LE(1,22);
+   buffer.writeUInt32LE(rate,24);buffer.writeUInt32LE(2*rate,28);buffer.writeUInt16LE(2,32);
+   buffer.writeUInt16LE(16,34);buffer.write('data',36);buffer.writeUInt32LE(2*n,40);
+   for(let i=0;i<n;i++)buffer.writeInt16LE(Math.round(6000*Math.sin(2*Math.PI*440*i/rate)),44+2*i);
+   await home.locator('#file').setInputFiles({name:'fixture.wav',mimeType:'audio/wav',buffer});
+   await home.waitForFunction(()=>!document.getElementById('convert').disabled);
+   for(const format of ['mp3','wav','flac']){
+    await home.locator('#target-format').selectOption(format);
+    await home.locator('#convert').click();
+    await home.waitForFunction(name=>document.getElementById('status').textContent.startsWith('Готово: '+name),format.toUpperCase(),{timeout:30000});
+    assert.match(await home.locator('#download').getAttribute('href'),/^blob:/);
+    assert.ok((await home.locator('#download').getAttribute('download')).endsWith('.'+format));
+   }
+   assert.equal(await home.locator('#converter-track').isVisible(),false);
+  }
   await navContext.close();
  }
  console.log('PASS every homepage header link on desktop and phone, direct story link and CMS reordering.');
