@@ -28,6 +28,41 @@
    });
    return found;
  }
+ // Stable links use only canonical, public platform identities (no title guesses).
+ function pageHref(track){
+   var sources=approved(track||{}),pages=window.VELAR_STORY_PAGES||{},known='';
+   sources.some(function(src){
+     var page=pages[src.url];
+     if(page&&/^\/songs\/[a-z0-9-]+\/$/.test(page.href)){known=page.href;return true;}
+     return false;
+   });
+   if(known)return known;
+   var primary=sources.filter(function(src){return src.provider==='spotify';})[0]||sources[0];
+   return primary?'/songs/track/?url='+encodeURIComponent(primary.url):'';
+ }
+ function releasePageHref(item){
+   var api=window.VMM_LANDING_SCHEMA;
+   if(!api||!item||item.visible!==true||item.kind!=='single')return '';
+   var links=item.platformLinks||{},track={};
+   if(item.mediaProvider==='mp3'){
+     var audio=api.releaseMediaUrl(item.mediaUrl,'mp3');
+     return audio?'/songs/track/?url='+encodeURIComponent(audio):'';
+   }
+   var count=0;
+   ['spotify','youtube','appleMusic'].forEach(function(provider){
+     var url=api.songUrl(links[provider]||(item.mediaProvider===provider?item.mediaUrl:''),provider);
+     if(!url)return;
+     var slot=['','alternate','third'][count++];
+     track[slot?slot+'Provider':'provider']=provider;track[slot?slot+'Url':'url']=url;
+   });
+   return pageHref(track);
+ }
+ function pageLink(node,href,title){
+   if(!href)return node;
+   node.href=href;node.title='Открыть страницу песни: '+title;
+   node.setAttribute('aria-label','Открыть страницу песни: '+title);
+   return node;
+ }
  function platformName(p){return p==='spotify'?'Spotify':p==='appleMusic'?'Apple Music':'YouTube';}
  function embed(src){
    if(src.provider==='spotify')return 'https://open.spotify.com/embed/track/'+src.url.split('/').pop();
@@ -353,21 +388,11 @@
      // One artwork box per song, for Spotify OR YouTube. Keep its dimensions
      // when the official player opens; never append a second media card.
      var art=''; // Spotify artwork only; published album/release and video art do not override it.
-     var holder=isCarousel?el('div','public-song-artwork'):view==='rows'?
-       el('span','public-song-row-artwork'):title;
+     var href=pageHref(track);
+     var holder=pageLink(el(href?'a':'span',isCarousel?'public-song-artwork':view==='rows'?
+       'public-song-row-artwork':'public-song-cover-link'),href,track.title);
      var currentCover=art||'',failedCovers={};
-     function clearArtwork(){
-       if(holder!==title){clear(holder);return;}
-       // In row/tiles/covers modes the title also owns the song number and
-       // the click-to-play button. Never erase those when artwork is refreshed.
-       var children=title.children;
-       for(var k=children.length-1;k>=0;k--){
-         var child=children[k],cls=child.className||'';
-         if((' '+cls+' ').indexOf(' public-song-thumbnail ')>=0||
-            cls.indexOf('public-song-thumbnail--empty')>=0)
-           title.removeChild(child);
-       }
-     }
+     function clearArtwork(){clear(holder);}
      function note(){
        var music=el('span','public-song-thumbnail public-song-thumbnail--empty','♫');
        music.setAttribute('aria-hidden','true');
@@ -416,7 +441,7 @@
        placeholder.setAttribute('aria-hidden','true');holder.appendChild(placeholder);
        // External metadata is scheduled after the card is appended.
      }
-     if(isCarousel)title.appendChild(holder);
+     if(view!=='rows')title.appendChild(holder);
      var copy=el('button','public-song-copy public-song-title-button');
      copy.type='button';copy.setAttribute('aria-label','Открыть или закрыть плеер: '+track.title);
      copy.setAttribute('aria-pressed','false');titles[i]=copy;
@@ -622,5 +647,5 @@
    }
  }
  window.VELAR_PUBLIC_SONGS={mount:mount,approved:approved,configure:configure,
-   cancelNavigation:function(){navigation++;},closeActive:function(){if(activeMount)activeMount.close();},requestArtwork:requestArtwork};
+   cancelNavigation:function(){navigation++;},closeActive:function(){if(activeMount)activeMount.close();},requestArtwork:requestArtwork,pageHref:pageHref,releasePageHref:releasePageHref};
 }());

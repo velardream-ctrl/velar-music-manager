@@ -28,7 +28,7 @@ const builder=fs.readFileSync('scripts/build-public-song-pages.mjs','utf8').repl
 vm.runInNewContext(builder,{fs:fake,vm,assert});
 const file=outputs.get('.'+plan.review[0].path+'index.html');
 assert.match(file,/<meta name="description" content="Песня о неожиданном возвращении домой/);
-assert.match(file,/<p class="story">Песня о неожиданном возвращении домой\. &lt; Далее &gt;<\/p>/);
+assert.match(file,/<p id="story-description" class="story">Песня о неожиданном возвращении домой\. &lt; Далее &gt;<\/p>/);
 assert.match(file,/Темы и настроение:<\/strong> Семья/);
 assert.match(file,/rel="canonical"/);
 assert.doesNotMatch(file,/PRIVATE|id="lyrics"/);

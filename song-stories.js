@@ -24,16 +24,23 @@
  function grouped(rows,key){var counts=Object.create(null);rows.forEach(function(r){r[key].forEach(function(t){counts[t]=(counts[t]||0)+1;});});return counts;}
  function tone(t){return /любов|расстав|имен|ревност/i.test(t)?'rose':/семь|друж|счаст|надеж|празд|верност/i.test(t)?'gold':/космос|природ|груст|путешеств/i.test(t)?'blue':'violet';}
  function addStoryPage(card,title,song){
-   var pages=window.VELAR_STORY_PAGES;
-   if(!pages)return;
+   var pages=window.VELAR_STORY_PAGES||{};
    var page=urls(song).map(function(url){return pages[url];}).filter(Boolean)[0];
-   if(!page)return;
+   var href=window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.pageHref&&window.VELAR_PUBLIC_SONGS.pageHref(song);
+   if(!href&&page)href=page.href;
+   if(!href)return;
    var link=el('a','story-page-link',title.textContent);
-   link.href=page.href;
+   link.href=href;
    title.textContent='';title.appendChild(link);
+   var coverLink=el('a','story-page-cover-link');
+   coverLink.href=href;coverLink.setAttribute('aria-label','Открыть страницу песни: '+song.title);
    var cover=el('img','story-page-cover');
-   cover.src=page.cover;cover.alt='';cover.width=72;cover.height=72;cover.loading='lazy';
-   card.insertBefore(cover,title);return page;
+   cover.src=page&&page.cover||'/assets/velardream-symbol.svg';cover.alt='';cover.width=72;cover.height=72;cover.loading='lazy';
+   coverLink.appendChild(cover);card.insertBefore(coverLink,title);
+   if(!page&&window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.requestArtwork)
+     window.VELAR_PUBLIC_SONGS.requestArtwork(song,function(src){cover.src=src;});
+   return page||{href:href};
+
  }
  function card(r){var a=el('article','story-card'),title=el('h3','',r.song.title),meta=el('p','story-meta',[r.song.artist].concat(r.languages,r.genres).filter(Boolean).join(' · ')),desc=el('p','story-description',r.description||'Краткое описание готовится.');a.appendChild(title);var storyPage=addStoryPage(a,title,r.song);a.appendChild(meta);a.appendChild(desc);
    var chips=el('div','story-cloud');r.topics.forEach(function(t){var b=button(t,function(){topic=t;query='';page=0;opened=true;draw();});b.setAttribute('data-tone',tone(t));chips.appendChild(b);});a.appendChild(chips);
