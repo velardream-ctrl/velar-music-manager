@@ -167,7 +167,7 @@ delete previous.content.hero.crystalJourney;
  assert.equal(await catalog.locator('form').getAttribute('method'),'post');
  await catalogContext.close();
  console.log('PASS public song pages, exact title, name and mood search, mobile layout and preselected commission form.');
- const navRoutes = {'/songs/':/Каталог песен/i,'/forum/':/Созвездия/i,'/contacts/':/Контакты/i};
+ const navRoutes = {'/songs/':/Каталог песен/i,'/forum/':/Созвездия/i,'/contacts/':/^(?:Contact us|Ota yhteyttä|Связаться с нами) — Velar Dream Records$/i};
  const expectedAnchors = ['#artists','#releases','#albums','#playlists','#genres','#languages','#topics','#song-stories','#about'];
  for (const mobile of [false,true]) {
   const navContext=await setup({viewport:mobile?{width:390,height:844}:{width:1280,height:900},hasTouch:mobile});
@@ -195,7 +195,24 @@ delete previous.content.hero.crystalJourney;
   const links=await home.locator('.site-header a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')));
   const portfolioUrl='https://studio.velardream.com/';
   const schoolUrl='https://studio.velardream.com/school/';
-  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl].sort());
+  const businessUrl='https://websites.velardream.com/';
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl].sort());
+  const business=home.locator('.site-nav > a.business-header-link');
+  assert.equal((await business.textContent()).trim(),'Для бизнеса');
+  assert.equal(await business.getAttribute('href'),businessUrl);
+  assert.ok(await business.isVisible());
+  const checkBusinessFit=()=>home.evaluate(()=>{
+   const link=document.querySelector('.site-nav > a.business-header-link');
+   const brand=document.querySelector('.mini-brand');
+   const lr=link.getBoundingClientRect(), br=brand.getBoundingClientRect();
+   return lr.width>0&&lr.height>=44&&lr.left>=0&&lr.right<=innerWidth+1&&br.left>=0&&br.right<=innerWidth+1;
+  });
+  assert.ok(await checkBusinessFit(), 'Business link and brand fit the header');
+  if(mobile){
+   await home.setViewportSize({width:320,height:844});
+   assert.ok(await checkBusinessFit(), 'Business link and brand fit at 320px');
+   await home.setViewportSize({width:390,height:844});
+  }
   assert.equal((await home.locator('.site-nav a[href="'+schoolUrl+'"]').textContent()).trim(),'Школа');
   assert.equal((await home.locator('.site-nav a[href="'+portfolioUrl+'"]').textContent()).trim(),'Реклама и видео');
   for (const hash of expectedAnchors) {
@@ -226,6 +243,11 @@ delete previous.content.hero.crystalJourney;
    window.VMM_PUBLIC_LANDING.render(snapshot.content);
   });
   await visibleHeading('#song-stories');
+  await navContext.route(businessUrl,r=>r.fulfill({body:'<title>Business website fixture</title><p>Business link opened</p>',contentType:'text/html'}));
+  await home.goto(origin+'/');
+  await activate(business);
+  await home.waitForURL(businessUrl);
+  assert.equal(await home.title(),'Business website fixture');
   await navContext.close();
  }
  console.log('PASS every homepage header link on desktop and phone, direct story link and CMS reordering.');
