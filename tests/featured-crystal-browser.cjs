@@ -197,20 +197,28 @@ delete previous.content.hero.crystalJourney;
   const schoolUrl='https://studio.velardream.com/school/';
   const businessUrl='https://websites.velardream.com/';
   assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl].sort());
-  const business=home.locator('.site-nav > a.business-header-link');
+  const business=home.locator('.site-nav > a[href="'+businessUrl+'"]');
   assert.equal((await business.textContent()).trim(),'Для бизнеса');
   assert.equal(await business.getAttribute('href'),businessUrl);
   assert.ok(await business.isVisible());
-  const checkBusinessFit=()=>home.evaluate(()=>{
-   const link=document.querySelector('.site-nav > a.business-header-link');
+  const checkBusinessFit=()=>home.evaluate(({businessUrl,portfolioUrl,schoolUrl})=>{
+   const link=document.querySelector('.site-nav > a[href="'+businessUrl+'"]');
+   const advertising=document.querySelector('.site-nav > a[href="'+portfolioUrl+'"]');
+   const school=document.querySelector('.site-nav > a[href="'+schoolUrl+'"]');
    const brand=document.querySelector('.mini-brand');
    const lr=link.getBoundingClientRect(), br=brand.getBoundingClientRect();
-   return lr.width>0&&lr.height>=44&&lr.left>=0&&lr.right<=innerWidth+1&&br.left>=0&&br.right<=innerWidth+1;
-  });
-  assert.ok(await checkBusinessFit(), 'Business link and brand fit the header');
+   const a=getComputedStyle(advertising), b=getComputedStyle(link);
+   const fields=['fontSize','fontWeight','lineHeight','padding','margin','border','backgroundColor','color','display'];
+   return link.previousElementSibling===advertising&&link.nextElementSibling===school&&
+    fields.every(field=>a[field]===b[field])&&
+    lr.width>0&&lr.height>0&&lr.left>=0&&lr.right<=innerWidth+1&&br.left>=0&&br.right<=innerWidth+1;
+  },{businessUrl,portfolioUrl,schoolUrl});
+  assert.ok(await checkBusinessFit(), 'Ordinary business navigation has the same style, correct order and fits the header');
   if(mobile){
-   await home.setViewportSize({width:320,height:844});
-   assert.ok(await checkBusinessFit(), 'Business link and brand fit at 320px');
+   for(const width of [320,375,390,414]){
+    await home.setViewportSize({width,height:844});
+    assert.ok(await checkBusinessFit(), 'Ordinary business link and brand fit at '+width+'px');
+   }
    await home.setViewportSize({width:390,height:844});
   }
   assert.equal((await home.locator('.site-nav a[href="'+schoolUrl+'"]').textContent()).trim(),'Школа');
