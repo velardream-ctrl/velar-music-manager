@@ -167,7 +167,7 @@ delete previous.content.hero.crystalJourney;
  assert.equal(await catalog.locator('form').getAttribute('method'),'post');
  await catalogContext.close();
  console.log('PASS public song pages, exact title, name and mood search, mobile layout and preselected commission form.');
- const navRoutes = {'/songs/':/Каталог песен/i,'/forum/':/Созвездия/i,'/contacts/':/Контакты/i};
+ const navRoutes = {'/songs/':/Каталог песен/i,'/forum/':/Созвездия/i,'/contacts/':/^(?:Contact us|Ota yhteyttä|Связаться с нами) — Velar Dream Records$/i};
  const expectedAnchors = ['#artists','#releases','#albums','#playlists','#genres','#languages','#topics','#song-stories','#about'];
  for (const mobile of [false,true]) {
   const navContext=await setup({viewport:mobile?{width:390,height:844}:{width:1280,height:900},hasTouch:mobile});
