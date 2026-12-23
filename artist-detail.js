@@ -187,6 +187,7 @@
    if(!window.VMM_LANDING_SCHEMA)return false;
    var safe;
    try{safe=window.VMM_LANDING_SCHEMA.normalize(content);}catch(ignore){return false;}
+   if(window.VELAR_SONG_DETAIL_STORE)window.VELAR_SONG_DETAIL_STORE.configure(safe,window.VMM_LANDING_SCHEMA);
    if(window.VELAR_IMAGE_LOADING&&window.VELAR_IMAGE_LOADING.configure)
      window.VELAR_IMAGE_LOADING.configure(safe.hero.imageLoadingLevel);
    if(window.VMM_ANALYTICS)window.VMM_ANALYTICS.configure(safe.hero.analytics);
@@ -281,7 +282,9 @@
        var headline=make('div','artist-track-headline');
        var artwork=null;
        if(layout!=='compact'){
-         artwork=make('span','artist-track-artwork');
+         var artUrl=window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.pageHref&&window.VELAR_PUBLIC_SONGS.pageHref(artTrack(track));
+         artwork=make(artUrl?'a':'span','artist-track-artwork');
+         if(artUrl){artwork.href=artUrl;artwork.setAttribute('aria-label','Открыть страницу песни: '+track.title);}
          headline.appendChild(artwork);
        }
        headline.appendChild(make('strong','artist-track-name',track.title));

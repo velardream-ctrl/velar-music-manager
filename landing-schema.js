@@ -1151,8 +1151,17 @@
       return {url:url,text:plain(row.text,'Публичный текст',12000,false),approved:true};
     });
     if(JSON.stringify(approved).length>60000)throw new Error('Уменьши общий объём публичных текстов.');
+    var detailFlags=x.detailFlags===undefined?{}:x.detailFlags;
+    if(!detailFlags||typeof detailFlags!=='object'||Array.isArray(detailFlags)||Object.keys(detailFlags).length>1200)
+      throw new Error('Неверные отметки отдельных страниц песен.');
+    var flags={};
+    Object.keys(detailFlags).forEach(function(id){
+      if(!/^(?:spotify_[A-Za-z0-9]{22}|youtube_[A-Za-z0-9_-]{11}|appleMusic_[0-9]{1,20}|mp3_[a-z0-9][a-z0-9_-]{0,119})$/.test(id)||[1,2,3].indexOf(detailFlags[id])<0)
+        throw new Error('Неверная отметка песни.');
+      flags[id]=detailFlags[id];
+    });
     var seen=Object.create(null);
-    return {publicTexts:approved,mode:['showcase','open','off'].indexOf(x.mode)>=0?x.mode:'showcase',entries:rows.map(function(r,i){
+    return {publicTexts:approved,detailFlags:flags,detailMode:x.detailMode==='separate'?'separate':'legacy',mode:['showcase','open','off'].indexOf(x.mode)>=0?x.mode:'showcase',entries:rows.map(function(r,i){
       if(!r||typeof r!=='object')throw new Error('История '+(i+1)+': неверная запись.');
       var url=songUrl(r.url,'spotify')||songUrl(r.url,'youtube')||songUrl(r.url,'appleMusic');
       if(!url||seen[url])throw new Error('История песни: нужна уникальная официальная ссылка.');
@@ -1273,6 +1282,22 @@
     });
     var stories=result.hero.songStories;
     if(stories&&stories.publicTexts)stories.publicTexts=stories.publicTexts.filter(function(row){return eligible[row.url];});
+    if(stories&&stories.detailFlags){
+      // Only compact identifiers of recordings currently in approved public collections.
+      var ids=Object.create(null);
+      Object.keys(eligible).forEach(function(url){
+        var m=/^https:\/\/open\.spotify\.com\/track\/([A-Za-z0-9]{22})$/.exec(url);
+        if(m){ids['spotify_'+m[1]]=true;return;}
+        m=/^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url);
+        if(m){ids['youtube_'+m[1]]=true;return;}
+        if(/^https:\/\/music\.apple\.com\//.test(url)){
+          m=/[?&]i=(\d{1,20})(?:&|$)/.exec(url)||/\/song\/[^?#]+\/(\d{1,20})(?:[?&#]|$)/.exec(url);
+          if(m)ids['appleMusic_'+m[1]]=true;
+        }
+      });
+      var flags={};Object.keys(stories.detailFlags).forEach(function(id){if(ids[id])flags[id]=stories.detailFlags[id];});
+      stories.detailFlags=flags;
+    }
     return result;
   }
   function restorePrivateSelections(published,draft){

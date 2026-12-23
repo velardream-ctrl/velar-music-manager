@@ -4,7 +4,7 @@
 (function(){
  'use strict';
  var mounted=null;
- var data=null,active='',buttons=[],showAll=false,activeMood='',moodButtons=[],moodMounted=null;
+ var data=null,active='',buttons=[],showAll=false,activeMood='',moodButtons=[],moodMounted=null,moodCached='';
  function byId(s){return document.getElementById(s);}
  function el(tag,cls,t){var n=document.createElement(tag);if(cls)n.className=cls;
    if(typeof t==='string')n.textContent=t;return n;}
@@ -76,7 +76,7 @@
    energy:'<path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-6 .2 2-1 3-2 3-1-4-3-7-5-9 0 5-1 6-3 9-1 1-2 3-2 5 0 3 3 5 8 5z"/><path d="M12 22c-2 0-3-1-3-3 0-1 1-3 3-5 2 2 3 4 3 5 0 2-1 3-3 3z"/>'
  };
  function moodConfig(){var api=window.VMM_LANDING_SCHEMA;return data&&data.moods||api&&api.defaultMoods&&api.defaultMoods();}
- function closeMood(){activeMood='';moodMounted=null;var area=byId('public-mood-detail');if(area){clear(area);area.hidden=true;}moodButtons.forEach(function(b){b.element.setAttribute('aria-pressed','false');});}
+ function closeMood(){activeMood='';if(moodMounted&&moodMounted.close)moodMounted.close();var area=byId('public-mood-detail');if(area)area.hidden=true;moodButtons.forEach(function(b){b.element.setAttribute('aria-pressed','false');});}
  function selectMood(id){
    if(window.VMM_PUBLIC_LANDING&&window.VMM_PUBLIC_LANDING.ensureSection)window.VMM_PUBLIC_LANDING.ensureSection('topics');
    var cfg=moodConfig(),api=window.VMM_LANDING_SCHEMA,area=byId('public-mood-detail');
@@ -85,7 +85,12 @@
    // Close an existing thematic player before opening a new selection.
    if(active)select('');closeMood();activeMood=id;
    moodButtons.forEach(function(b){b.element.setAttribute('aria-pressed',String(b.id===id));});
-   area.hidden=false;var head=el('div','topic-detail-heading');
+   area.hidden=false;
+   // Reopening the same mood reuses the already built list, but the closed
+   // player's iframe has been removed. Keep at most one cached mood list.
+   if(moodCached===id)return true;
+   clear(area);moodMounted=null;moodCached=id;
+   var head=el('div','topic-detail-heading');
    head.appendChild(el('span','universe-info-kicker','МУЗЫКА ПО НАСТРОЕНИЮ'));
    head.appendChild(el('h3','',m.label+' музыка'));
    var close=el('button','topic-tag','Свернуть подборку');close.type='button';close.onclick=closeMood;head.appendChild(close);area.appendChild(head);
@@ -111,6 +116,7 @@
    });host.appendChild(el('p','velar-moods-caption','Выбирайте музыку сердцем'));
  }
  function render(value){
+   var previousMood=activeMood;closeMood();moodCached='';moodMounted=null;clear(byId('public-mood-detail'));
    mounted=null;
    var cloud=byId('public-topic-cloud'),orbit=byId('public-topic-orbit');
    if(!cloud||!orbit)return;
@@ -135,20 +141,33 @@
      chip.onclick=function(){select(t.slug);pulse();};
      orbit.appendChild(chip);buttons.push({element:chip,slug:t.slug});
    });
-   available.forEach(function(t){
-     var chip=el('button','topic-tag',t.label);
-     var seen=Object.create(null),count=0;
-     [t].concat(all.filter(function(c){return c.parentSlug===t.slug&&!c.searchOnly;})).forEach(function(g){g.tracks.forEach(function(s){var urls=[s.url,s.alternateUrl,s.thirdUrl].filter(Boolean);if(!urls.some(function(u){return seen[u];}))count++;urls.forEach(function(u){seen[u]=true;});});});
-     chip.style.fontSize=(13+Math.min(10,Math.sqrt(count)*2))+'px';
-     var tones={love:'rose',family:'gold',loyalty:'gold',space:'blue',nature:'blue',journey:'blue',dance:'violet',dreams:'violet',hope:'gold',friendship:'gold',happiness:'gold',humor:'gold',sadness:'blue',separation:'rose',nostalgia:'violet',names:'rose'};
-     chip.setAttribute('data-tone',tones[t.slug]||'violet');
-     chip.setAttribute('title',count+' песен');
-     chip.type='button';chip.setAttribute('aria-pressed','false');
-     chip.setAttribute('aria-label','Подборка: '+t.label);
-     chip.onclick=function(){select(t.slug);pulse();};
-     cloud.appendChild(chip);buttons.push({element:chip,slug:t.slug});
-   });
-   var previousMood=activeMood;select(active);renderMoods();if(previousMood)selectMood(previousMood);
+   // The tag cloud lives inside a native collapsed <details>. Keep the
+   // lightweight orbit available, but do not build/calculate the full cloud
+   // until the visitor expands it. A new snapshot is the only invalidation.
+   var disclosure=cloud.parentNode,cloudBuilt=false;
+   function drawCloud(){
+     if(cloudBuilt)return;
+     cloudBuilt=true;
+     available.forEach(function(t){
+       var chip=el('button','topic-tag',t.label);
+       var seen=Object.create(null),count=0;
+       [t].concat(all.filter(function(c){return c.parentSlug===t.slug&&!c.searchOnly;})).forEach(function(g){g.tracks.forEach(function(s){var urls=[s.url,s.alternateUrl,s.thirdUrl].filter(Boolean);if(!urls.some(function(u){return seen[u];}))count++;urls.forEach(function(u){seen[u]=true;});});});
+       chip.style.fontSize=(13+Math.min(10,Math.sqrt(count)*2))+'px';
+       var tones={love:'rose',family:'gold',loyalty:'gold',space:'blue',nature:'blue',journey:'blue',dance:'violet',dreams:'violet',hope:'gold',friendship:'gold',happiness:'gold',humor:'gold',sadness:'blue',separation:'rose',nostalgia:'violet',names:'rose'};
+       chip.setAttribute('data-tone',tones[t.slug]||'violet');
+       chip.setAttribute('title',count+' песен');
+       chip.type='button';chip.setAttribute('aria-pressed','false');
+       chip.setAttribute('aria-label','Подборка: '+t.label);
+       chip.onclick=function(){select(t.slug);pulse();};
+       cloud.appendChild(chip);buttons.push({element:chip,slug:t.slug});
+     });
+     buttons.forEach(function(b){b.element.setAttribute('aria-pressed',String(b.slug===active));});
+   }
+   if(disclosure&&String(disclosure.tagName).toLowerCase()==='details'){
+     disclosure.ontoggle=function(){if(disclosure.open)drawCloud();};
+     if(disclosure.open)drawCloud();
+   }else drawCloud(); // Retain legacy/custom layouts without a disclosure.
+   select(active);renderMoods();if(previousMood)selectMood(previousMood);
  }
  window.VELAR_TOPICS={render:render,entries:entries,select:select,openFromChat:openFromChat};
  window.VELAR_TOPICS.selectMood=selectMood;

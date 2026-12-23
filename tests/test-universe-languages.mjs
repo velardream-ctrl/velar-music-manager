@@ -129,6 +129,7 @@ assert.equal(elements['universe-title'].textContent,page.genres.universe.heading
 assert.equal(typeof elements['velar-universe-toggle'].onclick,'function');
 elements['velar-universe-toggle'].onclick();
 const stage=elements['velar-universe-stage'];
+const once=stage.children[0];elements['velar-universe-toggle'].onclick();elements['velar-universe-toggle'].onclick();assert.equal(stage.children[0],once,'Second expansion reuses constellation DOM');
 assert.equal(stage.children.length,8,'Seven visible navigation buttons; radio is hidden while disabled; plus official crystal');
 assert.equal(stage.children[0].children[1].src,'assets/velardream-symbol.svg');
 const languageNode=stage.children.filter(function(n){return n.attributes&&n.attributes['aria-label']==='Выбрать созвездие: Миры языков';})[0];
@@ -156,7 +157,7 @@ assert.match(html,/id="languages"/);
 assert.match(html,/src="assets\/velardream-symbol.svg"/);
 assert.match(html,/languages-public\.js\?v=3/);
 assert.match(html,/public-song-ui\.js\?v=26/);
-assert.match(sw,/'\.\/public-song-ui\.js\?v=26&clips=1'/);
+assert.match(sw,/'\.\/public-song-ui\.js\?v=26&clips=1&songPage=1&songDetails=1'/);
 assert.match(css,/\.language-orbit-node\[aria-pressed=true\]/);
 assert.match(css,/\.language-song-play::before/);
 assert.match(sw,/'\.\/languages-public\.js\?v=3'/);

@@ -2621,3 +2621,15 @@ html.legacy-ipad-crystal [data-many-stages][data-journey-phase] .crystal-journey
 /* Official Spotify tracklist appears only after a visitor opens the album. */
 .cms-album-spotify-label{margin:12px 0 8px;color:#e8cb99;font-size:.86rem}
 .cms-album-spotify-embed{display:block;width:100%;height:360px;border:0;border-radius:12px;background:#111b2b;max-width:100%}
+
+/* The cover is a song detail link; existing platform buttons still toggle the inline player. */
+.public-song-artwork[href],.public-song-row-artwork[href],.public-song-cover-link,.cms-release-song-detail{cursor:pointer;text-decoration:none}
+.public-song-entry--covers .public-song-cover-link{flex:0 0 auto;display:inline-flex}
+.public-song-entry--tiles .public-song-cover-link{display:block;width:100%;min-width:0}
+.public-song-cover-link:focus,.public-song-artwork[href]:focus,.public-song-row-artwork[href]:focus,.cms-release-song-detail:focus{outline:2px solid #efce90;outline-offset:-2px}
+.cms-release-song-detail{position:absolute;inset:0;top:0;right:0;bottom:0;left:0;z-index:1}
+.cms-release-art>.cms-release-player:not(:empty){z-index:2}
+.story-page-cover-link:focus .story-page-cover{outline:2px solid #efce90}
+/* A floated image must have a clickable, measurable anchor box itself. */
+.story-page-cover-link{float:left;display:block;width:72px;height:72px;margin:0 12px 6px 0}
+.story-page-cover-link .story-page-cover{float:none;margin:0}

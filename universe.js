@@ -3,7 +3,7 @@
 (function(){
  'use strict';
  var stage=null,details=null,opened=false,buttons=[],beams=[],data=null,crystalCore=null;
- var selected='',initialized=false,orbitStep=0;
+ var selected='',initialized=false,orbitStep=0,dirty=true;
  var allowed={artists:'#artists',releases:'#releases',playlists:'#playlists',
    genres:'#genres',languages:'#languages',topics:'#topics',about:'#about',radio:'#playlists'};
  function el(tag,cls,t){
@@ -81,7 +81,7 @@
  }
  function draw(){
    if(!stage)return;
-   clear(stage);buttons=[];beams=[];
+   dirty=false;clear(stage);buttons=[];beams=[];
    var nodes=visibleNodes(),dense=nodes.length>8;
    stage.className='universe-stage'+(dense?' is-dense':'');
    if(document.createElementNS&&!dense){
@@ -138,7 +138,7 @@
      opened=!opened;panel.className=opened?'universe-panel':'universe-panel hidden';
      toggle.setAttribute('aria-expanded',opened?'true':'false');
      toggle.textContent=opened?'Закрыть вселенную':'Исследовать вселенную';
-     if(opened)draw();else stage.style.transform='';
+     if(opened){if(dirty)draw();}else stage.style.transform='';
    };
    function rotate(direction){
      if(!opened)return;
@@ -165,7 +165,7 @@
    }
  }
  function render(d){
-   data=d||data;init();
+   data=d||data;dirty=true;init();
    var c=config();
    var title=document.getElementById('universe-title'),intro=document.getElementById('universe-intro');
    if(title)title.textContent=c.heading;

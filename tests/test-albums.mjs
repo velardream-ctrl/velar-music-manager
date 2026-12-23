@@ -77,7 +77,7 @@ assert.equal(cfg.albums.entries[0].tracks[0].title,'Северный олень'
  'Public ordering must not mutate the source album track array');
 const row=list.children[1],title=row.children[0];
 assert.match(row.className,/public-song-entry--covers/);
-assert.equal(title.children[1].className.includes('--empty'),true,
+assert.equal(title.children[1].children[0].className.includes('--empty'),true,
  'YouTube-only album track uses local note, never the album or video thumbnail');
 const spotifyRow=list.children[0],primary=spotifyRow.children[2].children[0];
 primary.onclick();
@@ -86,8 +86,11 @@ assert.equal(stopped,1);
 primary.onclick();
 assert.equal(spotifyRow.children[1].children.length,0,'Click second time unloads Spotify embed');
 toggle.onclick();
-assert.equal(card.children[2].children.length,0);
+assert.equal(card.children[2].hidden,true);
+assert.equal(card.children[2].children.length,2,'Closed album retains only built track rows');
 assert.equal(toggle.attributes['aria-expanded'],'false');
+const firstListRow=list.children[0];toggle.onclick();
+assert.equal(list.hidden,false);assert.equal(list.children[0],firstListRow,'Reopening uses existing DOM rows');toggle.onclick();
 assert.ok(!card.className.includes('is-expanded'),'Closing album restores normal clipping');
 window.VELAR_ALBUMS.render({...cfg.albums,view:'list',entries:[official]});
 assert.match(nodes['public-albums-cards'].className,/cms-album-gallery--list/);

@@ -99,7 +99,7 @@
      return panel;
    }
    view=item.homeDisplay||view;
-   if((view==='auto'||view==='rows'||view==='carousel'||view==='classic')&&window.VELAR_PUBLIC_SONGS){
+   if(window.VELAR_PUBLIC_SONGS){
      var carousel=create('div','public-artist-song-list');
      panel.appendChild(carousel);
      // Retain the curator's explicit manual order for an artist's best songs.
@@ -109,7 +109,7 @@
          thirdProvider:t.thirdProvider,thirdUrl:t.thirdUrl};
      });
      window.VELAR_PUBLIC_SONGS.mount(carousel,curated,{
-       prefix:'artist',motion:item.homeDisplayMotion,view:view==='auto'?'auto':view==='carousel'?'carousel':'rows',batch:30,keepOrder:true
+       prefix:'artist',motion:item.homeDisplayMotion,view:view==='classic'?'rows':view, batch:30,keepOrder:true
      });
      return panel;
    }
@@ -714,6 +714,13 @@
    }
    if(item.spotlight!=='none'&&feature)
      art.appendChild(create('span','cms-release-ribbon',isVideo?'ВИДЕОПРЕМЬЕРА':'ИЗБРАННЫЙ РЕЛИЗ'));
+   // Only single releases, not album covers or videos, are song pages.
+   var songPage=window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.releasePageHref&&window.VELAR_PUBLIC_SONGS.releasePageHref(item);
+   if(songPage){
+     var detailLink=create('a','cms-release-song-detail');
+     detailLink.href=songPage;detailLink.setAttribute('aria-label','Открыть страницу песни: '+item.title);
+     detailLink.title='Открыть страницу песни: '+item.title;art.appendChild(detailLink);
+   }
    card.appendChild(art);
    var copy=create('div','cms-release-copy');
    copy.appendChild(create('span','cms-release-type',isVideo?'Видеоклип':item.kind==='album'?'Альбом':'Сингл'));
@@ -1296,16 +1303,26 @@
    // RUN-168: apply exact radius after the halo node is mounted.
    applyRadioVisual(config);
    var cover=create('img','velar-radio-cover');cover.alt='';
+   var caption=null,programmeSrc='';
+   function pauseProgramme(){
+     if(radioTimer!==null){window.clearTimeout(radioTimer);radioTimer=null;}
+   }
+   function updateProgramme(){
+     if(!tracks.length)return;
+     // This cover and caption are invisible in the floating bubble. Do not
+     // fetch thumbnails or run a schedule timer until the bubble is opened.
+     if(host.className.indexOf('velar-radio--bubble')>=0){radioTimer=null;return;}
+     var slot=radioSchedule(tracks,Math.floor(Date.now()/1000));
+     caption.textContent='В эфире · '+slot.track.title;
+     var src='https://i.ytimg.com/vi/'+slot.track.url.split('v=')[1]+'/default.jpg';
+     if(programmeSrc!==src){programmeSrc=src;cover.src=src;}
+     radioTimer=window.setTimeout(updateProgramme,(slot.track.seconds-slot.offset)*1000);
+   }
+   function resumeProgramme(){if(tracks.length&&radioTimer===null)updateProgramme();}
    if(tracks.length){
      toggle.insertBefore(cover,toggle.firstChild);
-     var caption=create('span','velar-radio-caption');toggle.appendChild(caption);
-     function updateProgramme(){
-       var slot=radioSchedule(tracks,Math.floor(Date.now()/1000));
-       caption.textContent='В эфире · '+slot.track.title;
-       cover.src='https://i.ytimg.com/vi/'+slot.track.url.split('v=')[1]+'/default.jpg';
-       radioTimer=window.setTimeout(updateProgramme,(slot.track.seconds-slot.offset)*1000);
-     }
-     updateProgramme();
+     caption=create('span','velar-radio-caption');toggle.appendChild(caption);
+     if(station)resumeProgramme();
    }
    var panel=create('div','velar-radio-panel hidden');panel.id='velar-radio-panel';
    panel.appendChild(create('strong','',config.title+' · музыкальный плейлист'));
@@ -1408,7 +1425,7 @@
        panel.className=hasEmbed(player)?'velar-radio-panel velar-radio-panel--mini':'velar-radio-panel hidden';
        toggle.setAttribute('aria-expanded','false');
        host.className=host.className.replace(/\svelar-radio--chat-open/g,'')+' velar-radio--bubble';
-       radioDrag.sync();
+       pauseProgramme();radioDrag.sync();
        toggle.setAttribute('aria-label','Развернуть VELAR RADIO');
      };
      panel.appendChild(bubble);
@@ -1426,7 +1443,7 @@
      if(radioDrag.ignoreClick())return;
      if(host.className.indexOf('velar-radio--bubble')!==-1){
        host.className=host.className.replace(/\svelar-radio--bubble|\svelar-radio--popup-left|\svelar-radio--popup-above/g,'');
-       radioDrag.sync();
+       resumeProgramme();radioDrag.sync();
        panel.className='velar-radio-panel';
        toggle.setAttribute('aria-expanded','true');
        toggle.setAttribute('aria-label','Свернуть VELAR RADIO');
@@ -1606,6 +1623,7 @@
    if(!window.VMM_LANDING_SCHEMA)return false;
    var value;
    try{value=window.VMM_LANDING_SCHEMA.normalize(content);}catch(e){return false;}
+   if(window.VELAR_SONG_DETAIL_STORE)window.VELAR_SONG_DETAIL_STORE.configure(value,window.VMM_LANDING_SCHEMA);
    if(byId('station-page')){
      var config=value.releases.radio,signature=radioPlaybackSignature(config);
      if(signature!==stationSettings){renderRadio(config);stationSettings=signature;}

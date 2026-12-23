@@ -49,7 +49,7 @@
         var row=item.row,li=document.createElement('li'),link=document.createElement('a');
         var official=row.links.spotify||row.links.youtube||row.links.appleMusic||'';
         if(row.slug&&/^[a-z0-9-]+$/.test(row.slug))link.href='/songs/'+row.slug+'/';
-        else if(/^https:\/\/(?:open\.spotify\.com|www\.youtube\.com|music\.apple\.com)\//.test(official))link.href=official;
+        else if(/^https:\/\/(?:open\.spotify\.com|www\.youtube\.com|music\.apple\.com)\//.test(official))link.href='/songs/track/?url='+encodeURIComponent(official);
         else return;
         link.textContent=row.title;
         li.appendChild(link);
