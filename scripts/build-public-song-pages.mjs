@@ -67,7 +67,7 @@ function write(route, title, description, body, {script=false, story=false, imag
   <link rel="stylesheet" href="/songs/catalog.css?v=5">
   <title>${esc(title)}</title>
   ${script?'<script defer src="/songs/catalog.js?v=2"></script>':''}
-  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1"></script><script defer src="/songs/story-player.js?v=4"></script>':''}
+  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1&songDetails=1"></script><script defer src="/song-details-store.js?v=1"></script><script defer src="/songs/story-player.js?v=5"></script>':''}
 </head>
 <body>
   <a class="skip" href="#content">Перейти к содержанию</a>

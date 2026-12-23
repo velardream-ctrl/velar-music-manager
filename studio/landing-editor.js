@@ -3451,7 +3451,14 @@
    var status=document.createElement('p');status.className='sync-note';box.appendChild(status);
    var opts=[['','Выбрать опубликованную песню']].concat(songs.map(function(s){return [s.url,s.title+' · '+(s.artist||'')];}));
    var editor=document.createElement('div'),pick=selectField(box,'Песня',opts,'',function(v){draw(v);});box.appendChild(editor);
-   function refresh(){status.textContent='Описаний в черновике: '+config.entries.filter(function(r){return !!r.description;}).length+' / песен в публичных подборках: '+songs.length;}
+   function refresh(){
+     var store=window.VELAR_SONG_DETAIL_STORE,flags=config.detailFlags||{},covered=songs.filter(function(s){
+       var old=existing(s);if(old&&old.description)return true;
+       var key=store&&store.identity(store.primary([s.url,s.alternateUrl,s.thirdUrl].filter(Boolean),API),API);
+       return !!(key&&flags[key.id]&1);
+     }).length;
+     status.textContent='Описаний в черновике: '+covered+' / песен в публичных подборках: '+songs.length;
+   }
    function draw(url){clear(editor);var s=songs.filter(function(t){return t.url===url;})[0];if(!s)return;
      var r=existing(s)||{url:s.url,description:'',keywords:''};
      function set(k,v){if(!existing(s))config.entries.push(r);r[k]=v;refresh();}
@@ -3552,6 +3559,16 @@
      refresh();status.textContent+=' · Добавлено '+added+', пропущено '+skipped+'. Проверь названия и версии перед публикацией.';draw(pick.value);updateButtons();
    }));
    storyBatchSettings(box,refresh,function(){draw(pick.value);});
+   if(window.VELAR_SONG_DETAIL_EDITOR){
+     var capturedUid=uid,capturedGeneration=loadGeneration;
+     window.VELAR_SONG_DETAIL_EDITOR.mount(box,{
+       authorize:function(){if(!loaded||busy||uid!==capturedUid||loadGeneration!==capturedGeneration)throw Error('Сессия изменилась.');return authorized();},
+       getData:function(){return clone(data);},readStoryTexts:readStoryTexts,cleanStoryText:cleanStoryText,
+       timestamp:function(){return firebase.firestore.FieldValue.serverTimestamp();},
+       applyCompact:function(next){if(uid!==capturedUid||loadGeneration!==capturedGeneration)throw Error('Сессия изменилась.');data=API.normalize(next);updateButtons();render();},
+       flags:function(flags){if(uid!==capturedUid||loadGeneration!==capturedGeneration)throw Error('Сессия изменилась.');data.hero.songStories.detailFlags=flags;updateButtons();render();}
+     });
+   }
    var advanced=document.createElement('details'),advancedTitle=document.createElement('summary');advancedTitle.textContent='Дополнительно: ручной импорт JSON';advanced.appendChild(advancedTitle);box.appendChild(advanced);
    var paste=field(advanced,'Импорт JSON: массив {url, description, keywords} (официальные ссылки)','',function(){},true);
    // field callback must be callable; paste is temporary, never stored in landing data.
@@ -4062,8 +4079,9 @@
    }).then(function(){
      if(uid!==account)throw new Error('Учётная запись изменилась.');
      liveData=API.publicSnapshot(liveData);
-     var r=refs();
-     return db.runTransaction(function(tx){
+     var r=refs(),detailEditor=window.VELAR_SONG_DETAIL_EDITOR;
+     var activeManifest=detailEditor?detailEditor.activeManifest(db,liveData.hero.songStories.detailFlags):Promise.resolve(null);
+     return activeManifest.then(function(active){return db.runTransaction(function(tx){
        return tx.get(r.draft).then(function(s){
          if(!s.exists||(Number(s.data().revision)||0)!==expectedDraft||
            JSON.stringify(API.normalize(s.data().content))!==JSON.stringify(cleanData))
@@ -4071,12 +4089,15 @@
          return tx.get(r.live).then(function(pub){
            var v=pub.exists?(Number(pub.data().revision)||0):0;
            if(v!==expectedLive)throw new Error('Главная страница уже опубликована из другого окна. Обнови редактор.');
-           tx.set(r.live,{schemaVersion:1,status:'published',revision:v+1,content:liveData,
-             updatedBy:account,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-           return v+1;
+           var prepare=detailEditor?detailEditor.prepareLanding(tx,db,active,liveData,v+1,function(){return firebase.firestore.FieldValue.serverTimestamp();}):Promise.resolve();
+           return prepare.then(function(){
+             tx.set(r.live,{schemaVersion:1,status:'published',revision:v+1,content:liveData,
+               updatedBy:account,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+             return v+1;
+           });
          });
        });
-     });
+     });});
    }).then(function(v){
      published=clone(liveData);publishedRev=v;busy=false;
      // RUN-114: the distribution UI compares the draft with the LAST

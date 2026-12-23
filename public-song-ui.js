@@ -36,9 +36,11 @@
      if(page&&/^\/songs\/[a-z0-9-]+\/$/.test(page.href)){known=page.href;return true;}
      return false;
    });
-   if(known)return known;
+   var store=window.VELAR_SONG_DETAIL_STORE,strict=store&&store.isSeparate&&store.isSeparate();
+   if(known)return known+(strict?'?details=1':'');
    var primary=sources.filter(function(src){return src.provider==='spotify';})[0]||sources[0];
-   return primary?'/songs/track/?url='+encodeURIComponent(primary.url):'';
+   var canonical=store&&store.primary(sources.map(function(src){return src.url;}),window.VMM_LANDING_SCHEMA);
+   return primary?'/songs/track/?url='+encodeURIComponent(canonical||primary.url)+(strict?'&details=1':''):'';
  }
  function releasePageHref(item){
    var api=window.VMM_LANDING_SCHEMA;
@@ -46,7 +48,7 @@
    var links=item.platformLinks||{},track={};
    if(item.mediaProvider==='mp3'){
      var audio=api.releaseMediaUrl(item.mediaUrl,'mp3');
-     return audio?'/songs/track/?url='+encodeURIComponent(audio):'';
+     return audio?'/songs/track/?url='+encodeURIComponent(audio)+(window.VELAR_SONG_DETAIL_STORE&&window.VELAR_SONG_DETAIL_STORE.isSeparate()?'&details=1':''):'';
    }
    var count=0;
    ['spotify','youtube','appleMusic'].forEach(function(provider){

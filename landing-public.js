@@ -1613,6 +1613,7 @@
    if(!window.VMM_LANDING_SCHEMA)return false;
    var value;
    try{value=window.VMM_LANDING_SCHEMA.normalize(content);}catch(e){return false;}
+   if(window.VELAR_SONG_DETAIL_STORE)window.VELAR_SONG_DETAIL_STORE.configure(value,window.VMM_LANDING_SCHEMA);
    if(byId('station-page')){
      var config=value.releases.radio,signature=radioPlaybackSignature(config);
      if(signature!==stationSettings){renderRadio(config);stationSettings=signature;}

@@ -175,6 +175,19 @@ delete previous.content.hero.crystalJourney;
  assert.equal(await catalog.locator('#lyrics[open] > div').textContent(),publishedText);
  assert.ok(await catalog.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
+ const detailRecord={schemaVersion:1,status:'published',provider:'spotify',trackId:'3u4nP80fuKrYdfpM7AipMK',canonicalUrl:recording.url,title:recording.title,artist:recording.artist,
+   links:{spotify:recording.url,youtube:recording.alternateUrl},description:'Отдельная история',keywords:'',text:publishedText,revision:1};
+ let detailReads=0,largeReads=0;
+ const restCount=request=>{if(request.url().includes('/vmm_song_details/'))detailReads++;if(request.url().includes('/vmm_public_pages/landing'))largeReads++;};
+ catalog.on('request',restCount);
+ await catalog.route('https://firestore.googleapis.com/**/vmm_song_details/**',r=>r.fulfill({headers:{'access-control-allow-origin':origin},json:firestoreMap(detailRecord).mapValue}));
+ await catalog.goto(origin+'/songs/track/?url='+encodeURIComponent(recording.url)+'&details=1');
+ await catalog.getByText('Отдельная история',{exact:true}).waitFor();
+ assert.equal(detailReads,1);assert.equal(largeReads,0);
+ await catalog.reload();
+ await catalog.getByText('Отдельная история',{exact:true}).waitFor();
+ assert.equal(detailReads,1,'Short public cache avoids a repeated document request');assert.equal(largeReads,0);
+ catalog.off('request',restCount);
  await catalog.goto(origin+'/custom-songs/');
  await catalog.getByRole('link',{name:'Оставить заявку на песню'}).click();
  await catalog.waitForFunction(()=>document.querySelector('select[name="Тема"]')?.value==='Заказ песни');
