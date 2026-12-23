@@ -73,6 +73,30 @@
     if(!found)return '';
     try{var value=decodeURIComponent(found[1]);if(value.length>600)return '';var safe=official(value);return safe?safe.url:'';}catch(ignore){return '';}
   }
+  function individual(raw,identity,store){
+    var d=parseField({mapValue:{fields:raw&&raw.fields}});
+    if(!d||d.status!=='published'||d.schemaVersion!==1||d.canonicalUrl!==identity.url||d.provider!==identity.provider||d.trackId!==identity.trackId||
+      typeof d.title!=='string'||!d.title.trim()||typeof d.description!=='string'||typeof d.text!=='string'||d.text.length>12000||d.description.length>420||!d.links)return null;
+    var urls=Object.keys(d.links).map(function(p){return d.links[p];});
+    if(!urls.some(function(url){return url===identity.url;})||urls.some(function(url){return !store.identity(url,api);}))return null;
+    return {title:d.title,artist:d.artist,links:urls,description:d.description,lyrics:d.text,lyricsMatched:true,individual:true,allowMp3:identity.provider==='mp3'&&urls.indexOf(identity.url)>=0};
+  }
+  function direct(key,cb){
+    var store=window.VELAR_SONG_DETAIL_STORE,i=store&&store.identity(key,api);
+    if(!i){cb(null);return;}
+    // Only public results; short expiry avoids holding withdrawn lyrics indefinitely.
+    var cacheKey='velar-public-song-v1:'+i.id;
+    try{var cached=JSON.parse(window.sessionStorage.getItem(cacheKey)||'null');
+      if(cached&&cached.until>Date.now()&&cached.until-Date.now()<=60000){
+        var result=individual(cached.raw,i,store);if(result){cb(result);return;}
+      }}catch(ignore){}
+    var url=publicEndpoint.replace('/vmm_public_pages/landing','/vmm_song_details/'+encodeURIComponent(i.id));
+    request(url,function(raw){
+      var row=individual(raw,i,store);
+      if(row)try{window.sessionStorage.setItem(cacheKey,JSON.stringify({until:Date.now()+60000,raw:raw}));}catch(ignore){}
+      cb(row);
+    });
+  }
   function request(url,cb){
     var xhr=new XMLHttpRequest();var ended=false;
     function finish(v){if(ended)return;ended=true;cb(v);}
@@ -151,7 +175,7 @@
     var list=byId('story-links');clear(list);
     rows.forEach(function(src){var li=el('li'),a=el('a','',labels[src.provider]);a.href=src.url;a.rel='noopener noreferrer';a.target='_blank';li.appendChild(a);list.appendChild(li);});
     if(live){
-      if(row.lyricsMatched)setLyrics(row.lyrics,false);
+      if(row.lyricsMatched&&(row.lyrics||!row.individual||!byId('lyrics')))setLyrics(row.lyrics,false);
       else if(!byId('lyrics'))setLyrics(null,false);
     }else if(!byId('lyrics'))setLyrics(null,true);
     return true;
@@ -167,13 +191,13 @@
       if(!info)return;
       var ls;try{ls=JSON.parse(info.getAttribute('data-story-links'));}catch(ignore){return;}
       var safe=sources(ls,false);if(!safe.length)return;
-      key=safe[0].url;
+      var store=window.VELAR_SONG_DETAIL_STORE;key=store&&store.primary(ls,api)||safe[0].url;
       initial={title:byId('story-title').textContent,artist:byId('story-artist').textContent,links:ls,
         description:byId('story-description').textContent,allowMp3:false};
       render(initial,false);
     }
     var completed=false;
-    request(publicEndpoint+'?mask.fieldPaths=status&mask.fieldPaths=schemaVersion&mask.fieldPaths=content',function(raw){
+    function legacy(){request(publicEndpoint+'?mask.fieldPaths=status&mask.fieldPaths=schemaVersion&mask.fieldPaths=content',function(raw){
       var live=snapshot(raw),match=exactPublic(live,key);
       if(match){completed=true;render(match,true);return;}
       if(initial){if(live&&!byId('lyrics'))setLyrics(null,false);return;}
@@ -185,8 +209,14 @@
         if(completed)return;
         var row=catalogTrack(rows,key);if(row)render(row,false);else fail('Не удалось загрузить песню. Попробуйте позже.');
       });
-    });
+    });}
+    var strict=/(?:^|[?&])details=1(?:&|$)/.test(window.location.search);
+    direct(key,function(row){if(row){render(row,true);return;}if(strict){
+      if(initial){if(!byId('lyrics'))setLyrics(null,true);}
+      else fail('Не удалось открыть опубликованную страницу песни. Попробуйте позже.');
+      return;
+    }legacy();});
   }
-  window.VELAR_STORY_DETAIL={official:official,sources:sources,embed:embed,snapshot:snapshot,exactPublic:exactPublic,catalogTrack:catalogTrack,queryKey:queryKey};
+  window.VELAR_STORY_DETAIL={official:official,sources:sources,embed:embed,snapshot:snapshot,exactPublic:exactPublic,catalogTrack:catalogTrack,queryKey:queryKey,individual:individual,direct:direct};
   window.addEventListener('hashchange',revealLyrics);revealLyrics();start();
 }());

@@ -8,6 +8,10 @@
  function official(t,api){return ['spotify','youtube','appleMusic'].map(function(p){return api.songUrl((t.links||{})[p]||'',p);}).filter(Boolean);}
  function overlap(a,b){return a.some(function(u){return b.indexOf(u)>=0;});}
  function existing(s,config){return config.entries.filter(function(r){return links(s).indexOf(r.url)>=0;})[0];}
+ function separateStory(song,config,api){
+   var store=window.VELAR_SONG_DETAIL_STORE,key=store&&store.identity(store.primary(links(song),api),api);
+   return !!(key&&config.detailFlags&&(config.detailFlags[key.id]&1));
+ }
  function matchLyric(l,catalog){
    var matches=catalog.filter(function(c){return key(c.title)===key(l.title)&&str(c.sourceRow)&&str(l.catalogRow)&&str(c.sourceRow)===str(l.catalogRow);});
    if(matches.length===1)return matches[0];if(matches.length)return null;
@@ -19,7 +23,7 @@
    var assigned=Object.create(null);
    lyrics.forEach(function(l){var c=matchLyric(l,catalog);if(c&&words(l.text)){(assigned[c.id]||(assigned[c.id]=[])).push(l);}});
    songs.forEach(function(s){
-     var r=existing(s,config);if(r&&r.description){stats.existing++;if(!includeDescribed)return;}
+     var r=existing(s,config);if(r&&r.description||separateStory(s,config,api)){stats.existing++;if(!includeDescribed)return;}
      var m=catalog.filter(function(c){return overlap(links(s),official(c,api));});
      if(m.length!==1){stats.ambiguous++;return;}var c=m[0];if(c.instrumental===true){stats.instrumental++;return;}
      var records=assigned[c.id]||[];if(!records.length){stats.missing++;return;}
@@ -74,7 +78,7 @@
      var u=api.songUrl(row.url,'spotify')||api.songUrl(row.url,'youtube')||api.songUrl(row.url,'appleMusic');
      var m=songs.filter(function(s){return u&&links(s).indexOf(u)>=0;});
      if(m.length!==1||key(m[0].title)!==key(row.title)||seen[m[0].url]){skipped.push({title:row.title,reason:'Неоднозначная, повторная или изменившаяся запись'});return;}var s=m[0],old=existing(s,config);
-     if(old&&old.description){skipped.push({title:s.title,reason:'Описание уже существует'});return;}
+     if(old&&old.description||separateStory(s,config,api)){skipped.push({title:s.title,reason:'Описание уже существует'});return;}
      seen[s.url]=true;var topics=[],unknown=[];
      (Array.isArray(row.topics)?row.topics:[]).slice(0,8).forEach(function(t){if(typeof t!=='string')return;var found=data.genres.topics.entries.filter(function(g){return g.visible&&!g.searchOnly&&(key(g.label)===key(t)||g.slug===t);});if(found.length===1){if(topics.indexOf(found[0].slug)<0)topics.push(found[0].slug);}else unknown.push(t);});
      out.push({url:s.url,title:s.title,artist:s.artist,description:row.description.trim(),keywords:typeof row.keywords==='string'?row.keywords.trim().slice(0,250):'',topics:topics,unknown:unknown});
@@ -82,8 +86,8 @@
  }
  function apply(rows,data,api,addTopics){
    var copy=JSON.parse(JSON.stringify(data)),songs=api.homepageSongs(copy),config=copy.hero.songStories,added=0,assigned=0;
-   rows.forEach(function(row){var matches=songs.filter(function(s){return links(s).indexOf(row.url)>=0&&key(s.title)===key(row.title);});if(matches.length!==1)return;var s=matches[0],r=existing(s,config);if(!r){r={url:s.url,description:'',keywords:''};config.entries.push(r);}
-     if(!r.description){r.description=row.description;if(!r.keywords)r.keywords=row.keywords;added++;}
+   rows.forEach(function(row){var matches=songs.filter(function(s){return links(s).indexOf(row.url)>=0&&key(s.title)===key(row.title);});if(matches.length!==1)return;var s=matches[0],r=existing(s,config);if(!r&&!separateStory(s,config,api)){r={url:s.url,description:'',keywords:''};config.entries.push(r);}
+     if(r&&!r.description&&!separateStory(s,config,api)){r.description=row.description;if(!r.keywords)r.keywords=row.keywords;added++;}
      if(addTopics)(row.topics||[]).forEach(function(slug){var g=copy.genres.topics.entries.filter(function(t){return t.slug===slug&&t.visible&&!t.searchOnly;})[0];if(!g||g.tracks.some(function(t){return overlap(links(s),links(t))||key(t.title)===key(s.title)&&key(t.artist)===key(s.artist);}))return;g.tracks.push(api.languageTrack(s,g.tracks.length+1));assigned++;});
    });var validated=api.normalize(copy);return {hero:validated.hero.songStories,topics:validated.genres.topics,added:added,assigned:assigned};
  }
@@ -96,9 +100,12 @@
      if(song&&song.instrumental!==true&&/[A-Za-z\u00C0-\u02AF\u0370-\u052F\u0590-\u08FF\u0900-\u1FFF\u3040-\u30FF\u3400-\u9FFF]/.test(text))done[song.id]=true;
    });
    var songs=api.homepageSongs(data),entries=data.hero.songStories.entries||[];
+   var store=window.VELAR_SONG_DETAIL_STORE,flags=data.hero.songStories.detailFlags||{};
+   function described(s){var key=store&&store.identity(store.primary(links(s),api),api);return !!(key&&flags[key.id]&1);}
+
    return {automatic:c.automatic!==false,showTexts:c.showTexts!==false,showStories:c.showStories!==false,
      textTotal:catalog.filter(function(s){return s.instrumental!==true;}).length,textCompleted:Object.keys(done).length,
-     storiesTotal:songs.length,storiesCompleted:songs.filter(function(s){return entries.some(function(r){return str(r.description)&&links(s).indexOf(r.url)>=0;})||(data.releases.cards||[]).some(function(r){return r.visible&&r.kind==='single'&&key(r.title)===key(s.title)&&links(s).indexOf(r.mediaUrl)>=0&&str(r.description);});}).length,
+     storiesTotal:songs.length,storiesCompleted:songs.filter(function(s){return described(s)||entries.some(function(r){return str(r.description)&&links(s).indexOf(r.url)>=0;})||(data.releases.cards||[]).some(function(r){return r.visible&&r.kind==='single'&&key(r.title)===key(s.title)&&links(s).indexOf(r.mediaUrl)>=0&&str(r.description);});}).length,
      updatedAt:new Date().toISOString().slice(0,10)};
  }
  window.VMM_STORY_BATCH={build:build,suggest:suggest,review:review,apply:apply,coverage:coverage};

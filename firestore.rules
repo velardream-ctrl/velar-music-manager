@@ -61,7 +61,12 @@ service cloud.firestore {
         && request.resource.data.content.releases.cards is list
         && request.resource.data.content.releases.cards.size() <= 12
         && request.resource.data.content.genres.tags is list
-        && request.resource.data.content.genres.tags.size() <= 20;
+        && request.resource.data.content.genres.tags.size() <= 20
+        // Once the owner activates the manifest, a landing publication must
+        // update its revision atomically. An older client cannot leave stale
+        // public-song eligibility behind. Avoid a second rule read per song.
+        && (status != 'published' || !exists(songManifestPath())
+          || getAfter(songManifestPath()).data.landingRevision == request.resource.data.revision);
     }
     match /vmm_public_drafts/{pageId} {
       allow get: if pageId == 'landing' && studioAdmin();
@@ -80,6 +85,108 @@ service cloud.firestore {
             && resource.data.schemaVersion == 1));
       allow list, delete: if false;
       allow create, update: if pageId == 'landing' && validLandingWrite('published');
+    }
+    // STAGED song detail storage. Deploy only after comparing production rules
+    // and after integration/emulator tests. Never unlock vmm_lyrics/vmm_catalog.
+    function songManifestPath() {
+      return /databases/$(database)/documents/vmm_song_details_manifest/current;
+    }
+    function songLandingPath() {
+      return /databases/$(database)/documents/vmm_public_pages/landing;
+    }
+    function validSongPlatform(url, provider, trackId) {
+      return url is string && trackId is string
+        && ((provider == 'spotify' && trackId.matches('^[A-Za-z0-9]{22}$')
+              && url == 'https://open.spotify.com/track/' + trackId)
+          || (provider == 'youtube' && trackId.matches('^[A-Za-z0-9_-]{11}$')
+              && url == 'https://www.youtube.com/watch?v=' + trackId)
+          || (provider == 'appleMusic' && trackId.matches('^[0-9]{1,20}$')
+              && (url.matches('^https://music[.]apple[.]com/[A-Za-z-]+/album/[^?#]+[?]([^#]*&)?i=' + trackId + '(&[^#]*)?$')
+                  || url.matches('^https://music[.]apple[.]com/[A-Za-z-]+/song/[^?#]+/' + trackId + '([?&][^#]*)?$')))
+          || (provider == 'mp3' && trackId.matches('^[a-z0-9][a-z0-9_-]{0,119}$')
+              && (url == '/release-audio/' + trackId + '.mp3'
+                   || (trackId.matches('^studio-[0-9a-f]{32}$')
+                      && url == 'https://audio.velardream.com/release-audio/' + trackId + '.mp3'))));
+    }
+    function validSongLinks(links) {
+      return links is map && links.keys().hasOnly(['spotify','youtube','appleMusic','mp3'])
+        && links.size() >= 1
+        && (!('spotify' in links) || (links.spotify is string && links.spotify.matches('^https://open[.]spotify[.]com/track/[A-Za-z0-9]{22}$')))
+        && (!('youtube' in links) || (links.youtube is string && links.youtube.matches('^https://www[.]youtube[.]com/watch[?]v=[A-Za-z0-9_-]{11}$')))
+        && (!('appleMusic' in links) || (links.appleMusic is string && links.appleMusic.size() <= 600
+            && (links.appleMusic.matches('^https://music[.]apple[.]com/[A-Za-z-]+/album/[^?#]+[?]([^#]*&)?i=[0-9]{1,20}(&[^#]*)?$')
+             || links.appleMusic.matches('^https://music[.]apple[.]com/[A-Za-z-]+/song/[^?#]+/[0-9]{1,20}([?&][^#]*)?$'))))
+        && (!('mp3' in links) || (links.mp3 is string
+            && (links.mp3.matches('^/release-audio/[a-z0-9][a-z0-9_-]{0,119}[.]mp3$')
+            || links.mp3.matches('^https://audio[.]velardream[.]com/release-audio/studio-[a-f0-9]{32}[.]mp3$'))));
+    }
+    function validSongDetail(id, status) {
+      let d = request.resource.data;
+      return studioAdmin() && d.keys().hasOnly([
+          'schemaVersion','status','revision','provider','trackId','canonicalUrl','title','artist',
+          'links','description','keywords','text','updatedAt'
+        ]) && d.keys().hasAll([
+          'schemaVersion','status','revision','provider','trackId','canonicalUrl','title','artist',
+          'links','description','keywords','text','updatedAt'
+        ])
+        && d.schemaVersion == 1 && d.status == status
+        && d.revision is int && d.revision == (resource == null ? 1 : resource.data.revision + 1)
+        && d.updatedAt == request.time
+        && d.provider is string && d.trackId is string && id == d.provider + '_' + d.trackId
+        && validSongPlatform(d.canonicalUrl, d.provider, d.trackId)
+        && validSongLinks(d.links) && d.links[d.provider] == d.canonicalUrl
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 110
+        && d.artist is string && d.artist.size() <= 110
+        && d.description is string && d.description.size() <= 420
+        && d.keywords is string && d.keywords.size() <= 250
+        && d.text is string && d.text.size() <= 12000;
+    }
+    function songEligible(id, url) {
+      let m = get(songManifestPath()).data;
+      return m.schemaVersion == 1 && id in m.urls && m.urls[id] == url;
+    }
+    function songEligibleAfter(id, url) {
+      let m = getAfter(songManifestPath()).data;
+      return m.schemaVersion == 1 && id in m.urls && m.urls[id] == url;
+    }
+    match /vmm_song_details_manifest/{manifestId} {
+      // No public catalog enumeration; rules use the approved manifest internally.
+      allow get: if manifestId == 'current' && studioAdmin();
+      allow list, delete: if false;
+      allow create, update: if manifestId == 'current' && studioAdmin()
+        && request.resource.data.keys().hasOnly(['schemaVersion','landingRevision','urls','updatedAt'])
+        && request.resource.data.keys().hasAll(['schemaVersion','landingRevision','urls','updatedAt'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.landingRevision is int
+        && request.resource.data.urls is map && request.resource.data.urls.size() <= 1200
+        && getAfter(songLandingPath()).data.status == 'published'
+        && getAfter(songLandingPath()).data.revision == request.resource.data.landingRevision;
+    }
+    // Exact rollback data, owner-only and immutable.
+    match /vmm_song_detail_migration_backups/{backupId} {
+      allow get, list: if studioAdmin();
+      allow create: if studioAdmin()
+        && request.resource.data.keys().hasOnly(['schemaVersion','landingRevision','published','draft','createdAt'])
+        && request.resource.data.keys().hasAll(['schemaVersion','landingRevision','published','draft','createdAt'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.landingRevision is int && request.resource.data.landingRevision > 0
+        && request.resource.data.published is map && request.resource.data.draft is map
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+    match /vmm_song_detail_drafts/{id} {
+      allow get, list, delete: if studioAdmin();
+      allow create, update: if validSongDetail(id,'draft');
+    }
+    match /vmm_song_details/{id} {
+      allow get: if studioAdmin() || (resource != null
+        && resource.data.schemaVersion == 1 && resource.data.status == 'published'
+        && songEligible(id, resource.data.canonicalUrl));
+      allow list: if studioAdmin();
+      allow create, update: if validSongDetail(id,'published')
+        && songEligibleAfter(id, request.resource.data.canonicalUrl);
+      allow delete: if studioAdmin() && !songEligible(id, resource.data.canonicalUrl);
     }
     function boundedCatalogCount(n) {
       return n is int && n >= 0 && n <= 1000000;
