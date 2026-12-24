@@ -1,7 +1,7 @@
 /* VELAR public shell only. NEVER cache authenticated API responses or personal lyrics here. ES5 compatible. */
 'use strict';
 var CACHE_PREFIX = 'velar-public-shell-';
-var CACHE_NAME = CACHE_PREFIX + 'v106' + '-shared-skins-groups2-owner-skin-song-amethyst-stories-coverage1-moods1' + '-smart201-clips' + '-progress184' + '-analytics186' + '-velar188' + '-tab189' + '-tab189' + '-bubble190-typing191-ai196-gateway199-live202-lab203-usage204-forum-run205-classic-playlist-run206-shared-resonance-run207-responsive-album210-order211-navigation212-order-mood-review1-mp3Statistics1-homeAnchors1-storyPages1-publicLyrics1-showcase-promo1-school1-catalogStats2-converter222-center1-songPage1-songDetails1-closed1-migrationGroup2-scopedPublic1';
+var CACHE_NAME = CACHE_PREFIX + 'v106' + '-shared-skins-groups2-owner-skin-song-amethyst-stories-coverage1-moods1' + '-smart201-clips' + '-progress184' + '-analytics186' + '-velar188' + '-tab189' + '-tab189' + '-bubble190-typing191-ai196-gateway199-live202-lab203-usage204-forum-run205-classic-playlist-run206-shared-resonance-run207-responsive-album210-order211-navigation212-order-mood-review1-mp3Statistics1-homeAnchors1-storyPages1-publicLyrics1-showcase-promo1-school1-catalogStats2-converter222-center1-songPage1-songDetails1-closed1-migrationGroup2-scopedPublic1-pianoNav1';
 /* Only private studio SOURCE FILES are cached. Never cache Firestore, Drive files,
    authenticated responses, user lyrics or audio through this Service Worker. */
 var STUDIO_PREFIX='velar-studio-shell-';

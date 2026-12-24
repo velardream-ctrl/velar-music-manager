@@ -224,29 +224,38 @@ delete previous.content.hero.crystalJourney;
   const portfolioUrl='https://studio.velardream.com/';
   const schoolUrl='https://studio.velardream.com/school/';
   const businessUrl='https://websites.velardream.com/';
+  const pianoUrl='https://piano.velardream.com/';
   const converterUrl='/audio-converter/';
-  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,businessUrl,converterUrl].sort());
+  assert.deepEqual(links.slice().sort(),['#top',...expectedAnchors,...Object.keys(navRoutes),portfolioUrl,schoolUrl,pianoUrl,businessUrl,converterUrl].sort());
   const business=home.locator('.site-nav > a[href="'+businessUrl+'"]');
   assert.equal((await business.textContent()).trim(),'Для бизнеса');
   assert.equal(await business.getAttribute('href'),businessUrl);
   assert.ok(await business.isVisible());
-  const checkBusinessFit=()=>home.evaluate(({businessUrl,portfolioUrl,schoolUrl})=>{
+  const piano=home.locator('.site-nav > a[href="'+pianoUrl+'"]');
+  assert.equal((await piano.textContent()).trim(),'Настройка пианино');
+  assert.ok(await piano.isVisible());
+  const checkBusinessFit=()=>home.evaluate(({businessUrl,portfolioUrl,schoolUrl,pianoUrl})=>{
    const link=document.querySelector('.site-nav > a[href="'+businessUrl+'"]');
    const advertising=document.querySelector('.site-nav > a[href="'+portfolioUrl+'"]');
    const school=document.querySelector('.site-nav > a[href="'+schoolUrl+'"]');
+   const piano=document.querySelector('.site-nav > a[href="'+pianoUrl+'"]');
+   const pr=piano.getBoundingClientRect();
+   const p=getComputedStyle(piano);
    const brand=document.querySelector('.mini-brand');
    const lr=link.getBoundingClientRect(), br=brand.getBoundingClientRect();
    const a=getComputedStyle(advertising), b=getComputedStyle(link);
    const fields=['fontSize','fontWeight','lineHeight','padding','margin','border','backgroundColor','color','display'];
    return link.previousElementSibling===advertising&&link.nextElementSibling===school&&
-    fields.every(field=>a[field]===b[field])&&
+    school.nextElementSibling===piano&&
+    fields.every(field=>a[field]===b[field]&&a[field]===p[field])&&
+    pr.width>0&&pr.height>0&&pr.left>=0&&pr.right<=innerWidth+1&&
     lr.width>0&&lr.height>0&&lr.left>=0&&lr.right<=innerWidth+1&&br.left>=0&&br.right<=innerWidth+1;
-  },{businessUrl,portfolioUrl,schoolUrl});
-  assert.ok(await checkBusinessFit(), 'Ordinary business navigation has the same style, correct order and fits the header');
+  },{businessUrl,portfolioUrl,schoolUrl,pianoUrl});
+  assert.ok(await checkBusinessFit(), 'Ordinary business and piano links have the same style, correct order and fit the header');
   if(mobile){
    for(const width of [320,375,390,414]){
     await home.setViewportSize({width,height:844});
-    assert.ok(await checkBusinessFit(), 'Ordinary business link and brand fit at '+width+'px');
+    assert.ok(await checkBusinessFit(), 'Ordinary business and piano links and brand fit at '+width+'px');
    }
    await home.setViewportSize({width:390,height:844});
   }
