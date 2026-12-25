@@ -67,7 +67,7 @@ function write(route, title, description, body, {script=false, story=false, imag
   <link rel="stylesheet" href="/songs/catalog.css?v=${story?6:5}">
   <title>${esc(title)}</title>
   ${script?'<script defer src="/songs/catalog.js?v=2"></script>':''}
-  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1&songDetails=1"></script><script defer src="/song-details-store.js?v=1"></script><script defer src="/songs/story-player.js?v=6"></script>':''}
+  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1&songDetails=1"></script><script defer src="/song-details-store.js?v=1"></script><script defer src="/songs/story-player.js?v=7"></script>':''}
 </head>
 <body>
   <a class="skip" href="#content">Перейти к содержанию</a>
@@ -141,13 +141,13 @@ for (const row of featured) {
         <h1 id="story-title">${esc(row.title)}</h1>
         <p id="story-artist" class="artist">${esc(row.artist)}</p>
         ${player}
+        <div id="story-links-fallback" aria-label="Прямые ссылки на музыкальные площадки"><h2>Где послушать</h2><ul id="story-links" class="links">${links}</ul></div>
         ${row.tags.length?`<p><strong>Темы и настроение:</strong> ${row.tags.map(esc).join(' · ')}</p>`:''}
       </div>
     </div>
     <h2>История песни</h2>
     <p id="story-description" class="story">${esc(row.description)}</p>
     <div id="story-text-slot">${lyrics?`<details id="lyrics" class="story-lyrics"><summary>Читать текст песни</summary><div>${esc(lyrics.trim())}</div></details>`:'<p class="story-missing">Текста песни пока нет.</p>'}</div>
-    <h2>Где послушать</h2><ul id="story-links" class="links">${links}</ul>
     ${related?`<h2>Похожие подборки</h2><ul class="links">${related}</ul>`:''}
     <p><a href="/songs/">Все песни Velar Dream</a></p>
     `,{story:true,image:hasCover?cover:undefined});
