@@ -64,10 +64,10 @@ function write(route, title, description, body, {script=false, story=false, imag
   <meta property="og:url" content="${site+route}">
   <meta property="og:image" content="${site+image}">
   <link rel="canonical" href="${site+route}">
-  <link rel="stylesheet" href="/songs/catalog.css?v=5">
+  <link rel="stylesheet" href="/songs/catalog.css?v=${story?6:5}">
   <title>${esc(title)}</title>
   ${script?'<script defer src="/songs/catalog.js?v=2"></script>':''}
-  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1&songDetails=1"></script><script defer src="/song-details-store.js?v=1"></script><script defer src="/songs/story-player.js?v=5"></script>':''}
+  ${story?'<script defer src="/landing-schema.js?v=40&publicLyrics=1&songDetails=1"></script><script defer src="/song-details-store.js?v=1"></script><script defer src="/songs/story-player.js?v=6"></script>':''}
 </head>
 <body>
   <a class="skip" href="#content">Перейти к содержанию</a>
@@ -130,7 +130,7 @@ for (const row of featured) {
   const player = `<section id="story-player" aria-label="Плеер песни" hidden>
       <h2>Слушать песню</h2>
       <div id="story-player-controls" class="story-provider-tabs">${spotifyId?`<button type="button" class="story-provider" data-spotify-track="${spotifyId}">Spotify</button>`:''}</div>
-      <div id="story-player-frame"></div><p id="story-player-note" class="story-player-note"></p>
+      <div id="story-player-frame" hidden></div><p id="story-player-note" class="story-player-note" hidden></p>
     </section>`;
 
   write('/songs/'+row.slug+'/',row.title+' — '+row.artist+' | Velar Dream Records',row.description,

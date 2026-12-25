@@ -11,7 +11,8 @@ const sp='https://open.spotify.com/track/0123456789ABCDEFGHIJKL';
 const yt='https://www.youtube.com/watch?v=01234567890';
 const second='https://open.spotify.com/track/ZYXWVUTSRQPONMLKJIHGFE';
 const mp3='https://audio.velardream.com/release-audio/studio-'+'a'.repeat(32)+'.mp3';
-const track={title:'Песня',artist:'Velar',provider:'spotify',url:sp,alternateProvider:'youtube',alternateUrl:yt};
+const apple='https://music.apple.com/fi/album/synthetic/123456789?i=123456790';
+const track={title:'Песня',artist:'Velar',provider:'spotify',url:sp,alternateProvider:'youtube',alternateUrl:yt,thirdProvider:'appleMusic',thirdUrl:apple};
 assert.equal(ui.pageHref(track),'/songs/track/?url='+encodeURIComponent(sp));
 env.window.VELAR_STORY_PAGES={[sp]:{href:'/songs/old/'}};
 assert.equal(ui.pageHref(track),'/songs/old/');
@@ -58,11 +59,15 @@ function exercise(content,key){
  function make(tag='div'){
   return {tagName:tag,children:[],attributes:{},hidden:false,className:'',textContent:'',open:false,
     get firstChild(){return this.children[0]||null;},
-    appendChild(n){this.children.push(n);if(n.id)nodes[n.id]=n;},
-    removeChild(n){this.children.splice(this.children.indexOf(n),1);if(n.id)delete nodes[n.id];},
+    parentNode:null,
+    classList:{toggle(name,on){this[name]=on;}},
+    appendChild(n){if(n.parentNode)n.parentNode.removeChild(n);this.children.push(n);n.parentNode=this;if(n.id)nodes[n.id]=n;},
+    insertBefore(n,b){if(n.parentNode)n.parentNode.removeChild(n);this.children.splice(this.children.indexOf(b),0,n);n.parentNode=this;if(n.id)nodes[n.id]=n;},
+    removeChild(n){this.children.splice(this.children.indexOf(n),1);n.parentNode=null;if(n.id)delete nodes[n.id];},
     getAttribute(k){return this.attributes[k]||null;},setAttribute(k,v){this.attributes[k]=v;},scrollIntoView(){this.scrolled=true;}};
  }
- ['story-content','story-title','story-artist','story-message','story-description','story-links','story-text-slot','story-player','story-player-controls','story-player-frame','story-player-note'].forEach(id=>{nodes[id]=make();});
+ ['story-content','story-title','story-artist','story-message','story-description','story-links','story-text-slot','story-player','story-player-controls','story-player-frame','story-player-note','story-cover','song-hero'].forEach(id=>{nodes[id]=make();nodes[id].id=id;});
+ nodes['song-hero'].appendChild(nodes['story-cover']);nodes['story-player'].appendChild(nodes['story-player-controls']);nodes['story-player'].appendChild(nodes['story-player-frame']);nodes['story-player'].appendChild(nodes['story-player-note']);
  nodes['story-content'].hidden=true;
  const requests=[];
  function XHR(){this.open=(method,url)=>{assert.equal(method,'GET');requests.push(url);};this.send=()=>{this.status=200;this.responseText=JSON.stringify(encode({status:'published',schemaVersion:1,content}).mapValue);this.onload();};}
@@ -74,15 +79,34 @@ function exercise(content,key){
 const normal=exercise(publicData,sp),n=normal.nodes;
 assert.equal(n['story-content'].hidden,false);
 assert.equal(n['story-title'].textContent,'Песня');
-assert.equal(n['story-player-frame'].children[0].src,'https://www.youtube-nocookie.com/embed/01234567890');
+const frame=n['story-player-frame'],cover=n['story-cover'],hero=n['song-hero'];
+assert.equal(frame.children.length,0,'No player without a click');
+assert.equal(frame.hidden,true);assert.equal(n['story-player-note'].hidden,true);assert.equal(cover.hidden,false);
+const controls=n['story-player-controls'].children;assert.equal(controls.length,3);
+assert(controls.every(b=>b.getAttribute('aria-expanded')==='false'&&b.getAttribute('aria-controls')==='story-player-frame'));
+function select(provider){controls.find(b=>b.getAttribute('data-provider')===provider).onclick();}
+select('youtube');
+assert.equal(frame.children[0].src,'https://www.youtube-nocookie.com/embed/01234567890');
+const firstFrame=frame.children[0];assert.equal(frame.parentNode,hero);assert.equal(cover.hidden,true);
+assert.equal(frame.hidden,false);assert.equal(n['story-player-note'].hidden,false);
+assert.equal(controls.filter(b=>b.getAttribute('aria-expanded')==='true').length,1);
 assert.equal(n['lyrics'].children[0].textContent,'Читать текст песни');
 assert.equal(n['lyrics'].children[1].textContent,'Текст опубликован');
-n['story-player-controls'].children[1].onclick();
+select('spotify');assert.equal(firstFrame.parentNode,null,'Switch removes previous iframe');
 assert.match(n['story-player-frame'].children[0].src,/open\.spotify\.com\/embed\/track/);
 assert.match(n['story-player-note'].textContent,/фрагмент/);
+const secondFrame=frame.children[0];select('spotify');assert.equal(secondFrame.parentNode,null);
+assert.equal(frame.children.length,0);assert.equal(frame.hidden,true);assert.equal(cover.hidden,false);
+assert.equal(frame.parentNode,n['story-player']);assert.equal(n['story-player-note'].hidden,true);
+assert(controls.every(b=>b.getAttribute('aria-expanded')==='false'));
+select('appleMusic');assert.match(frame.children[0].src,/embed\.music\.apple\.com/);assert.equal(frame.children.filter(x=>x.tagName==='iframe').length,1);
+select('appleMusic');assert.equal(frame.children.length,0);assert.equal(cover.hidden,false);
+assert.equal(n['story-description'].textContent,'История опубликована');assert.equal(n['story-links'].children.length,3);
 assert.equal(normal.requests.length,1);
 const noText=api.normalize(cfg);noText.hero.songStories.publicTexts=[];
 assert.equal(exercise(api.publicSnapshot(noText),sp).nodes['story-text-slot'].children[0].textContent,'Текста песни пока нет.');
 const invalid=exercise(publicData,'https://drive.google.com/private');
 assert.equal(invalid.requests.length,0);assert.equal(invalid.nodes['story-content'].hidden,true);
-console.log('PASS detail entry point renders, source switch, lyrics expansion markup, absent text and invalid route without network');
+const single=api.normalize(cfg);single.genres.topics.entries.find(x=>x.slug==='friendship').tracks=[{title:'Одна площадка',artist:'Synthetic',provider:'spotify',url:sp}];
+const one=exercise(api.publicSnapshot(single),sp).nodes;assert.equal(one['story-player-controls'].children.length,1);assert.equal(one['story-player-frame'].children.length,0);one['story-player-controls'].children[0].onclick();assert.equal(one['story-player-frame'].children[0].tagName,'iframe');one['story-player-controls'].children[0].onclick();assert.equal(one['story-player-frame'].children.length,0);
+console.log('PASS detail entry point: collapsed start, independent provider toggle, removed iframe, cover restore, one provider, lyrics and links preserved, no network');
