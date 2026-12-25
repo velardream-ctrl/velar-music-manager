@@ -120,14 +120,31 @@
   function player(rows,title){
     var panel=byId('story-player'),controls=byId('story-player-controls'),mount=byId('story-player-frame'),note=byId('story-player-note');
     if(!panel||!controls||!mount||!note)return;
+    var pic=byId('story-cover'),hero=pic&&pic.parentNode;
     var signature=rows.map(function(r){return r.url;}).join('|');
     if(playingKey===signature)return;
     var old=currentSource;playingKey=signature;
-    clear(controls);clear(mount);panel.hidden=!rows.length;if(!rows.length)return;
     var buttons=[];
+    function place(embedded){
+      if(pic)pic.hidden=embedded;
+      if(hero&&hero.classList){
+        hero.classList.toggle('is-provider-open',embedded);
+        if(embedded&&mount.parentNode!==hero){hero.appendChild(mount);}
+        else if(!embedded&&mount.parentNode===hero){panel.insertBefore(mount,note);}
+      }
+    }
+    function clearPlayer(){
+      // A detached iframe cannot keep playing. The existing native audio
+      // option likewise stops, rather than carrying on invisibly.
+      if(mount.firstChild&&typeof mount.firstChild.pause==='function')mount.firstChild.pause();
+      clear(mount);currentSource='';mount.hidden=true;note.hidden=true;note.textContent='';
+      place(false);
+      buttons.forEach(function(btn){btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-pressed','false');});
+    }
+    clearPlayer();clear(controls);panel.hidden=!rows.length;if(!rows.length)return;
     function choose(src){
-      clear(mount);currentSource=src.url;
-      buttons.forEach(function(btn){btn.setAttribute('aria-pressed',String(btn.getAttribute('data-provider')===src.provider));});
+      clearPlayer();currentSource=src.url;
+      buttons.forEach(function(btn){var active=btn.getAttribute('data-provider')===src.provider;btn.setAttribute('aria-expanded',String(active));btn.setAttribute('aria-pressed',String(active));});
       if(src.provider==='mp3'){
         var audio=el('audio','story-audio');audio.controls=true;audio.preload='metadata';audio.src=src.url;mount.appendChild(audio);
         note.textContent='Опубликованная аудиозапись Velar Dream. Нажмите воспроизведение.';
@@ -141,13 +158,27 @@
       }
       var external=el('a','story-player-external','Открыть в '+labels[src.provider]);external.href=src.url;
       external.target='_blank';external.rel='noopener noreferrer';mount.appendChild(external);
+      mount.hidden=false;note.hidden=false;place(src.provider!=='mp3');
     }
     rows.forEach(function(src){
       var button=el('button','story-provider',labels[src.provider]);button.type='button';
-      button.setAttribute('data-provider',src.provider);button.setAttribute('aria-pressed','false');
-      button.onclick=function(){if(src.url!==currentSource)choose(src);};controls.appendChild(button);buttons.push(button);
+      button.setAttribute('data-provider',src.provider);button.setAttribute('aria-controls','story-player-frame');
+      button.setAttribute('aria-expanded','false');button.setAttribute('aria-pressed','false');
+      button.onclick=function(){
+        // Preserve the position of the clicked control where possible when
+        // the large mobile cover is replaced/restored. Never autofocus or
+        // scroll on initial data hydration.
+        var before=typeof button.getBoundingClientRect==='function'?button.getBoundingClientRect().top:null;
+        if(src.url===currentSource)clearPlayer();else choose(src);
+        if(before!==null&&typeof window.scrollBy==='function'){
+          var delta=button.getBoundingClientRect().top-before;if(Math.abs(delta)>2)window.scrollBy(0,delta);
+        }
+      };controls.appendChild(button);buttons.push(button);
     });
-    choose(rows.filter(function(r){return r.url===old;})[0]||rows[0]);
+    // Async public metadata refresh may keep an explicitly selected source.
+    // Initial page load and a withdrawn source always remain collapsed.
+    var selected=rows.filter(function(r){return r.url===old;})[0];
+    if(selected)choose(selected);
   }
   function coverFor(rows,provided){
     var pic=byId('story-cover');if(!pic)return;
