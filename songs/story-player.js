@@ -119,10 +119,10 @@
   var playingKey='',currentSource='';
   function player(rows,title){
     var panel=byId('story-player'),controls=byId('story-player-controls'),mount=byId('story-player-frame'),note=byId('story-player-note');
-    if(!panel||!controls||!mount||!note)return;
+    if(!panel||!controls||!mount||!note)return false;
     var pic=byId('story-cover'),hero=pic&&pic.parentNode;
     var signature=rows.map(function(r){return r.url;}).join('|');
-    if(playingKey===signature)return;
+    if(playingKey===signature)return !panel.hidden&&!!controls.firstChild;
     var old=currentSource;playingKey=signature;
     var buttons=[];
     function place(embedded){
@@ -141,7 +141,7 @@
       place(false);
       buttons.forEach(function(btn){btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-pressed','false');});
     }
-    clearPlayer();clear(controls);panel.hidden=!rows.length;if(!rows.length)return;
+    clearPlayer();clear(controls);panel.hidden=!rows.length;if(!rows.length)return false;
     function choose(src){
       clearPlayer();currentSource=src.url;
       buttons.forEach(function(btn){var active=btn.getAttribute('data-provider')===src.provider;btn.setAttribute('aria-expanded',String(active));btn.setAttribute('aria-pressed',String(active));});
@@ -179,6 +179,7 @@
     // Initial page load and a withdrawn source always remain collapsed.
     var selected=rows.filter(function(r){return r.url===old;})[0];
     if(selected)choose(selected);
+    return !!controls.firstChild;
   }
   function coverFor(rows,provided){
     var pic=byId('story-cover');if(!pic)return;
@@ -202,9 +203,12 @@
     if(details)details.hidden=false;if(message)message.hidden=true;
     document.title=row.title+' — '+(row.artist||'Velar Dream')+' | Velar Dream Records';
     var story=byId('story-description');if(story&&(row.description||!story.textContent.trim()))story.textContent=row.description||'Краткая история песни пока не опубликована.';
-    player(rows,row.title);coverFor(rows,row.cover);
+    var controlsReady=player(rows,row.title);coverFor(rows,row.cover);
     var list=byId('story-links');clear(list);
     rows.forEach(function(src){var li=el('li'),a=el('a','',labels[src.provider]);a.href=src.url;a.rel='noopener noreferrer';a.target='_blank';li.appendChild(a);list.appendChild(li);});
+    // Keep direct links as a no-JS/failed-controls fallback, beside the
+    // main controls rather than repeating them at the bottom of the page.
+    var fallback=byId('story-links-fallback');if(fallback)fallback.hidden=controlsReady===true;
     if(live){
       if(row.lyricsMatched&&(row.lyrics||!row.individual||!byId('lyrics')))setLyrics(row.lyrics,false);
       else if(!byId('lyrics'))setLyrics(null,false);

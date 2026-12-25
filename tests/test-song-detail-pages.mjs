@@ -66,7 +66,7 @@ function exercise(content,key){
     removeChild(n){this.children.splice(this.children.indexOf(n),1);n.parentNode=null;if(n.id)delete nodes[n.id];},
     getAttribute(k){return this.attributes[k]||null;},setAttribute(k,v){this.attributes[k]=v;},scrollIntoView(){this.scrolled=true;}};
  }
- ['story-content','story-title','story-artist','story-message','story-description','story-links','story-text-slot','story-player','story-player-controls','story-player-frame','story-player-note','story-cover','song-hero'].forEach(id=>{nodes[id]=make();nodes[id].id=id;});
+ ['story-content','story-title','story-artist','story-message','story-description','story-links','story-links-fallback','story-text-slot','story-player','story-player-controls','story-player-frame','story-player-note','story-cover','song-hero'].forEach(id=>{nodes[id]=make();nodes[id].id=id;});
  nodes['song-hero'].appendChild(nodes['story-cover']);nodes['story-player'].appendChild(nodes['story-player-controls']);nodes['story-player'].appendChild(nodes['story-player-frame']);nodes['story-player'].appendChild(nodes['story-player-note']);
  nodes['story-content'].hidden=true;
  const requests=[];
@@ -101,7 +101,7 @@ assert.equal(frame.parentNode,n['story-player']);assert.equal(n['story-player-no
 assert(controls.every(b=>b.getAttribute('aria-expanded')==='false'));
 select('appleMusic');assert.match(frame.children[0].src,/embed\.music\.apple\.com/);assert.equal(frame.children.filter(x=>x.tagName==='iframe').length,1);
 select('appleMusic');assert.equal(frame.children.length,0);assert.equal(cover.hidden,false);
-assert.equal(n['story-description'].textContent,'История опубликована');assert.equal(n['story-links'].children.length,3);
+assert.equal(n['story-description'].textContent,'История опубликована');assert.equal(n['story-links'].children.length,3);assert.equal(n['story-links-fallback'].hidden,true);
 assert.equal(normal.requests.length,1);
 const noText=api.normalize(cfg);noText.hero.songStories.publicTexts=[];
 assert.equal(exercise(api.publicSnapshot(noText),sp).nodes['story-text-slot'].children[0].textContent,'Текста песни пока нет.');
