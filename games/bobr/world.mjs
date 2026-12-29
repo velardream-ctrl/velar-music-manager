@@ -1,9 +1,9 @@
 import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=adaptive-orbit-1';
 import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
-import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=adaptive-orbit-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=hop-show-1';
 import {choreography,cameraOrbit,ORBIT_CAMERA} from './show-motion.mjs?v=adaptive-orbit-2';
-import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach} from './party-layout.mjs?v=adaptive-orbit-1';
+import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach,createMusicHops,idleSoloHop} from './party-layout.mjs?v=hop-show-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};
 const mcache=new Map(),gcache=new Map();
@@ -823,6 +823,9 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
  });
  const guestArrivalTimes=guestPaths.map((path,i)=>i*(audience.legacy?.34:.20)+path.length/3.25);
  const idleSoloDirector=createIdleSolo(audience.guests,guestArrivalTimes),guestsSettledAt=Math.max(0,...guestArrivalTimes)+2;
+ const rangerOffset=dancers.length,stageOffset=rangerOffset+audience.rangers.length,heroHopIndex=stageOffset+stageDancers.length,musicHops=createMusicHops(heroHopIndex+1);
+ const stageArrivalTimes=stageGuestPaths.map((path,i)=>i*.75+path.points.slice(1).reduce((n,q,j)=>n+Math.hypot(q.x-path.points[j].x,q.z-path.points[j].z),0)/3.1);
+
  // Private animation-only cue; never enters mixer, record rotation, lighting,
  // camera or the six stage backup dancers. Reuse two neighbour cue objects.
  const soloCue={dancing:true,energy:.5,bpm:96,rate:1,clock:0};
@@ -905,7 +908,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   if(!renderer.isWebGLRenderer||!renderer.shadowMap)return;
   if(party!==shadowParty){shadowParty=party;shadowSettled=false;for(const o of movingShadows)o.castShadow=!party;renderer.shadowMap.autoUpdate=!party;renderer.shadowMap.needsUpdate=true}
   if(party&&settled&&!shadowSettled){shadowSettled=true;renderer.shadowMap.needsUpdate=true}
-  if(contact){contact.visible=party;let n=0;if(party)for(const root of [player.root,...allDancers.map(a=>a.root),...workers.map(w=>w.root)]){if(!root.visible)continue;const onStage=root.position.y>.1;contactMat.setPosition(contactPos.set(root.position.x,onStage?root.position.y+.015:.115,root.position.z));contact.setMatrixAt(n++,contactMat)}contact.count=n;contact.instanceMatrix.needsUpdate=true}
+  if(contact){contact.visible=party;let n=0;if(party)for(const root of [player.root,...allDancers.map(a=>a.root),...workers.map(w=>w.root)]){if(!root.visible)continue;const baseY=root.userData.contactY??root.position.y,onStage=baseY>.1;contactMat.setPosition(contactPos.set(root.position.x,onStage?baseY+.015:.115,root.position.z));contact.setMatrixAt(n++,contactMat)}contact.count=n;contact.instanceMatrix.needsUpdate=true}
  }
  function update(s,t,inputCue=0){
   let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
@@ -925,6 +928,13 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
    silentScene=idleSoloDirector.update(t,t-partyStart);
    if(silentScene){soloCue.clock=Math.max(.001,silentScene.elapsed*2);for(let i=0;i<neighbourCues.length;i++){const r=silentScene.reactions[i],v=neighbourCues[i].waitingReaction;v.amount=r.amount;v.side=r.side}}
   }else idleSoloDirector.reset();
+  const elapsedParty=party?t-partyStart:0,hop=musicHops.update(t,party&&source&&audioHold>0&&!reduced,i=>{
+   if(i<rangerOffset)return elapsedParty>=guestArrivalTimes[i];
+   if(i<stageOffset){const w=workers[i-rangerOffset];return !!(w?.partyRoute?.ok&&w.lastGuard&&!w.lastGuard.moving&&t>=w.partyAt)}
+   if(i<heroHopIndex)return elapsedParty>=stageArrivalTimes[i-stageOffset];
+   return i===heroHopIndex
+  },(cue.bpm||120)*(cue.rate||1),party&&!reduced);
+  const hopFor=(i,height)=>hop.index===i?hop.height*height:0;
   recordDrive+=(Number(audioHold>0)-recordDrive)*(1-Math.exp(-dt/.22));
   stage.records.forEach((disc,i)=>{if(recordDrive>.012&&party&&source)disc.rotation.y+=dt*recordDrive*(i?2.45:2.7)});
   night=party?Math.min(1,night+dt/5.5):Math.max(0,night-dt/2.0);
@@ -936,7 +946,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   for(const id of ['west','east','north','gate'])sectionParts[id].forEach((g,i)=>g.visible=i<built(s,id));bridgeParts.forEach((o,i)=>o.visible=i<built(s,'bridge'));
   stageParts.forEach((part,i)=>part.forEach(o=>o.visible=i<built(s,'stage')));
   const stageReady=isBuilt(s,'stage');stageBatch?.update(stageReady);stage.booth.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.25);stage.beams.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.75);stage.sound.visible=stageReady&&built(s,'speakers')>=Math.ceil(cost('speakers')*.5);}
-  rack.forEach((b,i)=>b.visible=!party&&i<s.stock);player.root.scale.setScalar(party?.76:1);player.root.position.set(party?showStage.x:p.x,party?.43:0,party?showStage.z-.47:p.z);player.root.rotation.y=party?0:p.facing;
+  rack.forEach((b,i)=>b.visible=!party&&i<s.stock);player.root.scale.setScalar(party?.76:1);player.root.position.set(party?showStage.x:p.x,party?.43+hopFor(heroHopIndex,.11):0,party?showStage.z-.47:p.z);player.root.userData.contactY=party?.43:0;player.root.rotation.y=party?0:p.facing;
   animateActor(player,party?'dj':s.action?.kind==='cut'?'cut':p.velocity>.1?(p.velocity>4.5?'run':'walk'):'idle',t,danceCue);
   player.root.visible=party||s.invulnerable<=0||Math.floor(t*11)%4!==2;
   if(s.flight&&seenFlight!==s.flight){seenFlight=s.flight;flightStart=t}
@@ -963,7 +973,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
      if(w.exitRoute?.ok&&q.moving)exitGateBusy=true;
     }else{w.exitRoute=null;q={...patrolPosition(guard,s.time),moving:true}}
    }
-   w.lastGuard=q;w.root.visible=true;w.root.position.set(q.x,0,q.z);w.root.rotation.y=q.facing;
+   w.lastGuard=q;w.root.visible=true;w.root.position.set(q.x,party&&!q.moving&&i<audience.rangers.length?hopFor(rangerOffset+i,.24):0,q.z);w.root.userData.contactY=0;w.root.rotation.y=q.facing;
    w.danger.visible=!party&&patrolActive(s,guard)&&Math.hypot(q.x-p.x,q.z-p.z)<(guard.radius||.92)+2;
    workerMotion(w,q,t,danceCue,party&&!!w.partyRoute?.ok,i);
   });
@@ -972,7 +982,9 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   partyFloor.visible=party;if(!party&&wasParty)allDancers.forEach(a=>a.root.visible=false);if(party)dancers.forEach((a,i)=>{a.root.visible=true;let elapsed=t-partyStart-i*(audience.legacy?.34:.20),finalX=audience.guests[i].x;
    if(elapsed<0){a.root.visible=false;return}
    const enter=guestPaths[i],distance=elapsed*3.25,q=routePose(enter,distance,Math.PI);a.root.position.set(q.x,0,q.z);
+   a.root.userData.contactY=0;
    if(q.moving){a.root.rotation.y=q.facing;animateActor(a,'walk',t,0,i)}else{
+    a.root.position.y=Math.max(hopFor(i,.30),silentScene?.index===i?idleSoloHop(silentScene)*.25:0);
     a.root.rotation.y=Math.PI+Math.atan2((showStage.x-finalX)*.12,2.1)*.35;
     let actorCue=danceCue;
     if(silentScene){if(silentScene.index===i&&silentScene.active)actorCue=soloCue;else if(silentScene.reactions[0].index===i&&silentScene.reactions[0].amount>0)actorCue=neighbourCues[0];else if(silentScene.reactions[1].index===i&&silentScene.reactions[1].amount>0)actorCue=neighbourCues[1]}
@@ -982,7 +994,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
    }
 
   });
-  if(party)stageDancers.forEach((a,i)=>{const elapsed=t-partyStart-i*.75;if(elapsed<0){a.root.visible=false;return}a.root.visible=true;const path=stageGuestPaths[i],distance=elapsed*3.1,q=routePose(path,distance,0),lift=clip((distance-path.liftStart)/1.0,0,1);a.root.position.set(q.x,audience.design.top*lift,q.z);a.root.rotation.y=q.moving?q.facing:0;animateActor(a,q.moving?'walk':'dance',t,q.moving?0:danceCue,i+120)});
+  if(party)stageDancers.forEach((a,i)=>{const elapsed=t-partyStart-i*.75;if(elapsed<0){a.root.visible=false;return}a.root.visible=true;const path=stageGuestPaths[i],distance=elapsed*3.1,q=routePose(path,distance,0),lift=clip((distance-path.liftStart)/1.0,0,1);const deckY=audience.design.top*lift;a.root.position.set(q.x,deckY+(q.moving?0:hopFor(stageOffset+i,.20)),q.z);a.root.userData.contactY=deckY;a.root.rotation.y=q.moving?q.facing:0;animateActor(a,q.moving?'walk':'dance',t,q.moving?0:danceCue,i+120)});
   const motion=sweep(t,cue,party),speakerPhase=chaseSpeaker(cue,dt,party);
   if(party)for(const screen of stage.screens)screen.draw(motion.phase,Math.min(1,cue.energy||0),motion.active,t);
 

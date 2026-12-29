@@ -1,6 +1,6 @@
 import {installGuestSession} from './guest-session.mjs?v=adaptive-orbit-1';
 import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=adaptive-orbit-1';
-import {makeWorld,T} from './world.mjs?v=adaptive-orbit-2';
+import {makeWorld,T} from './world.mjs?v=hop-show-1';
 import {planRoute,routeInput} from './navigation.mjs?v=adaptive-orbit-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';

@@ -168,6 +168,31 @@ export function createIdleSolo(seats,arrivalTimes){
  return {update,reset}
 }
 
+// A smooth, bounded in-place hop. Starts and ends at ground level with
+// zero vertical velocity; the actor never changes floor cell.
+export function jumpArc(elapsed,duration=.55){const q=elapsed/duration;return q>0&&q<1?Math.sin(Math.PI*q)**2:0}
+export function idleSoloHop(event){if(!event||!event.active)return 0;return Math.max(jumpArc(event.elapsed-.35,.55),jumpArc(event.elapsed-1.40,.55))}
+// Beat-paced but deliberately asynchronous: one eligible dancer per slot,
+// a coprime traversal visits each participant without repeats. This is
+// purely an animation instruction, never a fake audio/light signal.
+export function createMusicHops(count){
+ const n=Math.max(0,Math.floor(count)),gcd=(a,b)=>{while(b){let r=a%b;a=b;b=r}return a};
+ let stride=Math.max(1,Math.floor(n/2));while(n>1&&gcd(stride,n)!==1)stride++;
+ const view={index:-1,height:0},none=()=>{view.index=-1;view.height=0;return view};let cursor=0,last=null,nextAt=null,start=0,duration=.55,active=-1;
+ function reset(){active=-1;nextAt=null;last=null;return none()}
+ function update(t,enabled,ready,bpm=120,allowLanding=true){
+  if(!Number.isFinite(t)||!allowLanding){return reset()}
+  if(last!==null&&(t<last||t-last>1)){reset()}last=t;
+  if(active>=0){const elapsed=t-start;if(elapsed<duration&&elapsed>=0){view.index=active;view.height=jumpArc(elapsed,duration);return view}active=-1}
+  if(!enabled){nextAt=null;return none()}
+  if(nextAt===null)nextAt=t+.65;if(t+1e-8<nextAt||!n)return none();
+  let selected=-1;for(let j=0;j<n;j++){let i=cursor;cursor=(cursor+stride)%n;if(ready(i)){selected=i;break}}
+  if(selected<0){nextAt=t+.2;return none()}
+  const secondsPerBeat=60/clamp(Number(bpm)||120,60,200);start=t;duration=clamp(secondsPerBeat*1.12,.43,.70);active=selected;nextAt=t+clamp(secondsPerBeat*2,.90,1.55);view.index=active;view.height=0;return view
+ }
+ return {update,reset}
+}
+
 // River flows left-to-right along its actual horizontal channel, independent
 // of any music. Fade streaks before wrap and under the bridge so they never
 // appear on the planks or jump across the map edge.
