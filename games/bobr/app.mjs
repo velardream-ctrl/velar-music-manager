@@ -1,7 +1,7 @@
-import {installGuestSession} from './guest-session.mjs?v=russia-pilot-1';
-import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert} from './game.mjs?v=guard-smooth-1';
-import {makeWorld,T} from './world.mjs?v=guard-smooth-1';
-import {planRoute,routeInput} from './navigation.mjs?v=guard-smooth-1';
+import {installGuestSession} from './guest-session.mjs?v=concert-growth-1';
+import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=concert-growth-1';
+import {makeWorld,T} from './world.mjs?v=concert-growth-1';
+import {planRoute,routeInput} from './navigation.mjs?v=concert-growth-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';
 import {createNatureAmbience,loadNaturePrefs,saveNaturePrefs} from './nature.mjs?v=russia-pilot-1';
@@ -69,11 +69,11 @@ buildWorld();
 let lastGuestSave=null;
 window.addEventListener('storage',e=>{if(e.key===key||e.key===null)lastGuestSave=null});
 function guestSave(){try{const raw=serialise(s);if(raw!==lastGuestSave){localStorage.setItem(key,raw);lastGuestSave=raw}const status=$('saveStatus');if(status.textContent!=='Прогресс сохранён на устройстве')status.textContent='Прогресс сохранён на устройстве'}catch{lastGuestSave=null;$('saveStatus').textContent='Сохранение недоступно'}}
-const cloud=installGuestSession({get:()=>s,set:n=>{let changed=s.level!==n.level;s=n;clear();cues.reset();if(changed)buildWorld();dirty=true;previous='';ui()},guestSave,status:$('saveStatus')});
+const cloud=installGuestSession({get:()=>s,set:n=>{let changed=s.level!==n.level||n.time<s.time||lifeDepleted(s)&&!lifeDepleted(n);s=n;clear();cues.reset();if(changed)buildWorld();dirty=true;previous='';ui()},guestSave,status:$('saveStatus')});
 function save(force=false){void cloud.save(force)}
 // Do not prevent native link navigation; flush the current guest/cloud state first.
 $('gamesHome').addEventListener('click',()=>{clear();save(true)});
-function action(){if(!hasWorld||s.done||!cloud.canStep())return;recoverAudio();if(interact(s))gameSounds.play('chew');dirty=true}
+function action(){if(!hasWorld||s.done||lifeDepleted(s)||!cloud.canStep())return;recoverAudio();if(interact(s))gameSounds.play('chew');dirty=true}
 window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLButtonElement||/^(A|SELECT|TEXTAREA|SUMMARY)$/.test(e.target?.tagName||'')||e.target?.isContentEditable)return;if(moveNames[e.code]||e.code==='Space'){if(!e.repeat)recoverAudio();e.preventDefault();if(e.code==='Space'){if(!e.repeat)action()}else {cancelRoute();keys.add(moveNames[e.code])}}if(e.code==='ShiftLeft'||e.code==='ShiftRight')running=true});
 window.addEventListener('keyup',e=>{if(moveNames[e.code])keys.delete(moveNames[e.code]);if(e.code==='ShiftLeft'||e.code==='ShiftRight')running=false});
 // Floating analogue joystick, in camera/screen coordinates, with touch fallback
@@ -113,7 +113,7 @@ window.addEventListener('popstate',()=>{cinemaHistory=false;if(cinema)festivalVi
 
 function paintCamera(){const b=$('partyCamera');if(b){let a=!!world?.autoOrbit;b.textContent=a?'🎥 Авто-камера':'🎥 Ручная камера';b.setAttribute('aria-pressed',String(a));b.title=a?'Нажми для ручного обзора.':'Нажми для автоматического кругового обзора.';cinemaCamera.setAttribute('aria-pressed',String(a));cinemaCamera.title=b.title;cinemaCamera.setAttribute('aria-label',b.textContent);cinemaCamera.textContent=a?'🎥 Авто':'🎥 Ручная'}}
 $('partyCamera')?.addEventListener('click',()=>{if(s.done&&world){world.setOrbit(!world.autoOrbit);paintCamera()}});
-function startDrag(x,y,id){if(!hasWorld||drag||!cloud.canStep())return false;
+function startDrag(x,y,id){if(!hasWorld||drag||lifeDepleted(s)||!cloud.canStep())return false;
  if(s.done){drag={id,x,y,orbit:true};world.setOrbit(false);paintCamera();return true}recoverAudio();
  const rect=viewport.getBoundingClientRect();drag={id,x,y,dx:0,dz:0,moved:false,started:Date.now()};joy.style.left=(x-rect.left)+'px';joy.style.top=(y-rect.top)+'px';joy.hidden=false;knob.style.transform='translate(0px,0px)';dragArrow.hidden=true;return true
 }
@@ -123,7 +123,7 @@ function moveDrag(x,y,id){if(!drag||drag.id!==id)return;if(drag.orbit){world?.or
  drag.dx=ux*v;drag.dz=uy*v;knob.style.transform='translate('+ux*radius+'px,'+uy*radius+'px)';dragArrow.hidden=false;dragArrow.style.transform='translate(-50%,-50%) rotate('+Math.atan2(dx,-dy)*180/Math.PI+'deg)'
 }
 function cancelRoute(){if(route&&s.notice==='Иду к выбранной цели.')s.notice='Выбери новую цель.';route=null;world?.showRoute(null)}
-function chooseTarget(x,y){if(!world||!cloud.canStep()||s.done)return;cancelRoute();const pick=world.pickTarget(x,y,s);if(!pick)return;route=planRoute(s,pick);if(route){world.showRoute(route);s.notice='Иду к выбранной цели.'}else s.notice='Сюда пока не пройти. Выбери доступную точку.';dirty=true}
+function chooseTarget(x,y){if(!world||!cloud.canStep()||s.done||lifeDepleted(s))return;cancelRoute();const pick=world.pickTarget(x,y,s);if(!pick)return;route=planRoute(s,pick);if(route){world.showRoute(route);s.notice='Иду к выбранной цели.'}else s.notice='Сюда пока не пройти. Выбери доступную точку.';dirty=true}
 function endDrag(id,tap=false,x,y,release=true){if(!drag||id!==undefined&&drag.id!==id)return;const d=drag;drag=null;if(release&&typeof d.id==='number')try{if(viewport.hasPointerCapture?.(d.id))viewport.releasePointerCapture(d.id)}catch{}joy.hidden=true;dragArrow.hidden=true;if(d.orbit)return;if(tap&&!d.moved&&Date.now()-d.started<500&&Math.hypot((x??d.x)-d.x,(y??d.y)-d.y)<8)chooseTarget(x??d.x,y??d.y)}
 // Camera pinch is independent of one-finger game navigation. A touch
 // must actually move before switching auto-orbit off; two fingers retain
@@ -168,7 +168,7 @@ if(window.PointerEvent){
 function clear(){resetPartyTouch();keys.clear();running=false;endDrag();cancelRoute()}
 window.addEventListener('blur',clear);window.addEventListener('pagehide',()=>{clear();save(true);suspendAudio()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();save(true);suspendAudio()}else {last=0;nature.resume()}});
 $('actionText').onclick=action;
-$('restart').onclick=async()=>{if(confirm('Начать этот уровень заново? Текущий прогресс уровня будет сброшен.')&&await cloud.restart()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
+$('restart').onclick=async()=>{if(lifeDepleted(s)){lifeTryAt=0;maybeRestartLife(performance.now()/1000);return}if(confirm('Начать этот уровень заново? Текущий прогресс уровня будет сброшен.')&&await cloud.restart()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
 $('nextLevel').onclick=async()=>{if(await cloud.advance()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
 const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas?.getContext('2d');
  function drawMiniMap(cfg,goal){
@@ -180,29 +180,58 @@ const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas?.getContext(
   if(cfg.river){const r=cfg.river;mc.fillStyle='#327b9b';mc.fillRect(X(b.minX),Y(r.minZ),(b.maxX-b.minX)*scale,(r.maxZ-r.minZ)*scale);if(isBuilt(s,'bridge')){mc.fillStyle='#d3b480';mc.fillRect(X(r.x-r.w/2),Y(r.minZ),r.w*scale,(r.maxZ-r.minZ)*scale)}}
   for(const o of cfg.obstacles)dot(o.x,o.z,Math.max(2,o.r*scale),'#768780','#9aa89d');
   const standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id));for(const tr of cfg.trees)if(standing.has(tr.id))dot(tr.x,tr.z,1.8,'#6bb56a');
-  if(isBuilt(s,'stage')){const p=cfg.stage;mc.fillStyle='#be9b6f';mc.fillRect(X(p.x-2.65),Y(p.z-1.9),5.3*scale,3.8*scale);mc.fillRect(X(p.x-1.125),Y(p.z+1.73),2.25*scale,.76*scale)}
+  if(isBuilt(s,'stage')){const p=cfg.stage,d=stageDesign(cfg);mc.fillStyle='#be9b6f';mc.fillRect(X(p.x-2.65),Y(p.z-1.9),5.3*scale,3.8*scale);mc.fillRect(X(p.x-d.half),Y(p.z+d.wingRear),d.width*scale,(d.wingFront-d.wingRear)*scale);mc.fillRect(X(p.x-1.125),Y(p.z+1.73),2.25*scale,.76*scale)}
   const f=cfg.fence;const edge=(id,...args)=>line(...args,isBuilt(s,id)?'#d8b27f':'#507060',isBuilt(s,id)?2:1);edge('west',f.minX,f.minZ,f.minX,f.maxZ);edge('north',f.minX,f.minZ,f.maxX,f.minZ);edge('east',f.maxX,f.minZ,f.maxX,f.maxZ);edge('gate',f.minX,f.maxZ,cfg.gate.x-1.3,f.maxZ);edge('gate',cfg.gate.x+1.3,f.maxZ,f.maxX,f.maxZ);
   if(route?.points?.length){let p=s.player;for(const q of route.points){line(p.x,p.z,q.x,q.z,'#8de7df',1);p=q}}
   for(const g of world.guardLocations(s))dot(g.x,g.z,g.active?3:2.5,g.active?'#ff6464':'#9aada2','#2b1d1b');
   if(goal){const x=X(goal.x),y=Y(goal.z);mc.beginPath();mc.moveTo(x,y-5);mc.lineTo(x+5,y);mc.lineTo(x,y+5);mc.lineTo(x-5,y);mc.closePath();mc.fillStyle='#ffe16b';mc.fill();mc.strokeStyle='#372f17';mc.lineWidth=1.5;mc.stroke()}
   dot(s.player.x,s.player.z,4.2,'#ffb25a','#fff2ce');const p=s.player;line(p.x,p.z,p.x+Math.sin(p.facing)*4/scale,p.z+Math.cos(p.facing)*4/scale,'#fff2ce',1.8);
  }
+// The restart is a real attempt transition, not a local overwrite of a cloud save.
+let lifeResetState=null,lifeTryAt=0,lifeResetBusy=false;
+function maybeRestartLife(t){
+ if(!lifeDepleted(s)){lifeResetState=null;return}
+ if(lifeResetState!==s){lifeResetState=s;lifeTryAt=t+.65;clear();dirty=true;save(true)}
+ if(document.hidden||lifeResetBusy||t<lifeTryAt||!cloud.canTransition())return;
+ const lost=s;lifeResetBusy=true;lifeTryAt=t+2.5;
+ void(async()=>{try{
+  // Flush the final catch first, so an exhausted attempt can be restored after
+  // a reload or interrupted network request and cannot reset another device.
+  if(!await cloud.save(true)||s!==lost||!cloud.canTransition())return;
+  if(await cloud.restart()&&s!==lost){gameSounds.stop();cues.reset();s.notice='Три жизни потеряны. Уровень начат заново!';dirty=true;previous='';ui()}
+ }finally{lifeResetBusy=false}})();
+}
+const lifeMeter=$('lives');
+function paintLives(){
+ if(!lifeMeter)return;
+ const count=livesOf(s);lifeMeter.hidden=s.done;
+ if(lifeMeter.dataset.count===String(count))return;
+ lifeMeter.dataset.count=String(count);lifeMeter.setAttribute('aria-label','Жизни: '+count+' из '+MAX_LIVES);
+ Array.from(lifeMeter.querySelectorAll('.life-heart')).forEach((el,i)=>{el.textContent=i<count?'♥':'♡';el.classList.toggle('lost',i>=count)});
+}
+const hud=document.querySelector('.hud'),navOverlay=$('navigator');
+function placeMissionHUD(){
+ if(!hud||!navOverlay)return;
+ viewport.style.setProperty('--bobr-nav-top',Math.ceil(hud.offsetTop+hud.offsetHeight+6)+'px');
+ viewport.style.setProperty('--bobr-warning-top',Math.ceil(hud.offsetTop+hud.offsetHeight+12+navOverlay.offsetHeight)+'px');
+}
+if(window.ResizeObserver&&hud&&navOverlay){const hudObserver=new ResizeObserver(placeMissionHUD);hudObserver.observe(hud);hudObserver.observe(navOverlay)}
 function ui(){
  let state=statusOf(s),cfg=configOf(s),t=targetFor(s),site=nearSite(s),can=canInteract(s),level=LEVELS.findIndex(c=>c.id===cfg.id)+1;
  $('levelLabel').textContent='УРОВЕНЬ '+level+'/'+LEVELS.length+' · '+cfg.title.toUpperCase();$('panelLevel').textContent='УРОВЕНЬ '+level+'/'+LEVELS.length;$('panelMission').textContent=s.done?(level===LEVELS.length?'КАМПАНИЯ ЗАВЕРШЕНА!':'МИССИЯ ВЫПОЛНЕНА!'):LABELS[s.phase];$('phase').textContent=LABELS[s.phase];$('meter').textContent=state.total+'/'+state.max+' · 🪵 '+s.stock;
- $('progressBar').style.width=(100*state.total/state.max)+'%';
- $('objectiveText').textContent=s.done?'Сцена готова.':s.phase==='bridge'?'Собери доски для моста. Встань на площадку у берега.':s.phase==='fence'?'Заготавливай доски. Встань на площадку — стройка начнётся сама.':!isBuilt(s,'stage')?'Сначала построй центральную сцену и перекладину.':'Теперь установи колонки и DJ-пульт со светом.';
+ $('progressBar').style.width=(100*state.total/state.max)+'%';paintLives();
+ const design=stageDesign(cfg),stageSize=design.width.toFixed(1).replace('.',',')+' м';$('objectiveText').textContent=s.done?'Сцена '+stageSize+' · '+design.spots+' прожекторов'+(design.backDancers?' · подтанцовка '+design.backDancers:'')+'.':s.phase==='bridge'?'Собери доски для моста. Встань на площадку у берега.':s.phase==='fence'?'Заготавливай доски. Встань на площадку — стройка начнётся сама.':!isBuilt(s,'stage')?'Построй сцену шириной '+stageSize+(design.backScreen?' с LED-экраном':'')+(design.sideScreens?' и боковыми панелями':'')+'.':'Теперь установи колонки и DJ-пульт с '+design.spots+' прожекторами.';
  let signature=JSON.stringify([cfg.id,state.steps,s.phase]);if(previous!==signature){$('steps').replaceChildren();state.steps.forEach(v=>{let el=document.createElement('div');el.className='step '+(v.done===v.total?'done':v.key===s.phase?'active':'');let a=document.createElement('span'),b=document.createElement('b');a.textContent=phaseName[v.key];b.textContent=v.done+'/'+v.total+' 🪵';el.append(a,b);$('steps').append(el)});previous=signature}
- let danger=!s.done&&patrolAlert(s)&&s.invulnerable<=0;
+ let danger=!s.done&&!lifeDepleted(s)&&patrolAlert(s)&&s.invulnerable<=0;
  $('warning').hidden=!danger;
- $('tip').textContent=s.done?(level===LEVELS.length?'Все '+LEVELS.length+' уровней пройдены! Дискотека открыта!':'Дискотека открыта!'):site&&s.stock>0?'Стройка: '+site.label+' — '+built(s,site.id)+'/'+site.cost:site?'Нужны доски':s.action?'Бобр грызёт дерево…':can?'Отпусти палец — бобр сам сгрызёт дерево':danger?'Лесник рядом! Убегай или обойди.':s.notice;
- drawMiniMap(cfg,route?route.goal:t);const nav=$('navigator');nav.replaceChildren();if(t&&!s.done&&world){let goal=route?route.goal:t;let v=new T.Vector3(goal.x,.4,goal.z).project(world.camera),p=new T.Vector3(s.player.x,.4,s.player.z).project(world.camera);let a=document.createElement('b'),b=document.createElement('span');a.textContent='↑';a.style.transform='rotate('+Math.atan2(v.x-p.x,v.y-p.y)*180/Math.PI+'deg)';b.textContent=(route?'К выбранной цели':t.label)+' · '+Math.round(dist(goal,s.player))+' м';nav.append(a,b)}
+ $('tip').textContent=s.done?(level===LEVELS.length?'Все '+LEVELS.length+' уровней пройдены! Дискотека открыта!':'Дискотека открыта!'):lifeDepleted(s)?'Три жизни потеряны! Начинаем этот уровень заново…':site&&s.stock>0?'Стройка: '+site.label+' — '+built(s,site.id)+'/'+site.cost:site?'Нужны доски':s.action?'Бобр грызёт дерево…':can?'Отпусти палец — бобр сам сгрызёт дерево':danger?'Лесник рядом! Убегай или обойди.':s.notice;
+ drawMiniMap(cfg,route?route.goal:t);const nav=$('navigator');nav.replaceChildren();if(t&&!s.done&&!lifeDepleted(s)&&world){let goal=route?route.goal:t;let v=new T.Vector3(goal.x,.4,goal.z).project(world.camera),p=new T.Vector3(s.player.x,.4,s.player.z).project(world.camera);let a=document.createElement('b'),b=document.createElement('span');a.textContent='↑';a.style.transform='rotate('+Math.atan2(v.x-p.x,v.y-p.y)*180/Math.PI+'deg)';b.textContent=(route?'К выбранной цели':t.label)+' · '+Math.round(dist(goal,s.player))+' м';nav.append(a,b)}
  const text=$('actionText');text.textContent=can?'Сгрызть дерево':t?.kind==='build'&&s.stock>0?'Стройка — встань на площадку':'Подойди к дереву';text.disabled=!hasWorld||!can;
  playlist.setParty(s.done);dj.setParty(s.done);$('app').classList.toggle('is-party',s.done);$('party').hidden=!s.done;$('controls').hidden=s.done;if(!hasWorld&&cinema)festivalView(false,{focus:false});if(s.done)paintCamera();paintCinema();paintZoom();
  const next=nextLevel(s);$('nextLevel').hidden=!next;$('nextLevel').disabled=!cloud.canTransition();if(next){$('nextLevel').textContent='Далее →';$('nextLevel').title='Следующий уровень: '+next.title;$('nextLevel').setAttribute('aria-label','Следующий уровень: '+next.title)}
  $('partyTitle').textContent=s.done&&level===LEVELS.length?'Все уровни пройдены!':'DJ на сцене!';
 }
-const resize=()=>{resetPartyTouch();world?.resize()};window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
+const resize=()=>{resetPartyTouch();world?.resize();placeMissionHUD()};window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
 let partyUiSignature='';
 function frame(ms){
  let t=ms/1000,dt=last?Math.min(.1,t-last):0;last=t;
@@ -210,13 +239,14 @@ function frame(ms){
  if(drag){x=drag.dx;z=drag.dz}
  const sin=10/Math.hypot(10,16),cos=16/Math.hypot(10,16);
  let wasDone=s.done,catches=s.catches;
- if(!s.done&&!document.hidden&&hasWorld&&cloud.canStep()){
+ if(!s.done&&!lifeDepleted(s)&&!document.hidden&&hasWorld&&cloud.canStep()){
   let input={x:cos*x+sin*z,z:-sin*x+cos*z,run:running||$('run').checked||Math.hypot(x,z)>.88,autoHarvest:true};
   if(route&&!drag&&!keys.size){if(!s.action){let next=routeInput(s,route,dt,running||$('run').checked);if(next.route){route=next.route;world.showRoute(route)}else cancelRoute();if(next.input)input=next.input}}
   else if(route&&drag)input.autoHarvest=false;
-  const before=cues.capture(s,patrolAlert(s)&&s.invulnerable<=0);step(s,dt,input);cues.after(before,s,patrolAlert(s)&&s.invulnerable<=0,dt);if(catches!==s.catches)cancelRoute();
+  const before=cues.capture(s,patrolAlert(s)&&s.invulnerable<=0);step(s,dt,input);cues.after(before,s,patrolAlert(s)&&s.invulnerable<=0,dt);if(catches!==s.catches){cancelRoute();dirty=true;save(true)}
  }else if(!cloud.canStep())cancelRoute();
  if(s.done&&!wasDone){endDrag();cancelRoute();save(true);dirty=true}
+ maybeRestartLife(t);
  const beat=dj.update(t);nature.update({river:!!configOf(s).river,music:!!(dj.visualCue?.trackAudible||dj.visualCue?.sampleAudible)});if(world){try{world.update(s,t,dj.visualCue||beat)}catch(e){console.error(e);world=null;hasWorld=false;$('worldError').hidden=false;dirty=true}}
  if(!s.done||!supplyMarker.hidden)updateSupplyMarker();
  // Completed gameplay state is immutable; only touch UI when an actual
@@ -226,7 +256,7 @@ function frame(ms){
   if(dirty||!s.done||signature!==partyUiSignature)ui();
   partyUiSignature=signature;display=t;dirty=false
  }
- if(t-saveTime>1.3){save(s.done);saveTime=t}
+ if(t-saveTime>1.3&&!lifeDepleted(s)){save(s.done);saveTime=t}
  requestAnimationFrame(frame)
 }
-ui();requestAnimationFrame(frame);
+ui();placeMissionHUD();requestAnimationFrame(frame);

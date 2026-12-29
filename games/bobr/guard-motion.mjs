@@ -1,12 +1,12 @@
-import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt} from './game.mjs?v=guard-smooth-1';
-import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=238-floor';
+import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=concert-growth-1';
+import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=concert-growth-1';
 const P=(x,z)=>({x,z}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function guardExitGoal(L,rank=0){const side=rank%2?1:-1,row=Math.floor(rank/2);return P(L.gate.x+side*(3.25+row*2.35),L.fence.maxZ+1.95+row*1.0)}
 export function guardExitRank(L,p){return Math.max(0,L.patrols.filter(q=>patrolInside(L,q)).findIndex(q=>q.id===p.id))}
 export function guardDanceGoal(L,i){return rangerSeat(L,i)}
 // A small CPU-bounded navigation grid. The same fence, tree, boulder and
 // river clearances as the player, with stand-up stage protected in party mode.
-function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.phase==='party'?partyStage(L):L.stage,standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id)),trees=L.trees.filter(t=>standing.has(t.id)&&!(s.phase==='party'&&insideFence(L,t)&&(audienceArea(L,t,1.35)||Math.hypot(t.x-showStage.x,t.z-showStage.z)<4.0))),west=isBuilt(s,'west'),east=isBuilt(s,'east'),north=isBuilt(s,'north'),gate=isBuilt(s,'gate'),bridge=isBuilt(s,'bridge'),stage=isBuilt(s,'stage');
+function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.phase==='party'?partyStage(L):L.stage,standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id)),trees=L.trees.filter(t=>standing.has(t.id)&&!(s.phase==='party'&&insideFence(L,t)&&(audienceArea(L,t,1.35)||stageFootprint(L,t.x,t.z,showStage,.8)))),west=isBuilt(s,'west'),east=isBuilt(s,'east'),north=isBuilt(s,'north'),gate=isBuilt(s,'gate'),bridge=isBuilt(s,'bridge'),stage=isBuilt(s,'stage');
  // Broad phase only: put every circular obstruction into every spatial
  // bucket intersecting its expanded bounding box. The original exact
  // hypot/radius test still decides collision, including at the boundary.
@@ -15,7 +15,7 @@ function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.p
  for(const o of L.obstacles)insert(o,o.r+r);for(const t of trees)insert(t,.47+r);
  return (x,z)=>{if(x<b.minX+r||x>b.maxX-r||z<b.minZ+r||z>b.maxZ-r)return true;if(R&&z>R.minZ-r*.4&&z<R.maxZ+r*.4&&(!bridge||Math.abs(x-R.x)>(R.w/2-r)))return true;
  const bucket=buckets[Math.floor((z-b.minZ)/C)*W+Math.floor((x-b.minX)/C)];if(bucket)for(const o of bucket)if(Math.hypot(o.x-x,o.z-z)<o.rad)return true;
- if(west&&Math.abs(x-f.minX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(east&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(north&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;if(gate&&Math.abs(z-f.maxZ)<.53&&x>f.minX-.4&&x<f.maxX+.4&&Math.abs(x-L.gate.x)>1.30)return true;if(stage&&(s.phase==='party'?(Math.abs(x-showStage.x)<2.65&&Math.abs(z-showStage.z)<1.6):((Math.abs(x-showStage.x)<2.65+r&&Math.abs(z-showStage.z)<1.9+r)||(Math.abs(x-showStage.x)<1.125+r&&z>showStage.z+1.73-r&&z<showStage.z+2.49+r))))return true;return false}
+ if(west&&Math.abs(x-f.minX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(east&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(north&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;if(gate&&Math.abs(z-f.maxZ)<.53&&x>f.minX-.4&&x<f.maxX+.4&&Math.abs(x-L.gate.x)>1.30)return true;if(stage&&stageFootprint(L,x,z,showStage,r))return true;return false}
 }
 // All rangers at one completed party share the same collision topology.
 // Reuse only exact per-cell and directed edge results, not paths or sources.

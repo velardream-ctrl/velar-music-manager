@@ -288,3 +288,12 @@ body{overscroll-behavior:none}
 #app.is-cinema:not(.is-party) .festival-zoom{left:auto;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 132px);bottom:auto}
 @media(max-width:850px){#app:not(.is-party) .mini-map{top:6px;right:6px}#app:not(.is-party) .hud,#app.is-cinema:not(.is-party) .hud{width:calc(100% - 127px);max-width:calc(100% - 127px)}#app:not(.is-party) .navigator{max-width:calc(100% - 127px);top:76px;font-size:.67rem}#app:not(.is-party) .warning{top:112px}#app:not(.is-party) .festival-zoom{right:6px;top:110px;max-width:113px}#app:not(.is-party) .festival-zoom button{min-width:34px;min-height:34px;padding:3px}#app:not(.is-party) #zoomDJ{min-width:78px}#app.is-cinema:not(.is-party) .mini-map{top:max(6px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right))}#app.is-cinema:not(.is-party) .festival-zoom{top:calc(max(6px,env(safe-area-inset-top)) + 104px);right:max(6px,env(safe-area-inset-right))}}
 @media(orientation:landscape) and (max-height:600px){#app:not(.is-party) .mini-map{width:105px}#app:not(.is-party) .festival-zoom{top:103px;max-width:105px}#app.is-cinema:not(.is-party) .festival-zoom{top:calc(max(6px,env(safe-area-inset-top)) + 97px)}}
+
+/* Three lives for each level: HUD remains visible in full-screen gameplay. */
+#app .life-meter{grid-column:1/-1;display:flex;align-items:center;gap:4px;line-height:1;font-size:1.04rem;min-height:16px;white-space:nowrap}
+#app .life-meter[hidden]{display:none!important}
+#app .life-title{font-size:.65rem;color:#c5dcd0;font-weight:750;margin-right:3px}
+#app .life-heart{color:#ff6478;text-shadow:0 1px 5px #fa475d55}
+#app .life-heart.lost{color:#788a83;text-shadow:none}
+#app:not(.is-party) .navigator,#app.is-cinema:not(.is-party) .navigator{top:var(--bobr-nav-top,96px)}
+#app:not(.is-party) .warning,#app.is-cinema:not(.is-party) .warning{top:var(--bobr-warning-top,135px)}

@@ -1,3 +1,4 @@
+import {stageDesign,stageFootprint} from './game.mjs?v=concert-growth-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */
@@ -5,7 +6,7 @@ const P=(x,z)=>({x,z}),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 // The completed concert assembles against the rear fence, leaving a clear
 // audience floor in front. This is purely visual: canonical build points,
 // engine collision, save identifiers and room progress never change.
-export function partyStage(L){return P(clamp(L.stage.x,L.fence.minX+3.1,L.fence.maxX-3.1),L.fence.minZ+2.55)}
+export function partyStage(L){const d=stageDesign(L),margin=d.half+.45;return P(clamp(L.stage.x,L.fence.minX+margin,L.fence.maxX-margin),L.fence.minZ+2.55)}
 // One shared floor plan, including every ranger. Seats use a regular
 // grid with ample edge clearance for articulated limbs.
 // Cache immutable level configs: lighting and tree visibility query this often.
@@ -28,7 +29,7 @@ export function danceLayout(L){
  // Distribute the rangers throughout the audience, not off to the sides.
  const rangerSlots=new Set(Array.from({length:r},(_,i)=>Math.floor((i+.5)*total/r)));
  const guests=[],rangers=[];slots.forEach((seat,i)=>(rangerSlots.has(i)?rangers:guests).push(seat));
- const layout={stage,guests,rangers,floor,cols,rows,legacy};layoutCache.set(L,layout);return layout
+ const design=stageDesign(L),stageGuests=[],perSide=design.backDancers/2;for(let side of [-1,1])for(let i=0;i<perSide;i++){let x=i===0?Math.min(design.half-.65,3.35):i===1?Math.min(design.half-.65,perSide===2?3.35:4.85):Math.min(design.half-.65,4.85),z=i===0?1.12:i===1?(perSide===2?-.55:1.12):-.55;stageGuests.push({x:stage.x+side*x,z:stage.z+z,y:design.top})}const layout={stage,guests,rangers,stageGuests,design,floor,cols,rows,legacy};layoutCache.set(L,layout);return layout
 }
 export function rangerSeat(L,i){return danceLayout(L).rangers[i]}
 export function audienceArea(L,q,margin=0){
@@ -54,8 +55,8 @@ export function mirrorRayTargets(L,phase=0){
 export function spotTargets(L,phase=0){
  const a=danceLayout(L).floor,mid=(a.minX+a.maxX)/2,half=(a.maxX-a.minX)/2,depth=a.maxZ-a.minZ;
  const inset=.82,radius=.61;
- return Array.from({length:4},(_,i)=>{
-  const t=phase*(.71+.075*i)+i*Math.PI*.51,side=i<2?-1:1;
+ const lamps=stageDesign(L).spots;return Array.from({length:lamps},(_,i)=>{
+  const t=phase*(.71+.075*i)+i*Math.PI*.51,side=i<lamps/2?-1:1;
   const x=mid+half*(side*.32+.42*Math.sin(t)),z=a.minZ+depth*(.50+.32*Math.cos(t*.87+i*.31));
   return {x:clamp(x,a.minX+inset,a.maxX-inset),z:clamp(z,a.minZ+inset,a.maxZ-inset),radius,index:i}
  })

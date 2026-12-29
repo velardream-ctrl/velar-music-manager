@@ -1,5 +1,9 @@
 /* Deterministic forest-building game simulation. */
 export const VERSION=3;
+export const MAX_LIVES=3;
+// Old v2/v3 saves had only a catch counter. Their current level receives three fresh lives.
+export function livesOf(s){return Number.isInteger(s?.lives)&&s.lives>=0&&s.lives<=MAX_LIVES?s.lives:MAX_LIVES}
+export function lifeDepleted(s){return !!s&&!s.done&&livesOf(s)===0}
 const legacy={
  id:'forest-rave', title:'Лесная дискотека', bounds:{minX:-18,maxX:18,minZ:-13,maxZ:13},
  start:{x:1.5,z:2},stage:{x:1.5,z:-3.8},gate:{x:1.5,z:6},fence:{minX:-6,maxX:9,minZ:-7,maxZ:6},
@@ -139,9 +143,17 @@ const advancedSpecs=[
 
 export const LEVELS=[first,riverLevel,festival,...advancedSpecs.map(advancedLevel)];
 first.trees=addForest(first,26,1);riverLevel.trees=addForest(riverLevel,42,2);festival.trees=addForest(festival,64,3);
+// The deck grows with the campaign while its stairs and the DJ area stay familiar.
+const stageDesignCache=new WeakMap();
+export function stageDesign(L){let result=stageDesignCache.get(L);if(result)return result;const tier=Math.max(1,LEVELS.findIndex(c=>c.id===L.id)+1),half=(5.3+.8*(tier-1))/2;result={tier,half,width:half*2,depth:3.8,wingRear:-1.20,wingFront:1.9,top:.44,truss:3.48+.18*(tier-1),height:4.0+.18*(tier-1),spots:4+2*Math.floor((tier-1)/3),backScreen:tier>=3,sideScreens:tier>=6,backDancers:tier>=9?6:tier>=7?4:tier>=4?2:0};stageDesignCache.set(L,result);return result}
+export function stageFootprint(L,x,z,center=L.stage,pad=.39){const d=stageDesign(L),dx=Math.abs(x-center.x),dz=z-center.z;return (dx<2.65+pad&&Math.abs(dz)<1.9+pad)||(dx<d.half+pad&&dz>d.wingRear-pad&&dz<d.wingFront+pad)||(dx<1.125+pad&&dz>1.73-pad&&dz<2.49+pad)}
+// Side construction pads must stay outside the wider deck, without changing
+// trees, resources, save IDs or the previous target coordinates if already safe.
+for(const L of LEVELS){for(const id of ['speakers','dj']){let site=L.sites.find(p=>p.id===id);if(!site||!stageFootprint(L,site.x,site.z,L.stage,.70))continue;const sign=id==='speakers'?-1:1,baseX=site.x;let candidates=[];for(let dz=2.95;dz<=5.4;dz+=.25)for(let k=0;k<11;k++){let dx=k===0?0:Math.ceil(k/2)*.35*(k%2?sign:-sign);candidates.push({x:baseX+dx,z:L.stage.z+dz})}const f=L.fence,valid=p=>p.x>f.minX+1.15&&p.x<f.maxX-1.15&&p.z>f.minZ+1.15&&p.z<f.maxZ-1.15&&!stageFootprint(L,p.x,p.z,L.stage,.72)&&L.trees.every(t=>dist(t,p)>1.30)&&L.obstacles.every(o=>dist(o,p)>o.r+.85)&&L.sites.every(q=>q.id===id||dist(q,p)>1.85);let p=candidates.filter(valid).sort((a,b)=>dist(a,site)-dist(b,site))[0];if(p){site.x=p.x;site.z=p.z}}}
+
 export const PHASES=['bridge','fence','stage','party'];
 export const LABELS={bridge:'Построй переправу',fence:'Построй ограду и ворота',stage:'Построй сцену и пульт',party:'Лесная дискотека!'};
-export function createState(config=LEVELS[0]){return {version:VERSION,level:config.id,phase:config.river?'bridge':'fence',done:false,player:{...config.start,facing:Math.atan2(10,16),velocity:0},trees:config.trees.map(t=>({id:t.id,state:'standing'})),sites:config.sites.map(p=>({id:p.id,built:0})),stock:0,action:null,buildTimer:0,harvestTimer:0,flight:null,time:0,catches:0,invulnerable:2,notice:'Остановись рядом с деревом с золотой меткой.'}}
+export function createState(config=LEVELS[0]){return {version:VERSION,level:config.id,phase:config.river?'bridge':'fence',done:false,player:{...config.start,facing:Math.atan2(10,16),velocity:0},trees:config.trees.map(t=>({id:t.id,state:'standing'})),sites:config.sites.map(p=>({id:p.id,built:0})),stock:0,action:null,buildTimer:0,harvestTimer:0,flight:null,time:0,catches:0,lives:MAX_LIVES,invulnerable:2,notice:'Остановись рядом с деревом с золотой меткой.'}}
 export function configOf(s){return LEVELS.find(l=>l.id===s.level)||LEVELS[0]}
 export function nextLevel(s){return s.done?LEVELS[LEVELS.findIndex(c=>c.id===s.level)+1]||null:null}
 export function phaseOf(s){const c=configOf(s);return PHASES.slice(0,-1).find(phase=>c.sites.some(t=>t.phase===phase&&!isBuilt(s,t.id)))||'party'}
@@ -158,7 +170,7 @@ export function isBuilt(s,id){let p=configOf(s).sites.find(x=>x.id===id);return 
 // Stage equipment is locked until the central deck and light crossbar are complete.
 export function siteAvailable(s,t){return !!t&&!s.done&&t.phase===s.phase&&!isBuilt(s,t.id)&&(t.phase!=='stage'||t.id==='stage'||isBuilt(s,'stage'))}
 // Match the physical deck (5.3 × 3.8 m) and entrance steps, plus BOBR's radius.
-export function stageBlocked(s,x,z){if(s.done||s.phase==='party'||!isBuilt(s,'stage'))return false;const c=configOf(s),dx=Math.abs(x-c.stage.x),dz=z-c.stage.z,r=.39;return (dx<2.65+r&&Math.abs(dz)<1.9+r)||(dx<1.125+r&&dz>1.73-r&&dz<2.49+r)}
+export function stageBlocked(s,x,z){if(s.done||s.phase==='party'||!isBuilt(s,'stage'))return false;return stageFootprint(configOf(s),x,z)}
 function freeStagePosition(s,p){if(!stageBlocked(s,p.x,p.z))return p;for(let r=.08;r<=4;r+=.08){for(let i=0;i<32;i++){const a=i*Math.PI/16,q={...p,x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r,velocity:0};if(!blocked(s,q.x,q.z))return q}}return p}
 export function blocked(s,x,z){
  const c=configOf(s),b=c.bounds,r=.39,f=c.fence;
@@ -198,7 +210,7 @@ export function patrolInside(c,p){return p.points.some(q=>insideFence(c,q))}
 export function patrolActive(s,p){const c=configOf(s);return !s.done&&!(fenceClosed(s)&&(insideFence(c,s.player)||patrolInside(c,p)))}
 export function patrolAlert(s){return configOf(s).patrols.some(p=>patrolActive(s,p)&&dist(patrolPosition(p,s.time),s.player)<(p.radius||.92)+1.4)}
 
-export function canInteract(s){let t=harvestTarget(s);return !s.action&&!s.done&&!!t&&dist(t,s.player)<1.9}
+export function canInteract(s){let t=harvestTarget(s);return !s.action&&!s.done&&!lifeDepleted(s)&&!!t&&dist(t,s.player)<1.9}
 export function interact(s){
  if(!canInteract(s)){s.notice='Подойди к отмеченному дереву. Стройка начинается сама на площадке.';return false}
  const t=harvestTarget(s);s.player.facing=Math.atan2(t.x-s.player.x,t.z-s.player.z);s.player.velocity=0;
@@ -207,17 +219,17 @@ export function interact(s){
 function finishCut(s){const a=s.action,t=configOf(s).trees.find(t=>t.id===a.id);s.action=null;const v=s.trees.find(v=>v.id===t?.id);if(v?.state==='standing'){v.state='felled';s.stock+=t.yield;s.notice='+'+t.yield+' доски! Неси запас к строительной площадке.'}}
 export function nearSite(s){let t=closest(configOf(s).sites.filter(t=>siteAvailable(s,t)),s.player);return t&&dist(t,s.player)<1.02?t:null}
 export function step(s,dt,input={}){
- dt=clamp(Number(dt)||0,0,.1);if(s.done)return;s.time+=dt;s.invulnerable=Math.max(0,s.invulnerable-dt);
+ dt=clamp(Number(dt)||0,0,.1);if(s.done||lifeDepleted(s))return;s.time+=dt;s.invulnerable=Math.max(0,s.invulnerable-dt);
  if(s.action){s.action.left-=dt;if(s.action.left<=0)finishCut(s)}
  else{let dx=clamp(Number(input.x)||0,-1,1),dz=clamp(Number(input.z)||0,-1,1),mag=Math.hypot(dx,dz);if(mag>0){dx/=Math.max(1,mag);dz/=Math.max(1,mag);let speed=input.run?5.3:4.2;if(s.stock>0)speed*=Math.max(.79,1-s.stock*.009);let nx=s.player.x+dx*speed*dt,nz=s.player.z+dz*speed*dt;if(!blocked(s,nx,s.player.z))s.player.x=nx;if(!blocked(s,s.player.x,nz))s.player.z=nz;s.player.facing=Math.atan2(dx,dz);s.player.velocity=speed*Math.min(1,mag)}else s.player.velocity=0;
  const site=nearSite(s);if(input.autoHarvest&&!site&&s.player.velocity<.1&&canInteract(s)){s.harvestTimer=(s.harvestTimer||0)+dt;if(s.harvestTimer>=.34){s.harvestTimer=0;interact(s)}}else{s.harvestTimer=0}if(site&&s.stock>0){s.buildTimer+=dt;if(s.buildTimer>=.30){s.buildTimer=0;s.stock--;let v=s.sites.find(v=>v.id===site.id);v.built++;s.flight={id:site.id,n:v.built,x:s.player.x,z:s.player.z,at:s.time};if(site.id==='stage'&&v.built===site.cost)s.player=freeStagePosition(s,s.player);
  s.notice=v.built===site.cost?site.id==='stage'?'Сцена и перекладина готовы! Теперь установи колонки и DJ-пульт со светом.':site.label+' — готово!':site.label+': '+v.built+'/'+site.cost;
  if(configOf(s).sites.filter(t=>t.phase===s.phase).every(t=>isBuilt(s,t.id))){s.phase=phaseOf(s);if(s.phase==='fence'){s.notice='Мост готов! Теперь строй ограду.'}else if(s.phase==='stage'){s.notice='Ограда готова! Сначала построй сцену с перекладиной.'}else if(s.phase==='party'){s.done=true;s.notice='Лесная дискотека открыта!';s.player={...configOf(s).stage,facing:0,velocity:0};return}}
  }}else{s.buildTimer=0;if(site&&!s.stock)s.notice='Нужны доски! Найди дерево с золотой меткой.'}}
- if(s.invulnerable<=0)for(const p of configOf(s).patrols){if(patrolActive(s,p)&&dist(patrolPosition(p,s.time),s.player)<(p.radius||.92)){s.catches++;s.invulnerable=3;s.action=null;s.player={...configOf(s).start,facing:Math.atan2(10,16),velocity:0};s.notice='Лесник заметил бобра! Возвращайся к цели. Стройка и доски сохранены.';break}}
+ if(s.invulnerable<=0)for(const p of configOf(s).patrols){if(patrolActive(s,p)&&dist(patrolPosition(p,s.time),s.player)<(p.radius||.92)){s.catches++;s.lives=Math.max(0,livesOf(s)-1);s.invulnerable=3;s.action=null;s.buildTimer=0;s.harvestTimer=0;s.player={...configOf(s).start,facing:Math.atan2(10,16),velocity:0};s.notice=s.lives===0?'Три жизни потеряны! Этот уровень начнётся заново.':'Лесник заметил бобра! Осталось жизней: '+s.lives+'. Стройка и доски сохранены.';break}}
 }
 export function statusOf(s){let c=configOf(s),phases=PHASES.slice(0,-1).filter(key=>c.sites.some(t=>t.phase===key));let steps=phases.map(key=>{const a=c.sites.filter(t=>t.phase===key);return {key,done:a.reduce((n,t)=>n+built(s,t.id),0),total:a.reduce((n,t)=>n+t.cost,0)}});return {phase:s.phase,steps,total:steps.reduce((n,v)=>n+v.done,0),max:steps.reduce((n,v)=>n+v.total,0),stock:s.stock}}
-export function serialise(s){return JSON.stringify({...s,action:null,flight:null,buildTimer:0,harvestTimer:0,player:{...s.player,velocity:0}})}
+export function serialise(s){return JSON.stringify({...s,lives:livesOf(s),action:null,flight:null,buildTimer:0,harvestTimer:0,player:{...s.player,velocity:0}})}
 export function restore(raw){try{
  let s=JSON.parse(raw),c=LEVELS.find(x=>x.id===s.level);
  if(!c||![2,VERSION].includes(s.version)||!Array.isArray(s.trees)||!Array.isArray(s.sites))return null;
@@ -238,5 +250,6 @@ export function restore(raw){try{
  if([s.player?.x,s.player?.z,s.player?.facing].every(Number.isFinite)){let p=freeStagePosition(n,{x:s.player.x,z:s.player.z,facing:s.player.facing,velocity:0});if(!blocked(n,p.x,p.z))n.player=p}
  if(n.done)n.player={...c.stage,facing:0,velocity:0};
  n.time=clamp(Number(s.time)||0,0,18000);n.catches=clamp(Math.round(Number(s.catches)||0),0,10000);
- n.notice=n.done?'Твоя дискотека сохранена.':'Продолжай своё приключение!';return n
+ n.lives=livesOf(s);
+ n.notice=n.done?'Твоя дискотека сохранена.':lifeDepleted(n)?'Три жизни потеряны! Этот уровень начнётся заново.':'Продолжай своё приключение!';return n
  }catch{return null}}
