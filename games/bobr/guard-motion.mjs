@@ -1,7 +1,8 @@
-import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt} from './game.mjs?v=stage-order-1';
+import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt} from './game.mjs?v=guard-smooth-1';
 import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=238-floor';
 const P=(x,z)=>({x,z}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-export function guardExitGoal(L){return P(L.gate.x-3.1,L.fence.maxZ+1.7)}
+export function guardExitGoal(L,rank=0){const side=rank%2?1:-1,row=Math.floor(rank/2);return P(L.gate.x+side*(3.25+row*2.35),L.fence.maxZ+1.95+row*1.0)}
+export function guardExitRank(L,p){return Math.max(0,L.patrols.filter(q=>patrolInside(L,q)).findIndex(q=>q.id===p.id))}
 export function guardDanceGoal(L,i){return rangerSeat(L,i)}
 // A small CPU-bounded navigation grid. The same fence, tree, boulder and
 // river clearances as the player, with stand-up stage protected in party mode.
@@ -14,7 +15,7 @@ function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.p
  for(const o of L.obstacles)insert(o,o.r+r);for(const t of trees)insert(t,.47+r);
  return (x,z)=>{if(x<b.minX+r||x>b.maxX-r||z<b.minZ+r||z>b.maxZ-r)return true;if(R&&z>R.minZ-r*.4&&z<R.maxZ+r*.4&&(!bridge||Math.abs(x-R.x)>(R.w/2-r)))return true;
  const bucket=buckets[Math.floor((z-b.minZ)/C)*W+Math.floor((x-b.minX)/C)];if(bucket)for(const o of bucket)if(Math.hypot(o.x-x,o.z-z)<o.rad)return true;
- if(west&&Math.abs(x-f.minX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(east&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(north&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;if(gate&&Math.abs(z-f.maxZ)<.53&&x>f.minX-.4&&x<f.maxX+.4&&Math.abs(x-L.gate.x)>1.30)return true;if(stage&&x>showStage.x-2.65&&x<showStage.x+2.65&&z>showStage.z-1.6&&z<showStage.z+1.6)return true;return false}
+ if(west&&Math.abs(x-f.minX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(east&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;if(north&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;if(gate&&Math.abs(z-f.maxZ)<.53&&x>f.minX-.4&&x<f.maxX+.4&&Math.abs(x-L.gate.x)>1.30)return true;if(stage&&(s.phase==='party'?(Math.abs(x-showStage.x)<2.65&&Math.abs(z-showStage.z)<1.6):((Math.abs(x-showStage.x)<2.65+r&&Math.abs(z-showStage.z)<1.9+r)||(Math.abs(x-showStage.x)<1.125+r&&z>showStage.z+1.73-r&&z<showStage.z+2.49+r))))return true;return false}
 }
 // All rangers at one completed party share the same collision topology.
 // Reuse only exact per-cell and directed edge results, not paths or sources.
@@ -22,7 +23,7 @@ function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.p
 // gets a fresh grid, while the actual BFS and tie-break order are unchanged.
 const partyGrids=new WeakMap();
 function navigationGrid(s,L){
- const stable=s.phase==='party'&&s.done===true,key=stable?s.trees.map(t=>t.id+':'+t.state).join('|')+';'+s.sites.map(v=>v.id+':'+v.built).join('|'):'';
+ const stable=s.phase==='party'&&s.done===true||fenceClosed(s),key=stable?s.phase+';'+s.trees.map(t=>t.id+':'+t.state).join('|')+';'+s.sites.map(v=>v.id+':'+v.built).join('|'):'';
  const old=stable?partyGrids.get(s):null;if(old&&old.L===L&&old.key===key)return old.grid;
  const blocked=obstacles(s,L),b=L.bounds,C=.50,W=Math.floor((b.maxX-b.minX)/C)+1,H=Math.floor((b.maxZ-b.minZ)/C)+1,N=W*H;
  const coord=k=>P(b.minX+k%W*C,b.minZ+Math.floor(k/W)*C),cell=p=>Math.round((p.z-b.minZ)/C)*W+Math.round((p.x-b.minX)/C);
@@ -51,10 +52,10 @@ export function guardRoute(s,L,from,base,allowed=()=>true){
  }
  return {points:[from],goal:from,ok:false}
 }
-export function exitRoute(s,L,from){return guardRoute(s,L,from,guardExitGoal(L),p=>!insideFence(L,p)&&p.z>L.fence.maxZ+.9&&Math.abs(p.x-L.gate.x)>1.8)}
+export function exitRoute(s,L,from,rank=0,occupied=[]){const allowed=p=>!insideFence(L,p)&&p.z>L.fence.maxZ+.9&&Math.abs(p.x-L.gate.x)>1.8&&occupied.every(q=>dist(p,q)>=2.15);const clearPatrol=p=>L.patrols.filter(g=>!patrolInside(L,g)).every(g=>g.points.every((a,i)=>{const b=g.points[(i+1)%g.points.length],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz)>=1.8}));let r=guardRoute(s,L,from,guardExitGoal(L,rank),p=>allowed(p)&&clearPatrol(p));if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank+2),p=>allowed(p)&&clearPatrol(p));if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank),allowed);if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank+2),allowed);return r}
 export function partyRoute(s,L,from,i,occupied=[]){const base=guardDanceGoal(L,i),layout=danceLayout(L),crowd=layout.guests,a=layout.floor;return guardRoute(s,L,from,base,p=>dist(p,base)<.01&&p.x>=a.minX+.78&&p.x<=a.maxX-.78&&p.z>=a.minZ+.78&&p.z<=a.maxZ-.78&&crowd.every(q=>dist(p,q)>1.58)&&layout.rangers.every((q,j)=>j===i||dist(p,q)>1.58)&&occupied.every(q=>dist(p,q)>1.58))}
 export function routePose(route,distance,facing=0){const ps=route.points;let d=Math.max(0,distance);for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],len=dist(a,b);if(len<.0001)continue;facing=Math.atan2(b.x-a.x,b.z-a.z);if(d<len)return {x:a.x+(b.x-a.x)*d/len,z:a.z+(b.z-a.z)*d/len,facing,moving:true};d-=len}return {...ps.at(-1),facing,moving:false}}
-export function outsidePose(s,L,p){return fenceClosed(s)&&patrolInside(L,p)?{...guardExitGoal(L),facing:Math.PI,moving:false}: {...patrolPosition(p,s.time),moving:true}}
+export function outsidePose(s,L,p){return fenceClosed(s)&&patrolInside(L,p)?{...guardExitGoal(L,guardExitRank(L,p)),facing:Math.PI,moving:false}: {...patrolPosition(p,s.time),moving:true}}
 const tau=Math.PI*2;
 export function workerMotion(w,q,t,cue,party,i){
  let m=w.motion;if(!m)m=w.motion={last:t,phase:i*.79,blend:0};let dt=clamp(t-m.last,0,.1);m.last=t;let dancing=party&&!q.moving&&cue?.dancing!==false,drive=dancing?1:0;m.blend+= (drive-m.blend)*Math.min(1,dt*6);let energy=clamp(Number(cue?.energy)||0,0,1),bpm=clamp(Number(cue?.bpm)||128,60,200)*clamp(Number(cue?.rate)||1,.72,1.28);let hz=dancing||m.blend>.01?bpm/60*(i%3===0?.5:1):q.moving?1.6:0;m.phase=(m.phase+dt*tau*hz)%tau;m.accent=((m.accent||0)+dt*tau*hz*.5)%tau;

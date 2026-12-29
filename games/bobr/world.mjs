@@ -1,7 +1,7 @@
 import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=226-lights';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable} from './game.mjs?v=map-stage-1';
-import {exitRoute,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=night-transition-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable} from './game.mjs?v=guard-smooth-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=guard-smooth-1';
 import {choreography,cameraOrbit} from './show-motion.mjs?v=226-lights';
 import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage} from './party-layout.mjs?v=238-floor';
 export const T=THREE;
@@ -253,40 +253,53 @@ function batchCrowd(actors,scene,renderer){
   for(const {mesh} of entry.parts){mesh.layers.disable(0);mesh.updateMatrix();mesh.matrixAutoUpdate=false}
   entry.batch=new THREE.InstancedMesh(entry.geometry,entry.material,entry.parts.length);entry.batch.name="Audience instances";entry.batch.frustumCulled=false;entry.batch.castShadow=entry.castShadow;entry.batch.receiveShadow=entry.receiveShadow;entry.batch.count=0;entry.batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(entry.batch)
  }
- const roots=new Set(entries.flatMap(e=>e.parts.map(p=>p.actor)));
+ const roots=new Set(entries.flatMap(e=>e.parts.map(p=>p.actor))),dayRoots=[...roots].filter(a=>a.danger);
+ for(const e of entries)e.dayParts=e.parts.filter(p=>p.actor.danger);
  // Roots are updated explicitly above the GPU buffer upload; prevent Three
  // from walking the same bones and meshes a second time during scene render.
  for(const actor of roots)actor.root.matrixWorldAutoUpdate=false;
- return {update(){for(const actor of roots)if(actor.root.visible)actor.root.updateMatrixWorld(true);for(const {batch,parts} of entries){let n=0;for(const {actor,mesh,path} of parts)if(actor.root.visible&&path.every(p=>p.visible))batch.setMatrixAt(n++,mesh.matrixWorld);batch.count=n;batch.visible=n>0;batch.instanceMatrix.needsUpdate=true}},dispose(){for(const actor of roots)actor.root.matrixWorldAutoUpdate=true;for(const {batch,parts} of entries){for(const {mesh,layerMask} of parts){mesh.layers.mask=layerMask;mesh.matrixAutoUpdate=true}scene.remove(batch);batch.dispose?.()}}};
+ return {update(party=true){for(const actor of party?roots:dayRoots)if(actor.root.visible)actor.root.updateMatrixWorld(true);for(const {batch,parts,dayParts} of entries){let n=0;for(const {actor,mesh,path} of party?parts:dayParts)if(actor.root.visible&&path.every(p=>p.visible))batch.setMatrixAt(n++,mesh.matrixWorld);batch.count=n;batch.visible=n>0;if(n>0)batch.instanceMatrix.needsUpdate=true}},dispose(){for(const actor of roots)actor.root.matrixWorldAutoUpdate=true;for(const {batch,parts} of entries){for(const {mesh,layerMask} of parts){mesh.layers.mask=layerMask;mesh.matrixAutoUpdate=true}scene.remove(batch);batch.dispose?.()}}};
 }
-// Instancing immutable scenery only once the party begins eliminates the
-// repeated draw submissions from the large complete fence, forest and ground.
-// Spatial chunks retain frustum culling; the original transforms, geometry,
-// material and cast/receive shadows are identical. Reset restores the meshes.
-function batchPartyScenery(scene,renderer,roots,dynamicFloor){
+// Persistent spatial instance groups for both daylight construction and party.
+// Every original geometry, material, transform and shadow flag is retained.
+// Hidden/visible planks, stumps and tree crowns change only the affected buffers;
+// falling tree trunks stay as original animated meshes until the fall completes.
+// Picking keeps the original meshes on a dedicated layer not seen by the camera.
+function batchPartyScenery(scene,renderer,roots,marks){
  if(!renderer?.isWebGLRenderer||!THREE.InstancedMesh)return null;
- let entries=[],frozenRoots=[];
- function clear(){for(const root of frozenRoots)root.matrixWorldAutoUpdate=true;frozenRoots=[];for(const {batch,parts} of entries){for(const {mesh,layerMask} of parts)mesh.layers.mask=layerMask;scene.remove(batch);batch.dispose?.()}entries=[]}
- return {build(){
-  if(entries.length)return;
-  scene.updateMatrixWorld(true);
-  const groups=new Map();
-  for(const root of roots)root.traverseVisible(o=>{
-   if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||o.material.transparent||o.material.userData?.clubEmitter||!o.layers.isEnabled(0))return;
+ scene.updateMatrixWorld(true);
+ const byRoot=new Map([...marks.values()].map(m=>[m.root,m])),groups=new Map(),entries=[],metas=[];
+ for(const root of roots){
+  const mark=byRoot.get(root),meta={root,mark,key:-1,falling:false,entries:new Set()};metas.push(meta);
+  root.traverse(o=>{
+   if(!o.isMesh||o.isInstancedMesh||o===mark?.circle||Array.isArray(o.material)||o.material.transparent||o.material.userData?.clubEmitter||!o.layers.isEnabled(0))return;
+   const path=[];for(let q=o;q;q=q.parent){path.push(q);if(q===root)break}
    const e=o.matrixWorld.elements,chunk=Math.floor(e[12]/14)+':'+Math.floor(e[14]/14);
    const key=o.geometry.uuid+':'+o.material.uuid+':'+Number(o.castShadow)+':'+Number(o.receiveShadow)+':'+chunk;
-   if(!groups.has(key))groups.set(key,{geometry:o.geometry,material:o.material,castShadow:o.castShadow,receiveShadow:o.receiveShadow,parts:[]});
-   groups.get(key).parts.push({mesh:o,layerMask:o.layers.mask});
+   if(!groups.has(key))groups.set(key,{geometry:o.geometry,material:o.material,castShadow:o.castShadow,receiveShadow:o.receiveShadow,parts:[],dirty:true});
+   groups.get(key).parts.push({mesh:o,meta,path,animated:!!mark&&path.includes(mark.trunk),matrix:o.matrixWorld.clone(),layerMask:o.layers.mask,auto:o.matrixAutoUpdate});
   });
-  for(const root of roots)if(root!==dynamicFloor){root.matrixWorldAutoUpdate=false;frozenRoots.push(root)}
-  for(const entry of groups.values()){
-   if(entry.parts.length<2)continue;
-   const batch=new THREE.InstancedMesh(entry.geometry,entry.material,entry.parts.length);
-   batch.name='Static party instances';batch.castShadow=entry.castShadow;batch.receiveShadow=entry.receiveShadow;
-   entry.parts.forEach(({mesh},i)=>{batch.setMatrixAt(i,mesh.matrixWorld);mesh.layers.disable(0)});
-   batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();entry.batch=batch;scene.add(batch);entries.push(entry);
+ }
+ for(const entry of groups.values()){
+  if(entry.parts.length<2)continue;
+  const batch=new THREE.InstancedMesh(entry.geometry,entry.material,entry.parts.length);
+  batch.name='Persistent scenery instances';batch.castShadow=entry.castShadow;batch.receiveShadow=entry.receiveShadow;batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  entry.parts.forEach(({mesh,meta,matrix},i)=>{batch.setMatrixAt(i,matrix);mesh.layers.disable(0);mesh.layers.enable(2);mesh.updateMatrix();mesh.matrixAutoUpdate=false;meta.entries.add(entry)});
+  // Bounds will be evaluated only when this chunk's visible membership changes.
+  batch.count=0;batch.visible=false;entry.batch=batch;scene.add(batch);entries.push(entry);
+ }
+ function update(){
+  for(const meta of metas){const {root,mark}=meta;const falling=!!mark&&mark.fall>0&&mark.fall<.99,key=Number(root.visible)+(mark?(Number(mark.trunk.visible)<<1)+(Number(mark.stump.visible)<<2)+(Number(falling)<<3):0);if(meta.key===key)continue;meta.key=key;meta.falling=falling;for(const entry of meta.entries)entry.dirty=true}
+  for(const entry of entries){if(!entry.dirty)continue;entry.dirty=false;const {batch,parts}=entry;let n=0;
+   for(const p of parts){const {mesh,meta,animated,path,matrix}=p;const moving=animated&&meta.falling;
+    if(moving)mesh.layers.enable(0);else mesh.layers.disable(0);
+    if(!moving&&path.every(o=>o.visible))batch.setMatrixAt(n++,matrix);
+   }
+   batch.count=n;batch.visible=n>0;if(n>0){batch.computeBoundingSphere();batch.instanceMatrix.needsUpdate=true}
   }
- },clear,dispose:clear};
+ }
+ update();
+ return {update,dispose(){for(const {batch,parts} of entries){for(const {mesh,layerMask,auto} of parts){mesh.layers.mask=layerMask;mesh.matrixAutoUpdate=auto}scene.remove(batch);batch.dispose?.()}}};
 }
 const TAU=Math.PI*2;
 const clip=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -630,7 +643,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   for(let i=0;i<count;i++){const g=new THREE.Group();scene.add(g);let z=R.maxZ+.225-(i+.5)*len;g.position.set(R.x,0,z);board(g,[0,.035,0],[R.w,.17,len-.025]);for(let sign of [-1,1]){board(g,[sign*(R.w*.48),.28,0],[.14,.58,.13]);board(g,[sign*(R.w*.48),.5,0],[.12,.12,len+.02]);}g.visible=false;bridgeParts.push(g)}
  }
  sceneryRoots.push(...Object.values(sectionParts).flat(),...bridgeParts);
- const staticPartyBatch=batchPartyScenery(scene,renderer,[...new Set(sceneryRoots)],floor);let sceneryBatched=false,sceneryState=null;
+ const staticPartyBatch=batchPartyScenery(scene,renderer,[...new Set(sceneryRoots)],marks);let sceneryBatched=false,sceneryState=null;
  // Stage meshes reveal with the appropriate level's costs.
  let stageBase=stage.g.children.filter(o=>![stage.booth,stage.sound,stage.beams].includes(o));const stageParts=Array.from({length:cost('stage')},()=>[]);stageBase.forEach((o,i)=>stageParts[Math.min(stageParts.length-1,Math.floor(i*stageParts.length/stageBase.length))].push(o));
  const player=createActor('beaver',true);player.root.scale.setScalar(1.14);scene.add(player.root);const stack=new THREE.Group();stack.position.set(0,.10,-.58);player.spine.add(stack);
@@ -642,7 +655,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  const routeDots=[];for(let i=0;i<64;i++){let d=cyl(scene,mat(0x55f5ff,{emissive:0x28c5db,emissiveIntensity:.8}),[0,.07,0],[.095,.035,.095],1,1,false);d.visible=false;routeDots.push(d)}
  let activeRoute=null;
  function showRoute(route){activeRoute=route;if(!route){routeMarker.visible=false;routeDots.forEach(d=>d.visible=false)}}
- const ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),ndc=new THREE.Vector2();
+ const ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),ndc=new THREE.Vector2();ray.layers.enable(2);
  function pickTarget(x,y,s){const r=renderer.domElement.getBoundingClientRect();if(first||!r.width||!r.height||x<r.left||x>r.left+r.width||y<r.top||y>r.top+r.height)return null;
   ndc.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);ray.setFromCamera(ndc,camera);
   const candidates=[],lookup=new Map();for(const t of L.trees){if(s.trees.find(v=>v.id===t.id)?.state!=='standing')continue;const root=marks.get(t.id).trunk;root.traverseVisible(o=>{if(o.isMesh){candidates.push(o);lookup.set(o,{...t,kind:'tree'})}})}
@@ -681,6 +694,11 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   danceTiles.forEach(({edge,top,rim,material},i)=>{edge.updateMatrix();top.updateMatrix();tileBatch.setMatrixAt(i*2,edge.matrix);tileBatch.setMatrixAt(i*2+1,top.matrix);tileBatch.setColorAt(i*2,rim.color);tileBatch.setColorAt(i*2+1,material.color);edge.layers.disable(0);top.layers.disable(0)});
   tileBatch.instanceMatrix.needsUpdate=true;tileBatch.instanceColor.setUsage(THREE.DynamicDrawUsage);tileBatch.computeBoundingSphere();partyFloor.add(tileBatch)
  }
+ // Hidden rigs are retained intact, but aren't traversed by Three every daytime frame.
+ // Restore each at its original scene-order slot before the first party frame.
+ const dayHidden=[...dancers.map(a=>a.root),partyFloor].map(root=>({root,index:scene.children.indexOf(root)})).sort((a,b)=>a.index-b.index);let guestsAttached=true;
+ function attachGuests(on){if(guestsAttached===on)return;guestsAttached=on;for(const {root,index} of dayHidden){if(on){scene.add(root);scene.children.splice(scene.children.indexOf(root),1);scene.children.splice(Math.min(index,scene.children.length),0,root)}else scene.remove(root)}}
+ attachGuests(false);
  let ledPattern=0,ledHitOrigin=null;const chaseSpeaker=speakerChase(),sweep=lightSweepClock();
  const ledTarget=new THREE.Color();
  // Low translucent pools add visible stage light in WebGL *and* software 3D.
@@ -689,7 +707,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   const group=new THREE.Group();group.position.set(showStage.x+x,.09,Math.min(showStage.z+z,F.maxZ-.60));group.visible=false;scene.add(group);const materials=[];for(let r=0;r<3;r++){const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide});material.userData.clubEmitter=true;const pool=mesh(geo("club-pool-"+r,()=>new THREE.CircleGeometry(1.7-r*.42,32)),material,[0,r*.003,0],[1,1,1],group,false);pool.rotation.x=-Math.PI/2;materials.push(material)}lightPools.push({group,materials})}
 
  const liveLights=[[0x4eeaca,-2.25,2.5,.2],[0xc777e5,0,2.9,.2],[0xffcc59,2.25,2.5,.2],[0x428cff,-3.9,1.8,5.9],[0xff426d,3.9,1.8,5.9]].map(([c,x,y,z])=>{let o=new THREE.PointLight(c,0,10,2);o.position.set(showStage.x+x,y,Math.min(showStage.z+z,F.maxZ-.60));scene.add(o);return o});let partyStart=null,seenFlight=null,flightStart=0;
- const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0;
+ const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0,lightingInitialized=false,lightWasNight=false;
  // Magnification is separate from auto-fit, so the existing all-guests
  // framing remains exact at 1x and still adjusts during orbit/rotation.
  let zoomTarget=1,zoomScale=1,djFocus=false,djMix=0,gameZoomTarget=1,gameZoomScale=1,gameOverview=false;
@@ -708,7 +726,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   const z=base/(wasParty?zoomScale:gameZoomScale);camera.left=-z*aspect;camera.right=z*aspect;camera.top=z;camera.bottom=-z;if(updateMatrix)camera.updateProjectionMatrix()}
  function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty){zoom=gameBase();gameZoomTarget=gameOverview?gameMin():clip(gameZoomTarget,gameMin(),4);gameZoomScale=Math.max(gameMin(),gameZoomScale)}renderer.setSize(w,h,false);projectCamera()}
  function update(s,t,inputCue=0){
-  let party=s.phase==='party',p=s.player;if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
+  let party=s.phase==='party',p=s.player;attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
   const cue=typeof inputCue==='object'?inputCue:{energy:Number(inputCue)||0,bpm:Number(typeof document!=='undefined'&&document.getElementById?.('fxBpm')?.value)||128,rate:Number(typeof document!=='undefined'&&document.getElementById?.('audio')?.playbackRate)||1};
   const beat=cue.energy||0,reduced=!!cue.reduced,dt=previousFrame===null?0:clip(t-previousFrame,0,.1);previousFrame=t;
   if(R){const waterDt=waterLast===null?0:clip(t-waterLast,0,.18);waterLast=t;if(!reduced)waterTime+=waterDt;const bridge=built(s,'bridge')>0;waterLines.forEach(({streak,spec})=>{const q=riverStreakPose(L,spec,waterTime,bridge);streak.position.x=q.x;streak.material.opacity=q.opacity;streak.visible=q.opacity>.015})}
@@ -722,7 +740,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   stage.records.forEach((disc,i)=>{if(recordDrive>.012&&party)disc.rotation.y+=dt*recordDrive*(i?2.45:2.7)});
   night=party?Math.min(1,night+dt/5.5):Math.max(0,night-dt/2.0);
   const view=party?orbit.update(t,reduced):null;
-  if(sceneryState!==s||!party){if(sceneryBatched)staticPartyBatch?.clear();sceneryBatched=false;sceneryState=party?s:null}
+  if(sceneryState!==s||!party){sceneryBatched=false;sceneryState=party?s:null}
   const closed=party||fenceClosed(s);let goal=party?null:targetFor(s);
   if(!party||!sceneryBatched){s.trees.forEach(v=>{let m=marks.get(v.id);if(v.state==='standing'){const clearView=party&&insideFence(L,m.root.position)&&(audienceArea(L,m.root.position,1.35)||Math.hypot(m.root.position.x-showStage.x,m.root.position.z-showStage.z)<4.0);m.trunk.visible=!clearView;m.circle.visible=!party&&(goal?.id===v.id||Math.hypot(m.root.position.x-p.x,m.root.position.z-p.z)<4.0);m.trunk.rotation.z=0;m.fall=0;m.stump.visible=false}else{m.fall=Math.min(1,m.fall+.10);m.trunk.rotation.z=-1.52*m.fall;m.trunk.visible=m.fall<.99;m.circle.visible=false;m.stump.visible=!(closed&&insideFence(L,m.root.position))}});
   L.sites.forEach(v=>{let o=siteMap.get(v.id),n=built(s,v.id);o.holder.visible=siteAvailable(s,v);let txt=(v.cost-n)+' 🪵';if(o.last!==txt){o.label.material.map?.dispose();o.label.material.map=labelTexture(txt);o.label.material.needsUpdate=true;o.last=txt}});
@@ -741,7 +759,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   // Once the fence closes, the inside patrol withdraws via navigable ground and
   // the gate. At the party all rangers stop patrolling, walk to reserved places
   // on the LED dance floor, and dance. No state/progress is changed by visuals.
-  const reserved=[];let routeBudget=audience.legacy?Infinity:1;
+  const reserved=[];let routeBudget=audience.legacy?Infinity:1,exitGateBusy=false;const exitReserved=workers.filter(w=>w.exitRoute?.ok).map(w=>w.exitRoute.goal);
   workers.forEach((w,i)=>{const guard=w.p;let q;
    if(party){
     if(!w.partyRoute&&routeBudget>0){routeBudget--;const from=w.lastGuard||outsidePose(s,L,guard);w.partyRoute=partyRoute(s,L,from,i,reserved);w.partyAt=t+i*.12}
@@ -750,8 +768,9 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
     else q={...(w.lastGuard||outsidePose(s,L,guard)),moving:false};
    }else{w.partyRoute=null;
     if(closed&&patrolInside(L,guard)){
-     if(!w.exitRoute){const from=w.lastGuard||outsidePose(s,L,guard);w.exitRoute=exitRoute(s,L,from);w.exitAt=t}
-     q=routePose(w.exitRoute,Math.max(0,t-w.exitAt)*Math.max(2.4,guard.speed),w.lastGuard?.facing||0);
+     if(!w.exitRoute&&!exitGateBusy){const from=w.lastGuard||patrolPosition(guard,s.time);w.exitRoute=exitRoute(s,L,from,guardExitRank(L,guard),exitReserved);w.exitAt=t;if(w.exitRoute.ok)exitReserved.push(w.exitRoute.goal)}
+     q=w.exitRoute?.ok?routePose(w.exitRoute,Math.max(0,t-w.exitAt)*Math.max(2.4,guard.speed),w.lastGuard?.facing||0):{...(w.lastGuard||patrolPosition(guard,s.time)),moving:false};
+     if(w.exitRoute?.ok&&q.moving)exitGateBusy=true;
     }else{w.exitRoute=null;q={...patrolPosition(guard,s.time),moving:true}}
    }
    w.lastGuard=q;w.root.visible=true;w.root.position.set(q.x,0,q.z);w.root.rotation.y=q.facing;
@@ -760,23 +779,23 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   });
   target.visible=!!goal&&!party;if(goal){target.position.set(goal.x,0,goal.z);arrow.position.y=(goal.kind==='cut'?5.15:2.1)+Math.sin(t*4)*.20;goalRing.scale.setScalar(1.02+.08*Math.sin(t*3))}
   routeMarker.visible=!!activeRoute&&!party;if(routeMarker.visible){let g=activeRoute.goal;routeMarker.position.set(g.x,0,g.z);destRing.scale.setScalar(1+.12*Math.sin(t*5));let points=[p,...activeRoute.points],dots=[];for(let i=1;i<points.length&&dots.length<64;i++){const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.z-a.z);for(let d=.55;d<len&&dots.length<64;d+=.65)dots.push({x:a.x+(b.x-a.x)*d/len,z:a.z+(b.z-a.z)*d/len})}routeDots.forEach((d,i)=>{d.visible=i<dots.length;if(d.visible)d.position.set(dots[i].x,.075,dots[i].z)})}else routeDots.forEach(d=>d.visible=false);
-  partyFloor.visible=party;dancers.forEach((a,i)=>{a.root.visible=party;if(!party)return;let elapsed=t-partyStart-i*(audience.legacy?.34:.20),finalX=audience.guests[i].x;
+  partyFloor.visible=party;if(!party&&wasParty)dancers.forEach(a=>a.root.visible=false);if(party)dancers.forEach((a,i)=>{a.root.visible=true;let elapsed=t-partyStart-i*(audience.legacy?.34:.20),finalX=audience.guests[i].x;
    if(elapsed<0){a.root.visible=false;return}
    const enter=guestPaths[i],distance=elapsed*3.25,q=routePose(enter,distance,Math.PI);a.root.position.set(q.x,0,q.z);
    if(q.moving){a.root.rotation.y=q.facing;animateActor(a,'walk',t,0,i)}else{a.root.rotation.y=Math.PI+Math.atan2((showStage.x-finalX)*.12,2.1)*.35;animateActor(a,'dance',t,danceCue,i)}
 
   });
+  const motion=sweep(t,cue,party),speakerPhase=chaseSpeaker(cue,dt,party);
+  if(party||night>0||lightWasNight||!lightingInitialized){lightingInitialized=true;lightWasNight=night>0;
   const bands=[cue.low||0,cue.mid||0,cue.high||0],rhythm=party&&!reduced?cue.pulse||0:0,glow=party&&!reduced?1:0,n=smooth(night);
  const signal=party&&!reduced&&!!cue.active;
  // Hold a color arrangement until two actual detected onsets have elapsed.
  // Smoothly crossfade colors over several frames, even if rendering is slow.
  if(!party){ledHitOrigin=null;ledPattern=0}
  else if(signal){const hits=Number(cue.hits)||0;if(ledHitOrigin===null||hits<ledHitOrigin)ledHitOrigin=hits;ledPattern=Math.floor((hits-ledHitOrigin)/2)%12}
- const motion=sweep(t,cue,party);
  const colorEase=1-Math.exp(-dt/.24);
   // Shared smooth pulse makes the whole floor obviously breathe in rhythm.
   // No independently fast blinking pixels or hard brightness switches.
-  const speakerPhase=chaseSpeaker(cue,dt,party);
  stage.speakerRings.forEach(({material,core,base,band})=>{
   const response=glow*bands[band],weight=speakerPhase.weights[band],accent=band===0?1.12:band===1?.96:.92;
   // Green, blue, red take turns at detected onsets; the corresponding
@@ -813,6 +832,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   // enough soft fill on faces. Pause/reduced-motion retains only steady light.
   scene.background.copy(new THREE.Color(0xc9e1d5).lerp(new THREE.Color(0x10182f),n));scene.fog.color.copy(scene.background);
   hemi.intensity=2.1+(.63-2.1)*n;hemi.color.copy(new THREE.Color(0xfff0cc).lerp(new THREE.Color(0xabbcff),n));sun.intensity=2.25+(.16-2.25)*n;sun.color.copy(new THREE.Color(0xfff1cb).lerp(new THREE.Color(0x8ca9ff),n));
+  }
   if(party){
    const fit=partyFraming(showStage,[...dancers.map(a=>a.root),...workers.filter(w=>w.partyRoute?.ok&&(!w.lastGuard?.moving||Math.hypot(w.root.position.x-showStage.x,w.root.position.z-(showStage.z+4.4))<Math.max(5.7,(audience.floor.maxZ-showStage.z)*.85))).map(w=>w.root)],host.clientWidth,host.clientHeight,view,{...audience.floor,maxZ:Math.max(audience.floor.maxZ,L.gate.z+.45)});aspect=fit.aspect;
    // Expand immediately whenever needed, ease only the release of extra room.
@@ -823,8 +843,8 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
    gameZoomScale+=(gameZoomTarget-gameZoomScale)*.23;if(Math.abs(gameZoomTarget-gameZoomScale)<.001)gameZoomScale=gameZoomTarget;const want=gameFocus.set(p.x,0,p.z).lerp(mapCenter,overviewMix());if(first){focus.copy(want);first=false}else focus.lerp(want,.095);
    const desiredZoom=aspect<.9?7.3:7.6;zoom+=(desiredZoom-zoom)*.09;
   }
-  if(party&&!sceneryBatched&&[...marks.values()].every(m=>!m.fall||m.fall>=.99)){staticPartyBatch?.build();sceneryBatched=true}
-  crowdBatch?.update();wasParty=party;
+  if(party&&!sceneryBatched&&[...marks.values()].every(m=>!m.fall||m.fall>=.99))sceneryBatched=true;
+  staticPartyBatch?.update();crowdBatch?.update(party);wasParty=party;
   if(party){zoomScale+=(zoomTarget-zoomScale)*.23;if(Math.abs(zoomTarget-zoomScale)<.001)zoomScale=zoomTarget}
   projectCamera(false);
   // Orthographic perspective is unchanged when the camera travels backward

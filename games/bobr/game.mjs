@@ -145,11 +145,15 @@ export function createState(config=LEVELS[0]){return {version:VERSION,level:conf
 export function configOf(s){return LEVELS.find(l=>l.id===s.level)||LEVELS[0]}
 export function nextLevel(s){return s.done?LEVELS[LEVELS.findIndex(c=>c.id===s.level)+1]||null:null}
 export function phaseOf(s){const c=configOf(s);return PHASES.slice(0,-1).find(phase=>c.sites.some(t=>t.phase===phase&&!isBuilt(s,t.id)))||'party'}
+const patrolGeometry=new WeakMap(),treeIndexes=new WeakMap(),siteIndexes=new WeakMap(),collisionGrids=new WeakMap();
+function itemIndex(cache,items){let m=cache.get(items);if(!m){m=new Map(items.map(v=>[v.id,v]));cache.set(items,m)}return m}
+function treeRecord(s,id){return itemIndex(treeIndexes,s.trees).get(id)}
+function collisionGrid(c){let old=collisionGrids.get(c);if(old)return old;const b=c.bounds,C=4,W=Math.floor((b.maxX-b.minX)/C)+1,H=Math.floor((b.maxZ-b.minZ)/C)+1,buckets=Array.from({length:W*H},()=>[]);function insert(o,rad,tree){let x0=Math.max(0,Math.floor((o.x-rad-b.minX)/C)),x1=Math.min(W-1,Math.floor((o.x+rad-b.minX)/C)),z0=Math.max(0,Math.floor((o.z-rad-b.minZ)/C)),z1=Math.min(H-1,Math.floor((o.z+rad-b.minZ)/C));for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++)buckets[j*W+i].push({o,rad,tree})}for(const o of c.obstacles)insert(o,o.r+.39,false);for(const t of c.trees)insert(t,.47+.39,true);old={C,W,buckets};collisionGrids.set(c,old);return old}
 export function patrolPosition(p,time){
- let lengths=p.points.map((a,i)=>dist(a,p.points[(i+1)%p.points.length])),total=lengths.reduce((a,b)=>a+b,0),d=((time*p.speed+p.offset)%total+total)%total;
+ let g=patrolGeometry.get(p);if(!g){let lengths=p.points.map((a,i)=>dist(a,p.points[(i+1)%p.points.length]));g={lengths,total:lengths.reduce((a,b)=>a+b,0)};patrolGeometry.set(p,g)}let {lengths,total}=g,d=((time*p.speed+p.offset)%total+total)%total;
  for(let i=0;i<lengths.length;i++){if(d<=lengths[i]){const a=p.points[i],b=p.points[(i+1)%p.points.length],k=d/lengths[i];return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k,facing:Math.atan2(b.x-a.x,b.z-a.z)}}d-=lengths[i]}return {...p.points[0],facing:0}
 }
-export const built=(s,id)=>s.sites.find(p=>p.id===id)?.built||0;
+export const built=(s,id)=>itemIndex(siteIndexes,s.sites).get(id)?.built||0;
 export function isBuilt(s,id){let p=configOf(s).sites.find(x=>x.id===id);return p&&built(s,id)>=p.cost}
 // Stage equipment is locked until the central deck and light crossbar are complete.
 export function siteAvailable(s,t){return !!t&&!s.done&&t.phase===s.phase&&!isBuilt(s,t.id)&&(t.phase!=='stage'||t.id==='stage'||isBuilt(s,'stage'))}
@@ -160,8 +164,7 @@ export function blocked(s,x,z){
  const c=configOf(s),b=c.bounds,r=.39,f=c.fence;
  if(x<b.minX+r||x>b.maxX-r||z<b.minZ+r||z>b.maxZ-r)return true;
  if(c.river&&z>c.river.minZ-r*.4&&z<c.river.maxZ+r*.4&&(!isBuilt(s,'bridge')||Math.abs(x-c.river.x)>(c.river.w/2-r)))return true;
- for(const o of c.obstacles)if(dist(o,{x,z})<o.r+r)return true;
- for(const t of c.trees)if(dist(t,{x,z})<.47+r&&s.trees.find(v=>v.id===t.id)?.state==='standing')return true;
+ const grid=collisionGrid(c),bucket=grid.buckets[Math.floor((z-b.minZ)/grid.C)*grid.W+Math.floor((x-b.minX)/grid.C)];if(bucket)for(const {o,rad,tree} of bucket)if(Math.hypot(o.x-x,o.z-z)<rad&&(!tree||treeRecord(s,o.id)?.state==='standing'))return true;
  if(isBuilt(s,'west')&&Math.abs(x-f.minX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;
  if(isBuilt(s,'east')&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;
  if(isBuilt(s,'north')&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;
@@ -188,7 +191,7 @@ function routeGoal(s,t){
  return t;
 }
 export function targetFor(s){const c=configOf(s);if(s.done)return null;const p=closest(c.sites.filter(t=>siteAvailable(s,t)),s.player);if(s.stock>0&&p)return routeGoal(s,{...p,kind:'build',label:p.label});let t=harvestTarget(s);return routeGoal(s,t?{...t,kind:'cut',label:'Сгрызть дерево'}:p?{...p,kind:'build',label:p.label}:null)}
-export function harvestTarget(s){const c=configOf(s);let available=c.trees.filter(t=>s.trees.find(v=>v.id===t.id)?.state==='standing'&&(!c.river||isBuilt(s,'bridge')||t.z>c.river.maxZ));return closest(available,s.player)}
+export function harvestTarget(s){const c=configOf(s);const across=!c.river||isBuilt(s,'bridge');let best=null,d=Infinity;for(const t of c.trees){if(treeRecord(s,t.id)?.state!=='standing'||!across&&t.z<=c.river.maxZ)continue;const q=dist(t,s.player);if(q<d){best=t;d=q}}return best}
 export function fenceClosed(s){const c=configOf(s),f=c.sites.filter(v=>v.phase==='fence');return f.length>0&&f.every(v=>isBuilt(s,v.id))}
 export function insideFence(c,q,margin=0){const f=c.fence;return !!f&&q.x>f.minX+margin&&q.x<f.maxX-margin&&q.z>f.minZ+margin&&q.z<f.maxZ-margin}
 export function patrolInside(c,p){return p.points.some(q=>insideFence(c,q))}
