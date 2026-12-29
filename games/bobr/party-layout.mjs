@@ -1,4 +1,4 @@
-import {stageDesign,stageFootprint} from './game.mjs?v=concert-growth-1';
+import {stageDesign,stageFootprint} from './game.mjs?v=festival-lite-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */
@@ -14,9 +14,10 @@ const layoutCache=new WeakMap();
 export function danceLayout(L){
  if(layoutCache.has(L))return layoutCache.get(L);
  const stage=partyStage(L),f=L.fence,legacy=!L.danceArea,r=L.patrols.length;
- // One person per cell, growing from 15 dancers to 88. The river's narrow
- // early enclosure has two rows; larger levels keep existing LED extent.
- const dimensions=[[5,3],[9,2],[6,4],[7,5],[8,5],[7,7],[10,6],[10,7],[9,8],[11,8]];
+ // Preserve the early progression and cap the number of costly articulated
+ // rigs at 24 floor guests from level three. A larger festival is expressed
+ // in the equipment and stage, rather than a continually expanding crowd.
+ const dimensions=[[5,3],[9,2],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4]];
  const index=['forest-rave','river-rave','festival-rave','pine-ridge','silver-crossing','echo-valley','granite-river','mountain-bowl','wide-water','summit-rave'].indexOf(L.id);
  const [cols,rows]=dimensions[Math.max(0,index)],total=cols*rows;
  let floor;
@@ -27,7 +28,8 @@ export function danceLayout(L){
  const w=floor.maxX-floor.minX,h=floor.maxZ-floor.minZ,slots=[];
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++)slots.push(P(floor.minX+(j+.5)*w/cols,floor.minZ+(i+.5)*h/rows));
  // Distribute the rangers throughout the audience, not off to the sides.
- const rangerSlots=new Set(Array.from({length:r},(_,i)=>Math.floor((i+.5)*total/r)));
+ const rangerCount=Math.min(r,4);
+ const rangerSlots=new Set(Array.from({length:rangerCount},(_,i)=>Math.floor((i+.5)*total/rangerCount)));
  const guests=[],rangers=[];slots.forEach((seat,i)=>(rangerSlots.has(i)?rangers:guests).push(seat));
  const design=stageDesign(L),stageGuests=[],perSide=design.backDancers/2;for(let side of [-1,1])for(let i=0;i<perSide;i++){let x=i===0?Math.min(design.half-.65,3.35):i===1?Math.min(design.half-.65,perSide===2?3.35:4.85):Math.min(design.half-.65,4.85),z=i===0?1.12:i===1?(perSide===2?-.55:1.12):-.55;stageGuests.push({x:stage.x+side*x,z:stage.z+z,y:design.top})}const layout={stage,guests,rangers,stageGuests,design,floor,cols,rows,legacy};layoutCache.set(L,layout);return layout
 }

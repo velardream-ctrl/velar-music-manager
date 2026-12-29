@@ -1,9 +1,9 @@
 import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=226-lights';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=concert-growth-1';
-import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=concert-growth-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=festival-lite-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=festival-lite-1';
 import {choreography,cameraOrbit} from './show-motion.mjs?v=226-lights';
-import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage} from './party-layout.mjs?v=concert-growth-1';
+import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage} from './party-layout.mjs?v=festival-lite-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};
 const mcache=new Map(),gcache=new Map();
@@ -472,7 +472,29 @@ function makeConcertScreen(parent,{x,y,z,w,h,mode='brand'}){
   c.globalAlpha=1;tex.needsUpdate=true;
  }draw();return {group,draw,dispose(){tex.dispose();material.dispose();panel.geometry.dispose();haloGeo.dispose();logoGeo.dispose();haloMat.dispose();logoMat.dispose();edge.dispose()}};
 }
-function makeStage(scene,L){
+// Local static hardware batches move with the stage and preserve build-group
+// visibility. No extra light sources or shadow maps are allocated.
+function batchHardware(group,renderer){
+ if(!renderer?.isWebGLRenderer||!THREE.InstancedMesh)return;
+ group.updateMatrixWorld(true);const inverse=new THREE.Matrix4().copy(group.matrixWorld).invert(),groups=new Map();
+ group.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.material.transparent||Array.isArray(o.material)||o.material.userData?.clubEmitter)return;const k=o.geometry.uuid+':'+o.material.uuid+':'+Number(o.castShadow)+':'+Number(o.receiveShadow);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)});
+ for(const arr of groups.values()){if(arr.length<2)continue;const a=arr[0],batch=new THREE.InstancedMesh(a.geometry,a.material,arr.length);batch.name='Batched concert equipment';batch.castShadow=a.castShadow;batch.receiveShadow=a.receiveShadow;
+  arr.forEach((o,i)=>{batch.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld));o.layers.disable(0)});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();group.add(batch);
+ }
+}
+// Stage architecture spans many individually revealed planks. Once fully
+// completed, use identical local instanced geometry (keeps moving DJ/lighting
+// and animated video separate). The exact original meshes return on restart.
+function batchFinishedStage(g,roots,renderer){
+ if(!renderer?.isWebGLRenderer||!THREE.InstancedMesh)return null;
+ g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),groups=new Map(),entries=[];
+ for(const root of roots)root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||!o.layers.isEnabled(0)||Array.isArray(o.material)||o.material.transparent||o.material.userData?.clubEmitter)return;let k=o.geometry.uuid+':'+o.material.uuid+':'+Number(o.castShadow)+':'+Number(o.receiveShadow);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o)});
+ for(const arr of groups.values()){if(arr.length<2)continue;const a=arr[0],b=new THREE.InstancedMesh(a.geometry,a.material,arr.length);b.name='Completed stage instances';b.castShadow=a.castShadow;b.receiveShadow=a.receiveShadow;
+  arr.forEach((o,i)=>b.setMatrixAt(i,new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)));b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();b.visible=false;g.add(b);entries.push({arr,b})}
+ let last=false;
+ return {update(on){if(on===last)return;last=on;for(const {arr,b} of entries){b.visible=on;for(const m of arr)if(on)m.layers.disable(0);else m.layers.enable(0)}},dispose(){for(const {arr,b} of entries){arr.forEach(m=>m.layers.enable(0));g.remove(b);b.dispose?.()}}}
+}
+function makeStage(scene,L,renderer){
  const g=new THREE.Group(),showStage=partyStage(L),design=stageDesign(L),screens=[];g.name='DJ stage assembly';g.position.set(L.stage.x,0,L.stage.z);scene.add(g);
  let deck=box(g,0x5a4a43,[0,.20,0],[5.3,.4,3.8]);
  // Real timber wing decks grow by one plank strip each side at every tier.
@@ -487,6 +509,23 @@ function makeStage(scene,L){
  if(design.tier>=4)for(let side of [-1,1]){const curtain=new THREE.Group();curtain.name='Concert stage wings curtain '+side;curtain.position.set(side*(design.half-.24),0,-1.12);g.add(curtain);const width=.52+Math.min(.5,(design.tier-4)*.08),height=design.truss-.58;for(let j=0;j<7;j++){const xx=(j-3)*width/7;box(curtain,j%2?0x633657:0x442944,[xx,.45+height/2,Math.cos(j*2.7)*.043],[width/7+.022,height,.14],false)}}
  if(design.backScreen){const width=Math.min(5.1,design.width*.62),height=1.34+.20*(design.tier-3),y=.58+height/2+.40;let mount=new THREE.Group();mount.name='Rear LED screen support';g.add(mount);for(let side of [-1,1])box(mount,0x35384a,[side*(width*.40),y/2,-1.70],[.11,y,.13]);screens.push(makeConcertScreen(mount,{x:0,y,z:-1.70,w:width,h:height,mode:'brand'}))}
  if(design.sideScreens){const width=Math.min(2.40,design.half-2.75),height=1.18+.16*(design.tier-6),y=.88+height/2+.7;for(let side of [-1,1]){let mount=new THREE.Group();mount.name='Side LED video tower '+side;g.add(mount);const x=side*(design.half-width/2-.16);box(mount,0x33394c,[x,y/2,-1.08],[.14,y,.18]);screens.push(makeConcertScreen(mount,{x,y,z:-1.08,w:width,h:height,mode:side<0?'left':'right'}))}}
+ // Open festival truss, deliberately no solid roof obscuring Bobr or dancers.
+ if(design.tier>=4){
+  const canopy=new THREE.Group();canopy.name='Open festival lighting truss';g.add(canopy);
+  const hh=design.truss+.54,half=design.half-.09,rear=-1.60,front=.24,span=front-rear;
+  for(let side of [-1,1]){
+   const x=side*(design.half-.22),zRear=design.wingRear+.15;
+   box(canopy,0x35384c,[x,(hh+.45)/2,zRear],[.18,hh-.45,.18],false);
+   box(canopy,0x35384c,[x,(hh+.45)/2,1.67],[.18,hh-.45,.18],false);
+   lineRod(canopy,0x8e92a8,[x,hh,zRear],[x,hh,1.67],.075);
+   lineRod(canopy,0x626e8a,[x,hh-.43,zRear],[x,hh,1.67],.045);
+  }
+  for(let z of [rear,front,1.67])lineRod(canopy,0x606b85,[-half,hh,z],[half,hh,z],.085);
+  for(let x=-half+.25;x<half;x+=.70)lineRod(canopy,0x768099,[x,hh-.18,rear],[x+.22,hh-.18,front],.035);
+  const trim=mat(0x42dbff,{emissive:0x28bcd4,emissiveIntensity:.75});box(canopy,trim,[0,hh-.13,front],[half*2,.065,.045],false);
+  if(design.tier>=7){const sideTrim=mat(0xbc77ff,{emissive:0x7442cb,emissiveIntensity:.6});for(let side of [-1,1])box(canopy,sideTrim,[side*(half-.04),hh-.10,rear+span/2],[.045,.055,span],false)}
+  batchHardware(canopy,renderer);
+ }
  const staircase=new THREE.Group();g.add(staircase);box(staircase,0xc09261,[0,.125,2.20],[2.25,.25,.58]);box(staircase,0xa87a4c,[0,.25,1.94],[2.25,.18,.42]);
  const booth=new THREE.Group();g.add(booth);box(booth,0x24263d,[0,.9,.30],[2.58,.86,.92]);box(booth,0x42466a,[0,1.36,.3],[2.72,.10,.98]);
  const neon=box(booth,mat(0x36efc5,{emissive:0x36efc5,emissiveIntensity:1}),[0,.95,.782],[2.25,.055,.025],false);
@@ -496,11 +535,34 @@ function makeStage(scene,L){
   box(disc,0xffd75e,[.23,.032,.02],[.13,.012,.026],false);
   for(let i=0;i<3;i++)box(booth,0xe6b65d,[side*.22,1.44,.04+i*.2],[.07,.035,.075],false);
  }
+ if(design.tier>=4){
+  const console=new THREE.Group();console.name='Professional DJ mixer';booth.add(console);
+  box(console,0x151c29,[0,1.46,.30],[.57,.10,.72],false);
+  for(let j=0;j<4;j++){let x=-.20+j*.133;box(console,0x858ba1,[x,1.525,.29],[.023,.014,.37],false);box(console,0x38d9e8,[x,1.54,.12+(j%3)*.10],[.075,.027,.06],false)}
+  for(let side of [-1,1]){box(console,0x243b50,[side*.96,1.46,.70],[.47,.10,.18],false);for(let i=0;i<4;i++)box(console,i%2?0xdc5dff:0x69f2d2,[side*.8+i*.10-.15,1.52,.70],[.075,.021,.085],false)}
+  if(design.tier>=7)for(let side of [-1,1]){let x=side*1.52;box(console,0x1d2534,[x,.94,.28],[.48,.93,.91],false);box(console,0x61778e,[x,1.45,.29],[.51,.07,.87],false);for(let j=0;j<4;j++)box(console,j%2?0xffbc53:0x48e4d7,[x+(j%2-.5)*.16,1.50,.14+Math.floor(j/2)*.24],[.14,.022,.15],false)}
+  batchHardware(console,renderer);
+ }
  const sound=new THREE.Group(),speakerRings=[];g.add(sound);
  for(const side of [-1,1]){let x=side*1.91;box(sound,0x242c45,[x,1.34,.83],[.72,1.72,.58]);for(let i=0;i<3;i++){const y=[.86,1.39,1.89][i],color=[0xff3146,0x438aff,0x29ee79][i],r=[.26,.205,.165][i];ell(sound,0x101521,[x,y,1.13],[r+.04,r+.04,.05],false);ell(sound,0x35465b,[x,y,1.16],[r*.58,r*.58,.039],false);
  const material=new THREE.MeshBasicMaterial({color});material.userData.clubEmitter=true;const neon=mesh(geo("club-neon-ring",()=>new THREE.TorusGeometry(1,.19,8,32)),material,[x,y,1.18],[r,r,r],sound,false);neon.name="Club speaker ring "+i;
  const core=new THREE.MeshBasicMaterial({color});core.userData.clubEmitter=true;const cone=ell(sound,core,[x,y,1.196],[r*.53,r*.53,.027],false);cone.name="Speaker LED centre "+side+"-"+i;
  speakerRings.push({material,core,base:new THREE.Color(color),band:i})}}
+ if(design.tier>=4){
+  const rig=new THREE.Group();rig.name='Concert speaker arrays';sound.add(rig);
+  const colorBands=[0xff3146,0x438aff,0x29ee79],mats=colorBands.map(color=>{const m=new THREE.MeshBasicMaterial({color});m.userData.clubEmitter=true;return m});
+  for(let band=0;band<3;band++)speakerRings.push({material:mats[band],core:mats[band],base:new THREE.Color(colorBands[band]),band,shared:true});
+  for(let side of [-1,1]){const x=side*(design.half-.34),z=.25;
+   const modules=design.tier>=9?4:design.tier>=7?3:2;
+   for(let j=0;j<modules;j++){const y=(design.tier>=6?1.12:.67)+.43*j;
+    box(rig,0x222938,[x,y,z],[.62,.42,.55],false);
+    ell(rig,0x121825,[x,y,z+.287],[.29,.19,.04],false);
+    const led=mesh(geo("array-led-ring",()=>new THREE.TorusGeometry(1,.13,6,16)),mats[j%3],[x,y,z+.332],[.21,.145,.16],rig,false);led.name='Speaker array LED';
+   }
+   if(design.tier>=6){let sx=x;box(rig,0x191f2a,[sx,.65,z],[.66,.42,.67],false);ell(rig,0x101521,[sx,.66,z+.34],[.29,.19,.04],false);mesh(geo("array-led-ring",()=>new THREE.TorusGeometry(1,.13,6,16)),mats[0],[sx,.66,z+.38],[.25,.18,.16],rig,false).name='Subwoofer bass LED'}
+  }
+  batchHardware(rig,renderer);
+ }
  const beams=new THREE.Group(),spots=[];g.add(beams);
  const up=new THREE.Vector3(0,1,0),pointDir=new THREE.Vector3(),tip=new THREE.Vector3();
  for(let j=0;j<design.spots;j++){let color=[0xe375ff,0x38efd4,0xffde6b,0x64b7ff][j%4],span=design.tier===1?3.70:Math.max(3.7,design.width-1.6),x=-span/2+j*span/(design.spots-1);
@@ -538,6 +600,18 @@ function makeStage(scene,L){
   const spill=mesh(geo("mirror-spill",()=>new THREE.CircleGeometry(.21,16)),spillMaterial,[0,.126,0],[1,1,1],g,false);spill.name="Disco ray floor reflection "+i;spill.rotation.x=-Math.PI/2;spill.visible=false;
   mirrorRays.push({shaft,material:m,spill,spillMaterial,band:i%3})
  }
+ // Sky wash fixtures attached to the truss, not floating above it. Use
+ // light cones only, not additional real-time PointLights or shadow maps.
+ const skyline=[],skyUp=new THREE.Vector3(0,1,0),skyDir=new THREE.Vector3();
+ if(design.tier>=6){const count=design.tier>=9?4:2;
+  for(let j=0;j<count;j++){const color=[0x52dfff,0xce72ff,0x69f7c4,0xffdb77][j],x=(j/(count-1)-.5)*(design.width-1),base=new THREE.Vector3(x,design.truss+.64,.24);
+   const fixture=new THREE.Group();fixture.name='Sky moving head '+j;fixture.position.copy(base);beams.add(fixture);
+   box(fixture,0x2a344b,[0,-.08,0],[.27,.12,.27],false);const head=cyl(fixture,mat(color,{emissive:color,emissiveIntensity:.8}),[0,.05,0],[.13,.25,.13],1,1,false);
+   const m=new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});m.userData.clubEmitter=true;
+   const shaft=mesh(geo('sky-beam',()=>new THREE.ConeGeometry(1,1,8,1,true)),m,base.toArray(),[.32,7,.32],beams,false);shaft.name='Sky light beam '+j;shaft.visible=false;skyline.push({shaft,head,base,material:m,band:j%3});
+  }
+ }
+ function updateSky(phase,night,bands,rhythm,active,party){skyline.forEach(({shaft,head,base,material,band},j)=>{const a=phase*.66+j*1.9;skyDir.set(.35*Math.sin(a),1,.25*Math.cos(a*.81)).normalize();head.quaternion.setFromUnitVectors(skyUp,skyDir);shaft.position.copy(base).addScaledVector(skyDir,3.55);shaft.quaternion.setFromUnitVectors(skyUp,skyDir.clone().negate());shaft.visible=party&&active;material.opacity=night*(.035+(bands[band]||0)*.10+rhythm*.10)})}
  mirror.visible=false;
  function pointMirror(phase){
   const targets=mirrorRayTargets(L,phase);
@@ -550,7 +624,7 @@ function makeStage(scene,L){
  }
  pointMirror(0);
  sound.visible=false;beams.visible=false;booth.visible=false;
- return {g,deck,sound,booth,beams,spots,orb,neon,speakerRings,mirror,mirrorRays,pointMirror,pointSpots,records,screens};
+ return {g,deck,sound,booth,beams,spots,orb,neon,speakerRings,mirror,mirrorRays,pointMirror,pointSpots,records,screens,updateSky};
 }
 function labelTexture(text){const c=document.createElement('canvas');c.width=512;c.height=192;const x=c.getContext('2d');x.fillStyle='#153c37';x.fillRect(0,0,512,192);x.strokeStyle='#efd16d';x.lineWidth=7;x.strokeRect(4,4,504,184);x.fillStyle='#fff9dc';x.textAlign='center';x.textBaseline='middle';x.font='bold 55px system-ui';x.fillText(text,256,99,480);let tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;}
 // Physical two-sided club sign, rigidly mounted atop the gate lintel.
@@ -618,7 +692,7 @@ export function partyFraming(stage,actors,width,height,view={x:7,y:9.5,z:12.5},d
  }
  // The stage arch/speakers/DJ and floor are separate envelopes; avoiding
  // a giant merged box leaves more room for the characters on a phone.
- const half=design?design.half+.45:3.1;bounds(stage.x-half,stage.x+half,0,design?design.height:4.0,stage.z-2.2,stage.z+2.7);
+ const half=design?design.half+.45:3.1;bounds(stage.x-half,stage.x+half,0,design?design.height+(design.tier>=4?.25:0):4.0,stage.z-2.2,stage.z+2.7);
  if(danceArea)bounds(danceArea.minX-.25,danceArea.maxX+.25,0,2.4,danceArea.minZ-.25,danceArea.maxZ+.25);else bounds(stage.x-3.6,stage.x+3.6,0,2.4,stage.z+2.1,stage.z+6.7);
  // Include animals actually approaching the floor (river-level gate farther).
  for(const a of actors){if(!a.visible)continue;const q=a.position||a;bounds(q.x-.88,q.x+.88,Math.max(0,q.y-.1),q.y+2.6,q.z-.88,q.z+.88)}
@@ -631,7 +705,7 @@ export function partyFraming(stage,actors,width,height,view={x:7,y:9.5,z:12.5},d
 export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  const scene=new THREE.Scene();if(!supplied||supplied.isWebGLRenderer){scene.updateMatrix();scene.matrixAutoUpdate=false}scene.background=new THREE.Color(0xc9e1d5);scene.fog=new THREE.Fog(0xc9e1d5,26,65);
  let renderer=supplied;if(!renderer){try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})}catch(e){console.warn('WebGL недоступен, включён программный 3D-рендер.');renderer=createSoftwareRenderer()}}
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const fullDpr=Math.min(window.devicePixelRatio||1,1.5);let renderDpr=fullDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;host.appendChild(renderer.domElement);
  renderer.domElement.setAttribute('aria-label','Трёхмерная сцена леса');const camera=new THREE.OrthographicCamera(-12,12,10,-10,.1,100);let aspect=1,zoom=8.5,focus=new THREE.Vector3(),first=true,wasParty=false;
  const hemi=new THREE.HemisphereLight(0xfff0cc,0x5f7f74,2.1);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff1cb,2.25);sun.position.set(-11,21,13);scene.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-22,right:22,top:21,bottom:-21,near:1,far:65});sun.shadow.normalBias=.035;
@@ -657,7 +731,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  for(let i=0;i<22;i++){let x=i<12?B.minX+.4:B.maxX-.35,z=B.minZ+.5+(i%11)*(D-1.2)/10;if(R&&z>=R.minZ&&z<=R.maxZ)continue;let t=tree(x,z,10+i);t.root.scale.setScalar(.85+rnd(i)*.27);scene.add(t.root)}
  const marks=new Map();L.trees.forEach((v,i)=>{const a=tree(v.x,v.z,i,true);scene.add(a.root);const circle=ring(a.root,0xffd76b,[0,.06,0],.99,true);let stump=cyl(a.root,0xa77b4a,[0,.17,0],[.28,.34,.28]);stump.name="Tree stump "+v.id;stump.visible=false;marks.set(v.id,{...a,circle,stump,fall:0,previous:'standing'})});
  const sceneryRoots=scene.children.filter(o=>o.isGroup||o.isMesh);
- const stage=makeStage(scene,L);const siteMap=new Map();
+ const stage=makeStage(scene,L,renderer);const siteMap=new Map();
  for(const p of L.sites){let holder=new THREE.Group();holder.name='Build site '+p.id;holder.position.set(p.x,.02,p.z);scene.add(holder);
   let disc=mesh(new THREE.CylinderGeometry(.9,.9,.07,36),mat(p.phase==='bridge'?0x346e88:p.phase==='fence'?0x365d4c:0x544d78,{transparent:true,opacity:.85}),[0,.025,0],[1,1,1],holder,false);
   ring(holder,p.phase==='bridge'?0x7af7ff:p.phase==='fence'?0xffd569:0xc39afa,[0,.076,0],.93,true);
@@ -673,13 +747,21 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  fenceSegment('gateLeft',[F.minX,F.maxZ],[L.gate.x-1.6,F.maxZ],leftCount);
  fenceSegment('gateRight',[L.gate.x+1.6,F.maxZ],[F.maxX,F.maxZ],rightCount);
  const arch=new THREE.Group();arch.position.set(L.gate.x,0,F.maxZ);scene.add(arch);for(let s of [-1,1])board(arch,[s*1.6,1.13,0],[.28,2.26,.28]);board(arch,[0,2.15,0],[3.5,.31,.29]);const clubSign=makeClubSign(arch);arch.visible=false;sectionParts.gate=[...sectionParts.gateLeft,...sectionParts.gateRight,arch];
+ // LED fence accent only in finished concert, four cheap material groups.
+ const fenceGlow=[];if(audience.design.tier>=7){const frame=new THREE.Group();frame.name='Festival fence LED trim';scene.add(frame);frame.visible=false;
+  const pins=[];for(let x=F.minX+1;x<F.maxX-.5;x+=1.9){pins.push([x,1.39,F.minZ]);if(Math.abs(x-L.gate.x)>2)pins.push([x,1.39,F.maxZ])}for(let z=F.minZ+1;z<F.maxZ-.5;z+=1.9){pins.push([F.minX,1.39,z],[F.maxX,1.39,z])}
+  [0x40e9f2,0xdf71ff,0xffd26a].forEach((color,b)=>{const m=new THREE.MeshBasicMaterial({color});m.userData.clubEmitter=true;const entries=pins.filter((_,i)=>i%3===b);
+   if(renderer.isWebGLRenderer&&THREE.InstancedMesh){const batch=new THREE.InstancedMesh(boxGeo(),m,entries.length);const mat4=new THREE.Matrix4();entries.forEach((v,i)=>{mat4.makeScale(.24,.055,.16);mat4.setPosition(...v);batch.setMatrixAt(i,mat4)});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();frame.add(batch)}
+   else entries.forEach(v=>box(frame,m,v,[.24,.055,.16],false));fenceGlow.push({frame,m,base:new THREE.Color(color),band:b})
+  })
+ }
  const bridgeParts=[];if(R){const count=cost('bridge'),len=(R.maxZ-R.minZ+.45)/count;
   for(let i=0;i<count;i++){const g=new THREE.Group();scene.add(g);let z=R.maxZ+.225-(i+.5)*len;g.position.set(R.x,0,z);board(g,[0,.035,0],[R.w,.17,len-.025]);for(let sign of [-1,1]){board(g,[sign*(R.w*.48),.28,0],[.14,.58,.13]);board(g,[sign*(R.w*.48),.5,0],[.12,.12,len+.02]);}g.visible=false;bridgeParts.push(g)}
  }
  sceneryRoots.push(...Object.values(sectionParts).flat(),...bridgeParts);
  const staticPartyBatch=batchPartyScenery(scene,renderer,[...new Set(sceneryRoots)],marks);let sceneryBatched=false,sceneryState=null;
  // Stage meshes reveal with the appropriate level's costs.
- let stageBase=stage.g.children.filter(o=>![stage.booth,stage.sound,stage.beams].includes(o));const stageParts=Array.from({length:cost('stage')},()=>[]);stageBase.forEach((o,i)=>stageParts[Math.min(stageParts.length-1,Math.floor(i*stageParts.length/stageBase.length))].push(o));
+ let stageBase=stage.g.children.filter(o=>![stage.booth,stage.sound,stage.beams].includes(o));const stageParts=Array.from({length:cost('stage')},()=>[]);stageBase.forEach((o,i)=>stageParts[Math.min(stageParts.length-1,Math.floor(i*stageParts.length/stageBase.length))].push(o));const stageBatch=batchFinishedStage(stage.g,stageBase,renderer);
  const player=createActor('beaver',true);player.root.scale.setScalar(1.14);scene.add(player.root);const stack=new THREE.Group();stack.position.set(0,.10,-.58);player.spine.add(stack);
  const rack=[];for(let i=0;i<32;i++){let b=box(stack,i%2?0xd4a164:0xe7be82,[0,.08+i*.105,0],[.97,.095,.43]);b.rotation.y=(i%3-1)*.025;rack.push(b);}
  const workers=L.patrols.map((p,i)=>{let w=worker(p.variant||0);w.root.name='Ranger dancer '+i;scene.add(w.root);let danger=ring(w.root,0xff7954,[0,.03,0],(p.radius||.92)+.23,true);danger.visible=false;return {p,...w,danger}});
@@ -761,8 +843,23 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   const deckHalfHeight=Math.max(2.25,2.15/aspect),base=wasParty?zoom+(deckHalfHeight*2.75-zoom)*djMix:zoom;
   const z=base/(wasParty?zoomScale:gameZoomScale);camera.left=-z*aspect;camera.right=z*aspect;camera.top=z;camera.bottom=-z;if(updateMatrix)camera.updateProjectionMatrix()}
  function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty){zoom=gameBase();gameZoomTarget=gameOverview?gameMin():clip(gameZoomTarget,gameMin(),4);gameZoomScale=Math.max(gameMin(),gameZoomScale)}renderer.setSize(w,h,false);projectCamera()}
+ // Sustained-load watchdog uses actual frame intervals, not a synthetic
+ // device list. Do not penalize tab suspension or occasional loading spikes.
+ let slowFrames=0,fastFrames=0,qualityLast=-Infinity,shadowFrame=0;
+ function adaptRender(t,party,previous){
+  if(previous===null||!renderer.isWebGLRenderer)return;
+  const interval=t-previous;if(interval<=0||interval>.20){slowFrames=fastFrames=0;return}
+  if(interval>.039){slowFrames++;fastFrames=0}else if(interval<.023){fastFrames++;slowFrames=Math.max(0,slowFrames-1)}else{slowFrames=Math.max(0,slowFrames-1);fastFrames=0}
+  if(t-qualityLast>4&&(slowFrames>=45||fastFrames>=300&&renderDpr<fullDpr)){
+   const next=slowFrames>=45?Math.max(Math.min(fullDpr,.70),renderDpr-.20):Math.min(fullDpr,renderDpr+.10);slowFrames=fastFrames=0;
+   if(Math.abs(next-renderDpr)>.001){renderDpr=next;renderer.setPixelRatio(renderDpr);renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);qualityLast=t}
+  }
+  // At night the shadows remain, but the practically dark sun map is
+  // refreshed at a lower rate only on devices struggling with frame time.
+  if(renderer.shadowMap){const spare=party&&night>.85&&renderDpr<fullDpr-.05;renderer.shadowMap.autoUpdate=!spare;if(spare)renderer.shadowMap.needsUpdate=(shadowFrame++%3===0)}
+ }
  function update(s,t,inputCue=0){
-  let party=s.phase==='party',p=s.player;attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
+  let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
   const cue=typeof inputCue==='object'?inputCue:{energy:Number(inputCue)||0,bpm:Number(typeof document!=='undefined'&&document.getElementById?.('fxBpm')?.value)||128,rate:Number(typeof document!=='undefined'&&document.getElementById?.('audio')?.playbackRate)||1};
   const beat=cue.energy||0,reduced=!!cue.reduced,dt=previousFrame===null?0:clip(t-previousFrame,0,.1);previousFrame=t;
   if(R){const waterDt=waterLast===null?0:clip(t-waterLast,0,.18);waterLast=t;if(!reduced)waterTime+=waterDt;const bridge=built(s,'bridge')>0;waterLines.forEach(({streak,spec})=>{const q=riverStreakPose(L,spec,waterTime,bridge);streak.position.x=q.x;streak.material.opacity=q.opacity;streak.visible=q.opacity>.015})}
@@ -782,7 +879,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   L.sites.forEach(v=>{let o=siteMap.get(v.id),n=built(s,v.id);o.holder.visible=siteAvailable(s,v);let txt=(v.cost-n)+' 🪵';if(o.last!==txt){o.label.material.map?.dispose();o.label.material.map=labelTexture(txt);o.label.material.needsUpdate=true;o.last=txt}});
   for(const id of ['west','east','north','gate'])sectionParts[id].forEach((g,i)=>g.visible=i<built(s,id));bridgeParts.forEach((o,i)=>o.visible=i<built(s,'bridge'));
   stageParts.forEach((part,i)=>part.forEach(o=>o.visible=i<built(s,'stage')));
-  const stageReady=isBuilt(s,'stage');stage.booth.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.25);stage.beams.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.75);stage.sound.visible=stageReady&&built(s,'speakers')>=Math.ceil(cost('speakers')*.5);}
+  const stageReady=isBuilt(s,'stage');stageBatch?.update(stageReady);stage.booth.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.25);stage.beams.visible=stageReady&&built(s,'dj')>=Math.ceil(cost('dj')*.75);stage.sound.visible=stageReady&&built(s,'speakers')>=Math.ceil(cost('speakers')*.5);}
   rack.forEach((b,i)=>b.visible=!party&&i<s.stock);player.root.scale.setScalar(party?.76:1);player.root.position.set(party?showStage.x:p.x,party?.43:0,party?showStage.z-.47:p.z);player.root.rotation.y=party?0:p.facing;
   animateActor(player,party?'dj':s.action?.kind==='cut'?'cut':p.velocity>.1?(p.velocity>4.5?'run':'walk'):'idle',t,danceCue);
   player.root.visible=party||s.invulnerable<=0||Math.floor(t*11)%4!==2;
@@ -798,6 +895,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   const reserved=[];let routeBudget=audience.legacy?Infinity:1,exitGateBusy=false;const exitReserved=workers.filter(w=>w.exitRoute?.ok).map(w=>w.exitRoute.goal);
   workers.forEach((w,i)=>{const guard=w.p;let q;
    if(party){
+    if(i>=audience.rangers.length){w.root.visible=false;w.danger.visible=false;return}
     if(!w.partyRoute&&routeBudget>0){routeBudget--;const from=w.lastGuard||outsidePose(s,L,guard);w.partyRoute=partyRoute(s,L,from,i,reserved);w.partyAt=t+i*.12}
     if(w.partyRoute){reserved.push(w.partyRoute.goal);q=routePose(w.partyRoute,Math.max(0,t-w.partyAt)*Math.max(2.6,guard.speed),w.lastGuard?.facing||0);
     if(!q.moving&&w.partyRoute.ok)q.facing=Math.PI+(i%2===0?.15:-.15)}
@@ -841,7 +939,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   // frequency strength still sets amplitude. Both cabinets share one phase.
   const level=Math.min(1.35,.042+n*(.035+response*.075+weight*(response*.24+rhythm*accent*(.62+.95*response))));
   material.color.copy(base).multiplyScalar(level);
-  core.color.copy(base).multiplyScalar(.018+n*(.018+response*.025+weight*(response*.08+rhythm*accent*(.23+.40*response))));
+  if(core!==material)core.color.copy(base).multiplyScalar(.018+n*(.018+response*.025+weight*(response*.08+rhythm*accent*(.23+.40*response))));
  });
   danceTiles.forEach(({material,rim,base,tint,band,row,col},i)=>{
   // Alternating stripes, diagonal trails and checkerboard cells advance
@@ -858,8 +956,10 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  if(tileBatch)tileBatch.instanceColor.needsUpdate=true;
   lightPools.forEach(({group,materials},i)=>{group.visible=party;materials.forEach((m,j)=>m.opacity=party?n*(.035+glow*bands[i%3]*.04+rhythm*(.075+j*.025)):0)});
 
+  stage.updateSky(motion.phase,n,bands,rhythm,motion.active,party);
+  fenceGlow.forEach(({frame,m,base,band})=>{frame.visible=party;m.color.copy(base).multiplyScalar(.12+n*(.18+glow*bands[band]*.4+rhythm*.55))});
   if(motion.active){stage.pointSpots(motion.phase);stage.pointMirror(motion.phase);stage.orb.rotation.y+=motion.delta*1.10}
- if(!party){stage.pointSpots(0);stage.pointMirror(0);stage.orb.rotation.y=0}
+ if(!party&&wasParty){stage.pointSpots(0);stage.pointMirror(0);stage.orb.rotation.y=0}
  stage.spots.forEach(({spot,lamp,pool,poolMaterials,band})=>{const response=glow*bands[band];spot.visible=party;pool.visible=party;spot.material.opacity=party?n*(.024+response*.075+rhythm*.12):0;poolMaterials.forEach((m,i)=>m.opacity=party?n*(.035+response*.08+rhythm*(.065+i*.045)):0);lamp.material.emissiveIntensity=.32+n*(.34+response*.9+rhythm*1.85)});
  stage.mirror.visible=party;
  stage.mirrorRays.forEach(({shaft,material,spill,spillMaterial,band},i)=>{
@@ -900,5 +1000,5 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   }else{const mix=overviewMix(),natural=Math.hypot(cameraDir.x,15.5,cameraDir.z),nx=cameraDir.x/natural,ny=15.5/natural,nz=cameraDir.z/natural;const maxAhead=(B.maxX-focus.x+3)*nx+(12-focus.y)*ny+(B.maxZ-focus.z+3)*nz;const d=natural+Math.max(0,maxAhead+4-natural)*mix,extra=d-natural;camera.position.set(focus.x+nx*d,focus.y+ny*d,focus.z+nz*d);camera.far=Math.max(100,d+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)+16);scene.fog.near=26+extra;scene.fog.far=65+extra+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)*mix}
   camera.updateProjectionMatrix();camera.lookAt(focus);renderer.render(scene,camera);
  }
- resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());renderer.dispose();renderer.domElement.remove()}};
+ resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();stageBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());renderer.dispose();renderer.domElement.remove()}};
 }

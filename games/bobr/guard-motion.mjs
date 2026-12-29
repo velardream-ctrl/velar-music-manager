@@ -1,5 +1,5 @@
-import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=concert-growth-1';
-import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=concert-growth-1';
+import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=festival-lite-1';
+import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=festival-lite-1';
 const P=(x,z)=>({x,z}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function guardExitGoal(L,rank=0){const side=rank%2?1:-1,row=Math.floor(rank/2);return P(L.gate.x+side*(3.25+row*2.35),L.fence.maxZ+1.95+row*1.0)}
 export function guardExitRank(L,p){return Math.max(0,L.patrols.filter(q=>patrolInside(L,q)).findIndex(q=>q.id===p.id))}
@@ -53,7 +53,7 @@ export function guardRoute(s,L,from,base,allowed=()=>true){
  return {points:[from],goal:from,ok:false}
 }
 export function exitRoute(s,L,from,rank=0,occupied=[]){const allowed=p=>!insideFence(L,p)&&p.z>L.fence.maxZ+.9&&Math.abs(p.x-L.gate.x)>1.8&&occupied.every(q=>dist(p,q)>=2.15);const clearPatrol=p=>L.patrols.filter(g=>!patrolInside(L,g)).every(g=>g.points.every((a,i)=>{const b=g.points[(i+1)%g.points.length],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz)>=1.8}));let r=guardRoute(s,L,from,guardExitGoal(L,rank),p=>allowed(p)&&clearPatrol(p));if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank+2),p=>allowed(p)&&clearPatrol(p));if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank),allowed);if(!r.ok)r=guardRoute(s,L,from,guardExitGoal(L,rank+2),allowed);return r}
-export function partyRoute(s,L,from,i,occupied=[]){const base=guardDanceGoal(L,i),layout=danceLayout(L),crowd=layout.guests,a=layout.floor;return guardRoute(s,L,from,base,p=>dist(p,base)<.01&&p.x>=a.minX+.78&&p.x<=a.maxX-.78&&p.z>=a.minZ+.78&&p.z<=a.maxZ-.78&&crowd.every(q=>dist(p,q)>1.58)&&layout.rangers.every((q,j)=>j===i||dist(p,q)>1.58)&&occupied.every(q=>dist(p,q)>1.58))}
+export function partyRoute(s,L,from,i,occupied=[]){const base=guardDanceGoal(L,i),layout=danceLayout(L),crowd=layout.guests,a=layout.floor;if(!base)return {points:[from],goal:from,ok:false};return guardRoute(s,L,from,base,p=>dist(p,base)<.01&&p.x>=a.minX+.78&&p.x<=a.maxX-.78&&p.z>=a.minZ+.78&&p.z<=a.maxZ-.78&&crowd.every(q=>dist(p,q)>1.58)&&layout.rangers.every((q,j)=>j===i||dist(p,q)>1.58)&&occupied.every(q=>dist(p,q)>1.58))}
 export function routePose(route,distance,facing=0){const ps=route.points;let d=Math.max(0,distance);for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],len=dist(a,b);if(len<.0001)continue;facing=Math.atan2(b.x-a.x,b.z-a.z);if(d<len)return {x:a.x+(b.x-a.x)*d/len,z:a.z+(b.z-a.z)*d/len,facing,moving:true};d-=len}return {...ps.at(-1),facing,moving:false}}
 export function outsidePose(s,L,p){return fenceClosed(s)&&patrolInside(L,p)?{...guardExitGoal(L,guardExitRank(L,p)),facing:Math.PI,moving:false}: {...patrolPosition(p,s.time),moving:true}}
 const tau=Math.PI*2;

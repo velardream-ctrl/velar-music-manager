@@ -1,4 +1,4 @@
-import {blocked,configOf,dist,built,harvestTarget,siteAvailable} from './game.mjs?v=concert-growth-1';
+import {blocked,configOf,dist,built,harvestTarget,siteAvailable} from './game.mjs?v=festival-lite-1';
 const CELL=.45,EPS=.09;
 const P=(x,z)=>({x,z});
 // Check the actual collision rules, including the axis-separated physics step.

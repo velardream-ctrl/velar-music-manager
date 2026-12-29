@@ -1,5 +1,5 @@
 /* Russia pilot: local-only guest session. No requests, identity, accounts or invitations. */
-import {createState, configOf, nextLevel} from './game.mjs?v=concert-growth-1';
+import {createState, configOf, nextLevel} from './game.mjs?v=festival-lite-1';
 export function installGuestSession({get,set,guestSave,status}){
  status.textContent='Гостевой режим · прогресс на этом устройстве';
  return {
