@@ -1,9 +1,9 @@
 import * as THREE from './three.module.min.js';
-import {createSoftwareRenderer} from './software3d.mjs?v=smooth-orbit-1';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=smooth-orbit-1';
-import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=smooth-orbit-1';
-import {choreography,cameraOrbit} from './show-motion.mjs?v=smooth-orbit-1';
-import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage} from './party-layout.mjs?v=smooth-orbit-1';
+import {createSoftwareRenderer} from './software3d.mjs?v=idle-show-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=idle-show-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=idle-show-1';
+import {choreography,cameraOrbit} from './show-motion.mjs?v=idle-show-1';
+import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo} from './party-layout.mjs?v=idle-show-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};
 const mcache=new Map(),gcache=new Map();
@@ -380,6 +380,14 @@ function danceMotion(r,mode,t,cue,seed){const target=danceTarget(cue),s=r._dance
  else if(waiting.kind==='wrist'){hand.x=-.60*g;hand.z=side*(.14+.15*g);forearm.x=-.14-1.04*g;rest.head.x=.16*g;rest.head.y+=side*.14*g}
  else if(waiting.kind==='brush'){hand.x=.20*g;forearm.x=-.14-.22*g;rest.spine.x+=.10*g;rest.head.x=.15*g}
  else if(waiting.kind==='deck'){rest.head.x=.17*g;rest.head.y+=side*.16*g;hand.x=-.72*g;forearm.x=-.14-.25*g}
+ // Only the two chosen seated neighbours get a brief, asynchronous comic
+ // reaction. Smooth envelope, planted feet, no dance beat and no audio.
+ const reaction=cue?.waitingReaction;if(!dj&&!active&&!cue?.reduced&&reaction?.amount>0){
+  const v=clip(reaction.amount,0,1),dir=reaction.side<0?-1:1,[arm,elbow]=rest.arms[dir>0?1:0];
+  rest.head.y+=dir*.30*v;rest.spine.y+=dir*.11*v;
+  if(reaction.kind==='laugh'){rest.head.x+=.16*v;rest.spine.x+=.09*v;rest.spine.z+=dir*.026*v;arm.x+=(-.78-arm.x)*v;arm.z+=(dir*.23-arm.z)*v;elbow.x+=(-1.24-elbow.x)*v}
+  else if(reaction.kind==='mime'){rest.head.z+=dir*.06*v;arm.x+=(-.22-arm.x)*v;arm.z+=(dir*.62-arm.z)*v;elbow.x+=(-.49-elbow.x)*v}
+ }
  blendPose(r,rest,s.mix<.009?0:s.mix);
  if(s.age<.52)blendPose(r,s.from,smooth(s.age/.52));else s.from=null;
 }
@@ -806,6 +814,12 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  const length=points.slice(1).reduce((n,q,i)=>n+Math.hypot(q.x-points[i].x,q.z-points[i].z),0);
  return {points,goal:seat,length,ok:true}
  });
+ const guestArrivalTimes=guestPaths.map((path,i)=>i*(audience.legacy?.34:.20)+path.length/3.25);
+ const idleSoloDirector=createIdleSolo(audience.guests,guestArrivalTimes);
+ // Private animation-only cue; never enters mixer, record rotation, lighting,
+ // camera or the six stage backup dancers. Reuse two neighbour cue objects.
+ const soloCue={dancing:true,energy:.5,bpm:96,rate:1,clock:0};
+ const neighbourCues=[{dancing:false,energy:0,waitingReaction:{kind:'laugh',side:1,amount:0}},{dancing:false,energy:0,waitingReaction:{kind:'mime',side:1,amount:0}}];
  const partyFloor=new THREE.Group(),danceTiles=[],lightPools=[];partyFloor.name='Club dance floor';partyFloor.position.set(0,0,0);scene.add(partyFloor);partyFloor.visible=false;
  // Distinct inset LED cells, bright colored glass faces, illuminated edges
  // and fine dark joints. A two-surface cell reads clearly from either camera.
@@ -896,8 +910,15 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   const source=party&&(cue.audibleSource??cue.playing??(beat>0)),signalNow=source&&(cue.danceActive??cue.active??(beat>0));
   audioHold=!source?0:signalNow?.30:Math.max(0,audioHold-dt);
   const danceCue=party?{...cue,dancing:audioHold>0}:beat;
+  // A live track OR sampler suppresses the comedy, even within a quiet
+  // musical passage. Native/reduced-mode cues never enter this director.
+  let silentScene=null;
+  if(party&&!source&&!reduced&&!audioHold){
+   silentScene=idleSoloDirector.update(t,t-partyStart);
+   if(silentScene){soloCue.clock=Math.max(.001,silentScene.elapsed*2);for(let i=0;i<neighbourCues.length;i++){const r=silentScene.reactions[i],v=neighbourCues[i].waitingReaction;v.amount=r.amount;v.side=r.side}}
+  }else idleSoloDirector.reset();
   recordDrive+=(Number(audioHold>0)-recordDrive)*(1-Math.exp(-dt/.22));
-  stage.records.forEach((disc,i)=>{if(recordDrive>.012&&party)disc.rotation.y+=dt*recordDrive*(i?2.45:2.7)});
+  stage.records.forEach((disc,i)=>{if(recordDrive>.012&&party&&source)disc.rotation.y+=dt*recordDrive*(i?2.45:2.7)});
   night=party?Math.min(1,night+dt/5.5):Math.max(0,night-dt/2.0);
   const view=party?orbit.update(t,reduced):null;
   if(sceneryState!==s||!party){sceneryBatched=false;sceneryState=party?s:null}
@@ -943,7 +964,14 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   partyFloor.visible=party;if(!party&&wasParty)allDancers.forEach(a=>a.root.visible=false);if(party)dancers.forEach((a,i)=>{a.root.visible=true;let elapsed=t-partyStart-i*(audience.legacy?.34:.20),finalX=audience.guests[i].x;
    if(elapsed<0){a.root.visible=false;return}
    const enter=guestPaths[i],distance=elapsed*3.25,q=routePose(enter,distance,Math.PI);a.root.position.set(q.x,0,q.z);
-   if(q.moving){a.root.rotation.y=q.facing;animateActor(a,'walk',t,0,i)}else{a.root.rotation.y=Math.PI+Math.atan2((showStage.x-finalX)*.12,2.1)*.35;animateActor(a,'dance',t,danceCue,i)}
+   if(q.moving){a.root.rotation.y=q.facing;animateActor(a,'walk',t,0,i)}else{
+    a.root.rotation.y=Math.PI+Math.atan2((showStage.x-finalX)*.12,2.1)*.35;
+    let actorCue=danceCue;
+    if(silentScene){if(silentScene.index===i&&silentScene.active)actorCue=soloCue;else if(silentScene.reactions[0].index===i&&silentScene.reactions[0].amount>0)actorCue=neighbourCues[0];else if(silentScene.reactions[1].index===i&&silentScene.reactions[1].amount>0)actorCue=neighbourCues[1]}
+    if(reduced&&a._silentSolo&&a._danceState)a._danceState.mix=0;
+    a._silentSolo=!!(silentScene&&silentScene.index===i);
+    animateActor(a,'dance',t,actorCue,i)
+   }
 
   });
   if(party)stageDancers.forEach((a,i)=>{const elapsed=t-partyStart-i*.75;if(elapsed<0){a.root.visible=false;return}a.root.visible=true;const path=stageGuestPaths[i],distance=elapsed*3.1,q=routePose(path,distance,0),lift=clip((distance-path.liftStart)/1.0,0,1);a.root.position.set(q.x,audience.design.top*lift,q.z);a.root.rotation.y=q.moving?q.facing:0;animateActor(a,q.moving?'walk':'dance',t,q.moving?0:danceCue,i+120)});

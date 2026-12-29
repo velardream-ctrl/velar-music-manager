@@ -1,5 +1,5 @@
-import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=smooth-orbit-1';
-import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=smooth-orbit-1';
+import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=idle-show-1';
+import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=idle-show-1';
 const P=(x,z)=>({x,z}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function guardExitGoal(L,rank=0){const side=rank%2?1:-1,row=Math.floor(rank/2);return P(L.gate.x+side*(3.25+row*2.35),L.fence.maxZ+1.95+row*1.0)}
 export function guardExitRank(L,p){return Math.max(0,L.patrols.filter(q=>patrolInside(L,q)).findIndex(q=>q.id===p.id))}

@@ -1,4 +1,4 @@
-import {stageDesign,stageFootprint} from './game.mjs?v=smooth-orbit-1';
+import {stageDesign,stageFootprint} from './game.mjs?v=idle-show-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */
@@ -103,6 +103,51 @@ export function idleAction(t,seed=0,reduced=false,dj=false){
  const duration=1.85+(seed%3)*.17,phase=cycle/duration,g=phase<1?Math.sin(Math.PI*phase)**2:0;
  const kind=dj?'deck':['look','scratch','wrist','brush','still','look','still'][seed%7];
  return {shift:.018*Math.sin((t+offset)*.73),sway:.012*Math.sin((t+offset)*.82),breath:.005*Math.sin((t+offset)*1.02),look:.035*Math.sin((t+offset)*.48),gesture:kind==='still'?0:g,kind,side:seed%2===0?1:-1,detail:phase<1?Math.sin(phase*Math.PI*4)*g:0}
+}
+
+// Silent-party vignette: schedule exactly one arrived floor animal at a time.
+// The director has no connection to audio, DJ, lights or camera, and returns
+// only stable seat indices. One deterministic far-apart choice per event.
+export const IDLE_SOLO_TIMING=Object.freeze({wait:3,dance:2.55,settle:1.15});
+export function createIdleSolo(seats,arrivalTimes){
+ const {wait,dance,settle}=IDLE_SOLO_TIMING,n=seats.length,seen=new Uint8Array(n),reactions=[{index:-1,kind:'laugh',side:1,amount:0},{index:-1,kind:'mime',side:-1,amount:0}],event={index:-1,active:false,elapsed:0,reactions};
+ let nextAt=null,lastT=null,lastIndex=-1,start=0;
+ const arrived=(i,partyElapsed)=>Number.isFinite(arrivalTimes[i])&&partyElapsed>=arrivalTimes[i];
+ const distance=(i,j)=>(seats[i].x-seats[j].x)**2+(seats[i].z-seats[j].z)**2;
+ function pick(partyElapsed){
+  let candidates=[];for(let i=0;i<n;i++)if(i!==lastIndex&&arrived(i,partyElapsed))candidates.push(i);
+  if(!candidates.length)return -1;
+  let unseen=candidates.filter(i=>!seen[i]);if(!unseen.length){seen.fill(0);unseen=candidates}
+  // First: staggered deterministic position among arrivals; later: choose
+  // a fresh seat on the other side of the floor whenever possible.
+  if(lastIndex<0)return unseen[Math.floor(unseen.length/2)];
+  let winner=unseen[0],best=-1;for(let i of unseen){const d=distance(i,lastIndex);if(d>best){best=d;winner=i}}return winner;
+ }
+ function chooseReactions(index,partyElapsed){
+  const nearby=[];for(let i=0;i<n;i++)if(i!==index&&arrived(i,partyElapsed))nearby.push(i);
+  nearby.sort((a,b)=>distance(index,a)-distance(index,b)||a-b);
+  for(let k=0;k<reactions.length;k++){const r=reactions[k];r.index=nearby[k]??-1;r.amount=0;r.side=r.index<0?1:seats[index].x>=seats[r.index].x?-1:1}
+ }
+ function reset(){if(nextAt===null&&lastT===null&&event.index<0)return;nextAt=null;lastT=null;event.index=-1;event.active=false;event.elapsed=0;for(const r of reactions){r.index=-1;r.amount=0}}
+ function update(t,partyElapsed){
+  if(!Number.isFinite(t)||!Number.isFinite(partyElapsed)){reset();return null}
+  // Ignore tab suspension/time rewind: don't jump into a skit mid-pose.
+  if(lastT!==null&&(t<lastT||t-lastT>1)){reset()}lastT=t;
+  if(nextAt===null)nextAt=t+wait;
+  if(event.index>=0){
+   const elapsed=Math.max(0,t-start);
+   if(elapsed+1e-8>=dance+settle){event.index=-1;event.active=false;event.elapsed=0;for(const r of reactions)r.amount=0;nextAt=start+dance+settle+wait}
+   else{
+    event.elapsed=elapsed;event.active=elapsed<dance;
+    for(let i=0;i<reactions.length;i++){const r=reactions[i],a=(elapsed-(i===0?.34:.86))/(i===0?1.38:1.62);r.amount=r.index>=0&&a>0&&a<1?Math.sin(Math.PI*a)**2:0}
+    return event
+   }
+  }
+  if(t+1e-8<nextAt)return null;
+  const i=pick(partyElapsed);if(i<0){nextAt=t+.15;return null}
+  start=t;lastIndex=i;seen[i]=1;event.index=i;event.active=true;event.elapsed=0;chooseReactions(i,partyElapsed);return event
+ }
+ return {update,reset}
 }
 
 // River flows left-to-right along its actual horizontal channel, independent
