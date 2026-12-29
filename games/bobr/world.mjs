@@ -901,6 +901,32 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
  const medianAt=power=>median(sampleSeats.map(q=>liveLights.reduce((sum,{light,side})=>sum+diffuseAt(q,light.position,side?7.2*power:4.8,light.distance),0)));
  let washPower=1;if(medianAt(1)<oldMedian){let lo=1,hi=8;for(let i=0;i<13;i++){const m=(lo+hi)/2;if(medianAt(m)<oldMedian)lo=m;else hi=m}washPower=hi}
  const pulsePower=Math.sqrt(washPower);
+ // From level two the four LED-floor corners acquire distinctive neon
+ // towers. All RGB strips share ONE instanced draw on WebGL; no PointLight,
+ // shadow maps, bloom pass, or extra real-time lighting shaders.
+ const cornerTowers=[],cornerPalette=[0x31e8ff,0xff427d,0x966aff,0x54f999].map(c=>new THREE.Color(c));
+ let cornerRoot=null,cornerBatch=null;
+ if(audience.design.tier>=2){
+  cornerRoot=new THREE.Group();cornerRoot.name='Four festival neon corners';cornerRoot.visible=false;scene.add(cornerRoot);
+  const supports=new THREE.Group();cornerRoot.add(supports);
+  const h=2.0+Math.min(.7,(audience.design.tier-2)*.10),a=audience.floor,positions=[];
+  for(const [i,[sx,sz]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()){
+   const x=clip(sx<0?a.minX-.32:a.maxX+.32,F.minX+.42,F.maxX-.42),z=clip(sz<0?a.minZ-.32:a.maxZ+.32,F.minZ+.42,F.maxZ-.42);
+   const pole=new THREE.Group();pole.name='Neon corner tower '+(i+1);pole.position.set(x,0,z);supports.add(pole);
+   box(pole,0x292d42,[0,.10,0],[.40,.20,.40],false);box(pole,0x38435a,[0,h/2,0],[.19,h,.19],false);box(pole,0x576379,[0,h-.09,0],[.27,.14,.27],false);
+   // Three luminous faces per tower; orient the two long strips inward.
+   const stripes=[{pos:[x-sx*.108,h*.51,z],scale:[.035,h*.75,.132]},{pos:[x,h*.51,z-sz*.108],scale:[.132,h*.75,.035]},{pos:[x,h+.01,z],scale:[.29,.072,.29]}];
+   if(audience.design.tier>=6)stripes.push({pos:[x,h*.34,z],scale:[.25,.075,.25]});
+   if(audience.design.tier>=9)stripes.push({pos:[x,h*.68,z],scale:[.25,.075,.25]});
+   const color=cornerPalette[i].clone(),m=new THREE.MeshBasicMaterial({color,toneMapped:false});m.userData.clubEmitter=true;const indices=[];
+   for(const v of stripes){const id=positions.length;indices.push(id);positions.push(v);if(!renderer.isWebGLRenderer){const strip=box(cornerRoot,m,v.pos,v.scale,false);strip.name='Neon corner strip '+i+'-'+id}}
+   const haloMat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.04,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});haloMat.userData.clubEmitter=true;
+   const disk=mesh(geo('corner-neon-floor-glow',()=>new THREE.CircleGeometry(.65,16)),haloMat,[x,.075,z],[1,1,1],cornerRoot,false);disk.rotation.x=-Math.PI/2;disk.name='Corner neon ground reflection '+i;
+   cornerTowers.push({indices,m,haloMat,base:color.clone(),tint:color.clone(),band:i%3});
+  }
+  batchHardware(supports,renderer);
+  if(renderer.isWebGLRenderer&&THREE.InstancedMesh){const m=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});m.userData.clubEmitter=true;cornerBatch=new THREE.InstancedMesh(boxGeo(),m,positions.length);cornerBatch.name='Instanced RGB corner neon';const mm=new THREE.Matrix4();positions.forEach(({pos,scale},i)=>{mm.makeScale(...scale);mm.setPosition(...pos);cornerBatch.setMatrixAt(i,mm);cornerBatch.setColorAt(i,cornerPalette[0])});cornerBatch.instanceMatrix.needsUpdate=true;cornerBatch.instanceColor.setUsage(THREE.DynamicDrawUsage);cornerBatch.computeBoundingSphere();cornerRoot.add(cornerBatch)}
+ }
  let partyStart=null,seenFlight=null,flightStart=0;
  const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0,lightingInitialized=false,lightWasNight=false;
  // Magnification is separate from auto-fit, so the existing all-guests
@@ -1086,6 +1112,17 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   // the ambience lively without a source intersecting any character.
   liveLights.forEach(({light,side,band})=>{light.intensity=party?n*(side?7.2*washPower+glow*bands[band]*8.5*pulsePower+rhythm*12.5*pulsePower:4.8+glow*bands[band]*6+rhythm*10):0});
   sideWash.forEach(({tower,lensMat,beamMat,base,band})=>{tower.visible=party;lensMat.color.copy(base).multiplyScalar(.38+n*(.28+glow*bands[band]*.55+rhythm*.75));beamMat.opacity=party?n*(.018+glow*bands[band]*.055+rhythm*.10):0});
+  if(cornerRoot){
+   cornerRoot.visible=party;
+   if(party){cornerTowers.forEach(({indices,m,haloMat,base,tint,band},i)=>{
+    // Only measured musical onsets can switch the phase. Silence settles
+    // smoothly to the original four colours with a calm steady glow.
+    const desired=signal?cornerPalette[(i+ledPattern)%4]:base;tint.lerp(desired,colorEase);
+    const response=glow*bands[band],accent=(i+ledPattern)%4===0?1:.42,brightness=.18+n*(.26+response*.38+rhythm*.78*accent);
+    m.color.copy(tint).multiplyScalar(Math.min(1.25,brightness));haloMat.color.copy(tint);haloMat.opacity=n*(.035+response*.05+rhythm*.075*accent);
+    if(cornerBatch)for(const id of indices)cornerBatch.setColorAt(id,m.color)
+   });if(cornerBatch)cornerBatch.instanceColor.needsUpdate=true}
+  }
   // Twilight arrives as guests approach, settling to deep blue night with
   // enough soft fill on faces. Pause/reduced-motion retains only steady light.
   scene.background.copy(new THREE.Color(0xc9e1d5).lerp(new THREE.Color(0x10182f),n));scene.fog.color.copy(scene.background);
@@ -1119,5 +1156,5 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   }else{const mix=overviewMix(),natural=Math.hypot(cameraDir.x,15.5,cameraDir.z),nx=cameraDir.x/natural,ny=15.5/natural,nz=cameraDir.z/natural;const maxAhead=(B.maxX-focus.x+3)*nx+(12-focus.y)*ny+(B.maxZ-focus.z+3)*nz;const d=natural+Math.max(0,maxAhead+4-natural)*mix,extra=d-natural;camera.position.set(focus.x+nx*d,focus.y+ny*d,focus.z+nz*d);camera.far=Math.max(100,d+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)+16);scene.fog.near=26+extra;scene.fog.far=65+extra+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)*mix}
   camera.updateProjectionMatrix();camera.lookAt(focus);updateShadows(party,sceneryBatched);renderer.render(scene,camera);
  }
- resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),pauseOrbit:v=>orbit.pause(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},get crowdProfile(){return crowdProfile},get crowdCount(){return audience.guests.length+audience.rangers.length},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();stageBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());if(contact){contact.material.map?.dispose();contact.material.dispose();contact.geometry.dispose();contact.dispose?.()}renderer.dispose();renderer.domElement.remove()}};
+ resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),pauseOrbit:v=>orbit.pause(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},get crowdProfile(){return crowdProfile},get crowdCount(){return audience.guests.length+audience.rangers.length},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();stageBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());if(cornerBatch){cornerBatch.material.dispose();cornerBatch.dispose?.()}cornerTowers.forEach(x=>{x.m.dispose();x.haloMat.dispose()});if(contact){contact.material.map?.dispose();contact.material.dispose();contact.geometry.dispose();contact.dispose?.()}renderer.dispose();renderer.domElement.remove()}};
 }
