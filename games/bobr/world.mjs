@@ -2,7 +2,7 @@ import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=adaptive-orbit-1';
 import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
 import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=adaptive-orbit-1';
-import {choreography,cameraOrbit,ORBIT_CAMERA} from './show-motion.mjs?v=adaptive-orbit-1';
+import {choreography,cameraOrbit,ORBIT_CAMERA} from './show-motion.mjs?v=adaptive-orbit-2';
 import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach} from './party-layout.mjs?v=adaptive-orbit-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};

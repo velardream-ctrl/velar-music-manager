@@ -34,7 +34,7 @@ export function cameraOrbit(){
  let yaw=Math.atan2(7,12.5),height=defaultHeight,automatic=true,paused=false,last=null;
  return {
   update(t,reduced=false){let elapsed=last===null?0:t-last,dt=elapsed>1?0:cap(elapsed,0,1);last=t;if(automatic&&!paused&&!reduced)yaw=(yaw+dt*TAU/75)%TAU;return {x:Math.sin(yaw)*radius,y:height,z:Math.cos(yaw)*radius}},
-  drag(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy))return;automatic=false;yaw=((yaw+dx*.009)%TAU+TAU)%TAU;height=cap(height-dy*.035,minHeight,maxHeight)},
+  drag(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy))return;automatic=false;yaw=((yaw-dx*.009)%TAU+TAU)%TAU;height=cap(height-dy*.035,minHeight,maxHeight)},
   setAuto(v){automatic=!!v},pause(v){paused=!!v},get automatic(){return automatic},
   reset(){yaw=Math.atan2(7,12.5);height=defaultHeight;last=null;paused=false}
  }
