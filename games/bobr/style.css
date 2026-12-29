@@ -260,3 +260,17 @@ body{overscroll-behavior:none}
 /* Guest build only: do not advertise unavailable account features or media. */
 .pilot-guest-badge{font-size:11px;color:#f4d28a;padding:3px 6px;border:1px solid #52616a;border-radius:8px;white-space:nowrap;line-height:1.2}
 .pilot-unavailable{display:none!important}
+
+/* Navigation overlay during gameplay only; shares the existing renderer's camera. */
+#app .mini-map{position:absolute;z-index:5;right:9px;top:118px;width:144px;padding:4px;border:1px solid #e4c477aa;border-radius:10px;background:#172b25e8;box-shadow:0 3px 12px #0007;pointer-events:none}
+#app .mini-map[hidden]{display:none}
+#app .mini-map canvas{display:block;width:100%;height:auto;border-radius:5px}
+#app .map-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;font-size:9px;font-weight:800;line-height:1.2}
+#app .map-legend span:nth-child(1){color:#ffb25a}#app .map-legend span:nth-child(2){color:#ff7777}#app .map-legend span:nth-child(3){color:#ffe16b}
+#app:not(.is-party) .festival-zoom{left:9px;top:118px;bottom:auto;flex-wrap:wrap;max-width:145px}
+#app:not(.is-party) .festival-zoom button{min-width:40px;min-height:40px;padding:4px;font-size:.75rem}
+#app:not(.is-party) #zoomDJ{min-width:82px}
+#app.is-cinema:not(.is-party) .mini-map{right:max(9px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 100px)}
+#app.is-cinema:not(.is-party) .festival-zoom{left:max(9px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 100px);bottom:auto}
+@media(max-width:850px){#app .mini-map{width:113px;right:6px;top:105px}#app .map-legend{font-size:8px;gap:2px 4px}#app:not(.is-party) .festival-zoom{left:6px;top:105px;max-width:132px}#app:not(.is-party) .festival-zoom button{min-width:36px;min-height:36px;font-size:.7rem}}
+@media(orientation:landscape) and (max-height:600px){#app .mini-map{width:105px;top:89px}#app:not(.is-party) .festival-zoom{top:89px}#app.is-cinema:not(.is-party) .mini-map,#app.is-cinema:not(.is-party) .festival-zoom{top:calc(max(6px,env(safe-area-inset-top)) + 84px)}}

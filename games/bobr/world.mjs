@@ -692,16 +692,21 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0;
  // Magnification is separate from auto-fit, so the existing all-guests
  // framing remains exact at 1x and still adjusts during orbit/rotation.
- let zoomTarget=1,zoomScale=1,djFocus=false,djMix=0;
+ let zoomTarget=1,zoomScale=1,djFocus=false,djMix=0,gameZoomTarget=1,gameZoomScale=1,gameOverview=false;
+ const mapCenter=new THREE.Vector3((B.minX+B.maxX)/2,0,(B.minZ+B.maxZ)/2),gameFocus=new THREE.Vector3();
+ const gameBase=()=>aspect<.9?7.3:7.6;
+ const gameMin=()=>{const hx=(B.maxX-B.minX)/2,hz=(B.maxZ-B.minZ)/2,cs=16/Math.hypot(10,16),sn=10/Math.hypot(10,16);return Math.min(.60,gameBase()/Math.max((hx*cs+hz*sn+3)/aspect,.64*(hx*sn+hz*cs)+7))};
+ function overviewMix(){return clip((.70-gameZoomScale)/Math.max(.001,.70-gameMin()),0,1)}
+ function setGameOverview(on=!gameOverview){gameOverview=!!on;gameZoomTarget=gameOverview?gameMin():1;return gameZoomTarget}
  const djPoint=new THREE.Vector3(showStage.x,1.35,showStage.z+.25);
- const setMagnification=value=>{if(Number.isFinite(value))zoomTarget=Math.max(.70,Math.min(4,value));return zoomTarget};
+ const setMagnification=value=>{if(Number.isFinite(value)){if(wasParty)zoomTarget=clip(value,.70,4);else {gameZoomTarget=clip(value,gameMin(),4);gameOverview=gameZoomTarget<=gameMin()+.001}}return wasParty?zoomTarget:gameZoomTarget};
  function setDJFocus(on){djFocus=!!on;setMagnification(on?2.75:1);return djFocus}
  function projectCamera(updateMatrix=true){
   // DJ mode frames the actual deck in world metres, independent of how
   // enormous the audience is. The +/- scale remains adjustable to 400%.
   const deckHalfHeight=Math.max(2.25,2.15/aspect),base=wasParty?zoom+(deckHalfHeight*2.75-zoom)*djMix:zoom;
-  const z=base/(wasParty?zoomScale:1);camera.left=-z*aspect;camera.right=z*aspect;camera.top=z;camera.bottom=-z;if(updateMatrix)camera.updateProjectionMatrix()}
- function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty)zoom=aspect<.9?7.3:7.6;renderer.setSize(w,h,false);projectCamera()}
+  const z=base/(wasParty?zoomScale:gameZoomScale);camera.left=-z*aspect;camera.right=z*aspect;camera.top=z;camera.bottom=-z;if(updateMatrix)camera.updateProjectionMatrix()}
+ function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty){zoom=gameBase();gameZoomTarget=gameOverview?gameMin():clip(gameZoomTarget,gameMin(),4);gameZoomScale=Math.max(gameMin(),gameZoomScale)}renderer.setSize(w,h,false);projectCamera()}
  function update(s,t,inputCue=0){
   let party=s.phase==='party',p=s.player;if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
   const cue=typeof inputCue==='object'?inputCue:{energy:Number(inputCue)||0,bpm:Number(typeof document!=='undefined'&&document.getElementById?.('fxBpm')?.value)||128,rate:Number(typeof document!=='undefined'&&document.getElementById?.('audio')?.playbackRate)||1};
@@ -815,7 +820,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
    djMix+=(Number(djFocus)-djMix)*.18;if(Math.abs(Number(djFocus)-djMix)<.001)djMix=Number(djFocus);focus.copy(fit.focus).lerp(djPoint,djMix);zoom=first||!wasParty?fit.zoom:Math.max(fit.zoom,zoom+(fit.zoom-zoom)*.12);
    first=false;
   }else{
-   const want=new THREE.Vector3(p.x,0,p.z);if(first){focus.copy(want);first=false}else focus.lerp(want,.095);
+   gameZoomScale+=(gameZoomTarget-gameZoomScale)*.23;if(Math.abs(gameZoomTarget-gameZoomScale)<.001)gameZoomScale=gameZoomTarget;const want=gameFocus.set(p.x,0,p.z).lerp(mapCenter,overviewMix());if(first){focus.copy(want);first=false}else focus.lerp(want,.095);
    const desiredZoom=aspect<.9?7.3:7.6;zoom+=(desiredZoom-zoom)*.09;
   }
   if(party&&!sceneryBatched&&[...marks.values()].every(m=>!m.fall||m.fall>=.99)){staticPartyBatch?.build();sceneryBatched=true}
@@ -833,8 +838,8 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
    const d=Math.max(natural,maxAhead+3.5),extra=d-natural;
    camera.position.set(focus.x+nx*d,focus.y+ny*d,focus.z+nz*d);
    camera.far=Math.max(100,d+Math.hypot(B.maxX-B.minX+2*pad,B.maxZ-B.minZ+2*pad)+12);scene.fog.near=26+extra;scene.fog.far=65+extra;
-  }else{camera.position.set(focus.x+cameraDir.x,focus.y+15.5,focus.z+cameraDir.z);camera.far=100;scene.fog.near=26;scene.fog.far=65}
+  }else{const mix=overviewMix(),natural=Math.hypot(cameraDir.x,15.5,cameraDir.z),nx=cameraDir.x/natural,ny=15.5/natural,nz=cameraDir.z/natural;const maxAhead=(B.maxX-focus.x+3)*nx+(12-focus.y)*ny+(B.maxZ-focus.z+3)*nz;const d=natural+Math.max(0,maxAhead+4-natural)*mix,extra=d-natural;camera.position.set(focus.x+nx*d,focus.y+ny*d,focus.z+nz*d);camera.far=Math.max(100,d+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)+16);scene.fog.near=26+extra;scene.fog.far=65+extra+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)*mix}
   camera.updateProjectionMatrix();camera.lookAt(focus);renderer.render(scene,camera);
  }
- resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,get djFocused(){return djFocus},get magnification(){return zoomTarget},dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();renderer.dispose();renderer.domElement.remove()}};
+ resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();renderer.dispose();renderer.domElement.remove()}};
 }

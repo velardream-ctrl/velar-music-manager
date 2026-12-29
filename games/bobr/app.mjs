@@ -1,6 +1,6 @@
 import {installGuestSession} from './guest-session.mjs?v=russia-pilot-1';
 import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert} from './game.mjs?v=stage-order-1';
-import {makeWorld,T} from './world.mjs?v=night-transition-1';
+import {makeWorld,T} from './world.mjs?v=map-zoom-1';
 import {planRoute,routeInput} from './navigation.mjs?v=stage-order-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';
@@ -40,6 +40,8 @@ function natureGesture(e){if(!e.isTrusted||document.hidden||!e.target?.closest?.
 for(const type of (window.PointerEvent?['pointerup','keydown']:['touchend','mouseup','keydown']))window.addEventListener(type,natureGesture,{capture:true,passive:true});
 function recoverAudio(){gameSounds.unlock();unlockNature();if(autoResumeMusic&&dj.hasTrack){autoResumeMusic=false;void dj.resume().then(ok=>{if(!ok)autoResumeMusic=true})}}
 function suspendAudio(){nature.suspend();autoResumeMusic=autoResumeMusic||dj.isPlaying;dj.pause();gameSounds.stop();cues.reset()}
+let gameZoomPref={scale:1,overview:false},gameZoomTimer;try{const p=JSON.parse(localStorage.getItem('crazy-bobr-game-zoom-v1'));if(p&&Number.isFinite(p.scale))gameZoomPref={scale:p.scale,overview:!!p.overview}}catch{}
+function rememberGameZoom(){if(s.done||!world)return;gameZoomPref={scale:world.magnification,overview:world.gameOverview};clearTimeout(gameZoomTimer);gameZoomTimer=setTimeout(()=>{try{localStorage.setItem('crazy-bobr-game-zoom-v1',JSON.stringify(gameZoomPref))}catch{}},180)}
 let world=null,hasWorld=false,running=false,saveTime=0,last=0,display=0,previous='',dirty=true,drag=null,route=null;
 const viewport=$('viewport'),joy=$('joystick'),knob=$('joystickKnob'),dragArrow=$('dragArrow');
 const supplyMarker=$('plankSupply'),supplyAnchor=new T.Vector3();
@@ -61,7 +63,7 @@ const phaseName={bridge:'Переправа',fence:'Ограда и ворота
 function buildWorld(){
  supplyMarker.hidden=true;
  try{world?.dispose()}catch{}world=null;hasWorld=false;$('worldError').hidden=true;
- try{world=makeWorld($('world'),{level:configOf(s)});hasWorld=true}catch(e){console.error(e);$('worldError').hidden=false}
+ try{world=makeWorld($('world'),{level:configOf(s)});hasWorld=true;if(!s.done){if(gameZoomPref.overview)world.setGameOverview(true);else world.setMagnification(gameZoomPref.scale)}}catch(e){console.error(e);$('worldError').hidden=false}
 }
 buildWorld();
 let lastGuestSave=null;
@@ -122,25 +124,25 @@ function moveDrag(x,y,id){if(!drag||drag.id!==id)return;if(drag.orbit){world?.or
 }
 function cancelRoute(){if(route&&s.notice==='Иду к выбранной цели.')s.notice='Выбери новую цель.';route=null;world?.showRoute(null)}
 function chooseTarget(x,y){if(!world||!cloud.canStep()||s.done)return;cancelRoute();const pick=world.pickTarget(x,y,s);if(!pick)return;route=planRoute(s,pick);if(route){world.showRoute(route);s.notice='Иду к выбранной цели.'}else s.notice='Сюда пока не пройти. Выбери доступную точку.';dirty=true}
-function endDrag(id,tap=false,x,y){if(!drag||id!==undefined&&drag.id!==id)return;const d=drag;drag=null;if(typeof d.id==='number')try{if(viewport.hasPointerCapture?.(d.id))viewport.releasePointerCapture(d.id)}catch{}joy.hidden=true;dragArrow.hidden=true;if(d.orbit)return;if(tap&&!d.moved&&Date.now()-d.started<500&&Math.hypot((x??d.x)-d.x,(y??d.y)-d.y)<8)chooseTarget(x??d.x,y??d.y)}
+function endDrag(id,tap=false,x,y,release=true){if(!drag||id!==undefined&&drag.id!==id)return;const d=drag;drag=null;if(release&&typeof d.id==='number')try{if(viewport.hasPointerCapture?.(d.id))viewport.releasePointerCapture(d.id)}catch{}joy.hidden=true;dragArrow.hidden=true;if(d.orbit)return;if(tap&&!d.moved&&Date.now()-d.started<500&&Math.hypot((x??d.x)-d.x,(y??d.y)-d.y)<8)chooseTarget(x??d.x,y??d.y)}
 // Camera pinch is independent of one-finger game navigation. A touch
 // must actually move before switching auto-orbit off; two fingers retain
 // the orbit mode, and a remaining finger after pinch cannot cause a jump.
 const zoomControls=$('festivalZoom'),zoomMinus=$('zoomMinus'),zoomPlus=$('zoomPlus'),zoomFit=$('zoomFit'),zoomDJ=$('zoomDJ');
 const partyTouches=new Map();let pinching=false,pinchDistance=0,partyTouchAuto=true,touchOrbit=false;
-function cameraAvailable(){return !!(s.done&&hasWorld&&world&&cloud.canStep())}
-function setZoom(value){if(cameraAvailable())world.setMagnification(value)}
+function cameraAvailable(){return !!(hasWorld&&world&&(s.done?cloud.canStep():true))}
+function setZoom(value){if(cameraAvailable()){world.setMagnification(value);rememberGameZoom()}}
 function zoomBy(multiplier){if(cameraAvailable()&&Number.isFinite(multiplier)&&multiplier>0)setZoom(world.magnification*multiplier)}
-function paintZoom(){zoomControls.hidden=!s.done||!hasWorld;const z=world?.magnification??1;zoomMinus.disabled=z<=.701;zoomPlus.disabled=z>=3.999;zoomDJ.setAttribute('aria-pressed',String(!!world?.djFocused));zoomFit.textContent=Math.round(z*100)+'%';zoomFit.title='Вернуть общий план (100%)'}
+function paintZoom(){zoomControls.hidden=!hasWorld;const z=world?.magnification??1;zoomMinus.disabled=z<=(world?.minMagnification??.70)+.001;zoomPlus.disabled=z>=3.999;zoomDJ.textContent=s.done?'DJ':'Обзор';zoomDJ.title=s.done?'Крупный план DJ-пульта':'Показать весь уровень';zoomDJ.setAttribute('aria-label',zoomDJ.title);zoomDJ.setAttribute('aria-pressed',String(s.done?!!world?.djFocused:zoomMinus.disabled));zoomFit.textContent=Math.round(z*100)+'%';zoomFit.title='Вернуть обычный масштаб (100%)'}
 for(const b of [zoomMinus,zoomFit,zoomPlus,zoomDJ])for(const event of ['pointerdown','mousedown','touchstart'])b.addEventListener(event,e=>e.stopPropagation(),{passive:true});
-zoomMinus.addEventListener('click',()=>zoomBy(1/1.2));zoomPlus.addEventListener('click',()=>zoomBy(1.2));zoomFit.addEventListener('click',()=>{if(cameraAvailable())world.setDJFocus(false)});zoomDJ.addEventListener('click',()=>{if(cameraAvailable())world.setDJFocus(!world.djFocused)});
+zoomMinus.addEventListener('click',()=>zoomBy(1/1.2));zoomPlus.addEventListener('click',()=>zoomBy(1.2));zoomFit.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(false);else setZoom(1)}});zoomDJ.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(!world.djFocused);else {world.setGameOverview();rememberGameZoom()}}});
 viewport.addEventListener('wheel',e=>{if(!cameraAvailable()||!e.target.closest('#world'))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1);zoomBy(Math.exp(Math.max(-.35,Math.min(.35,-delta*.0025))))},{passive:false});
 function pinchLength(){const [a,b]=partyTouches.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
 function partyTouchStart(id,x,y){
  if(!cameraAvailable())return false;
- if(!partyTouches.size){partyTouchAuto=world.autoOrbit;touchOrbit=false;pinching=false}
+ if(!partyTouches.size){partyTouchAuto=world.autoOrbit;touchOrbit=false;pinching=false;if(!s.done&&!startDrag(x,y,id))return false}
  partyTouches.set(id,{x,y,startX:x,startY:y});
- if(partyTouches.size>=2){if(!pinching){world.setOrbit(partyTouchAuto);paintCamera()}pinching=true;pinchDistance=pinchLength()}
+ if(partyTouches.size>=2){if(!pinching){if(s.done){world.setOrbit(partyTouchAuto);paintCamera()}else endDrag(undefined,false,undefined,undefined,false)}pinching=true;pinchDistance=pinchLength()}
  return true
 }
 function partyTouchMove(points){
@@ -148,19 +150,19 @@ function partyTouchMove(points){
  let move=null;
  for(const {id,x,y} of points){const p=partyTouches.get(id);if(!p)continue;move={dx:x-p.x,dy:y-p.y,total:Math.hypot(x-p.startX,y-p.startY)};p.x=x;p.y=y}
  if(pinching){if(partyTouches.size>=2){const next=pinchLength();if(next>12&&pinchDistance>12)zoomBy(next/pinchDistance);pinchDistance=next}return true}
- if(move&&partyTouches.size===1){if(!touchOrbit&&move.total>5){touchOrbit=true;world?.setOrbit(false);paintCamera()}if(touchOrbit)world?.orbitBy(move.dx,move.dy)}
+ if(move&&partyTouches.size===1&&!s.done){const [id,p]=partyTouches.entries().next().value;moveDrag(p.x,p.y,id);return true}if(move&&partyTouches.size===1){if(!touchOrbit&&move.total>5){touchOrbit=true;world?.setOrbit(false);paintCamera()}if(touchOrbit)world?.orbitBy(move.dx,move.dy)}
  return true
 }
-function partyTouchEnd(id){if(!partyTouches.delete(id))return false;if(partyTouches.size>=2)pinchDistance=pinchLength();if(!partyTouches.size){pinching=false;pinchDistance=0;touchOrbit=false}return true}
-function resetPartyTouch(){const ids=[...partyTouches.keys()];partyTouches.clear();pinching=false;pinchDistance=0;touchOrbit=false;if(window.PointerEvent)for(const id of ids)try{if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id)}catch{}}
+function partyTouchEnd(id,tap=false,x,y){if(!partyTouches.delete(id))return false;if(!s.done&&!pinching)endDrag(id,tap,x,y,false);if(partyTouches.size>=2)pinchDistance=pinchLength();if(!partyTouches.size){pinching=false;pinchDistance=0;touchOrbit=false}return true}
+function resetPartyTouch(){const ids=[...partyTouches.keys()];if(drag&&partyTouches.has(drag.id))endDrag(drag.id,false,undefined,undefined,false);partyTouches.clear();pinching=false;pinchDistance=0;touchOrbit=false;if(window.PointerEvent)for(const id of ids)try{if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id)}catch{}}
 if(window.PointerEvent){
  viewport.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.pointerType==='touch'&&partyTouchStart(e.pointerId,e.clientX,e.clientY)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}return}if(startDrag(e.clientX,e.clientY,e.pointerId)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}}});
  viewport.addEventListener('pointermove',e=>{if(partyTouches.has(e.pointerId)){e.preventDefault();partyTouchMove([{id:e.pointerId,x:e.clientX,y:e.clientY}]);return}if(drag?.id===e.pointerId){e.preventDefault();moveDrag(e.clientX,e.clientY,e.pointerId)}});
- viewport.addEventListener('pointerup',e=>{if(!partyTouchEnd(e.pointerId))endDrag(e.pointerId,true,e.clientX,e.clientY)});for(const type of ['pointercancel','lostpointercapture'])viewport.addEventListener(type,e=>{if(!partyTouchEnd(e.pointerId))endDrag(e.pointerId)});
+ viewport.addEventListener('pointerup',e=>{if(!partyTouchEnd(e.pointerId,true,e.clientX,e.clientY))endDrag(e.pointerId,true,e.clientX,e.clientY)});for(const type of ['pointercancel','lostpointercapture'])viewport.addEventListener(type,e=>{if(!partyTouchEnd(e.pointerId))endDrag(e.pointerId)});
 }else{
  viewport.addEventListener('touchstart',e=>{if(cameraAvailable()){for(const t of Array.from(e.changedTouches))partyTouchStart(t.identifier,t.clientX,t.clientY);e.preventDefault();return}let t=e.changedTouches[0];if(startDrag(t.clientX,t.clientY,t.identifier))e.preventDefault()},{passive:false});
  viewport.addEventListener('touchmove',e=>{if(partyTouches.size){e.preventDefault();partyTouchMove(Array.from(e.touches,t=>({id:t.identifier,x:t.clientX,y:t.clientY})));return}if(drag){for(const t of Array.from(e.touches))if(t.identifier===drag.id){e.preventDefault();moveDrag(t.clientX,t.clientY,t.identifier);break}}},{passive:false});
- for(const type of ['touchend','touchcancel'])viewport.addEventListener(type,e=>{for(const t of Array.from(e.changedTouches))if(!partyTouchEnd(t.identifier))endDrag(t.identifier,type==='touchend',t.clientX,t.clientY)},{passive:false});
+ for(const type of ['touchend','touchcancel'])viewport.addEventListener(type,e=>{for(const t of Array.from(e.changedTouches))if(!partyTouchEnd(t.identifier,type==='touchend',t.clientX,t.clientY))endDrag(t.identifier,type==='touchend',t.clientX,t.clientY)},{passive:false});
  viewport.addEventListener('mousedown',e=>{if(e.button===0&&startDrag(e.clientX,e.clientY,'mouse'))e.preventDefault()});window.addEventListener('mousemove',e=>moveDrag(e.clientX,e.clientY,'mouse'));window.addEventListener('mouseup',e=>endDrag('mouse',true,e.clientX,e.clientY));
 }
 function clear(){resetPartyTouch();keys.clear();running=false;endDrag();cancelRoute()}
@@ -168,6 +170,22 @@ window.addEventListener('blur',clear);window.addEventListener('pagehide',()=>{cl
 $('actionText').onclick=action;
 $('restart').onclick=async()=>{if(confirm('Начать этот уровень заново? Текущий прогресс уровня будет сброшен.')&&await cloud.restart()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
 $('nextLevel').onclick=async()=>{if(await cloud.advance()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
+const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas.getContext('2d');
+ function drawMiniMap(cfg,goal){
+  mini.hidden=s.done||!hasWorld||!mc;if(mini.hidden)return;
+  const w=miniCanvas.width,h=miniCanvas.height,b=cfg.bounds,scale=Math.min((w-10)/(b.maxX-b.minX),(h-10)/(b.maxZ-b.minZ)),ox=(w-scale*(b.maxX-b.minX))/2-b.minX*scale,oy=(h-scale*(b.maxZ-b.minZ))/2-b.minZ*scale;
+  const X=x=>ox+x*scale,Y=z=>oy+z*scale,dot=(x,z,r,color,outline)=>{mc.beginPath();mc.arc(X(x),Y(z),r,0,Math.PI*2);mc.fillStyle=color;mc.fill();if(outline){mc.strokeStyle=outline;mc.lineWidth=1.5;mc.stroke()}};
+  const line=(x,z,xx,zz,color,width=2)=>{mc.beginPath();mc.moveTo(X(x),Y(z));mc.lineTo(X(xx),Y(zz));mc.strokeStyle=color;mc.lineWidth=width;mc.stroke()};
+  mc.clearRect(0,0,w,h);mc.fillStyle='#15372c';mc.fillRect(X(b.minX),Y(b.minZ),(b.maxX-b.minX)*scale,(b.maxZ-b.minZ)*scale);mc.strokeStyle='#7fa78a';mc.lineWidth=1;mc.strokeRect(X(b.minX),Y(b.minZ),(b.maxX-b.minX)*scale,(b.maxZ-b.minZ)*scale);
+  if(cfg.river){const r=cfg.river;mc.fillStyle='#327b9b';mc.fillRect(X(b.minX),Y(r.minZ),(b.maxX-b.minX)*scale,(r.maxZ-r.minZ)*scale);if(isBuilt(s,'bridge')){mc.fillStyle='#d3b480';mc.fillRect(X(r.x-r.w/2),Y(r.minZ),r.w*scale,(r.maxZ-r.minZ)*scale)}}
+  for(const o of cfg.obstacles)dot(o.x,o.z,Math.max(2,o.r*scale),'#768780','#9aa89d');
+  const standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id));for(const tr of cfg.trees)if(standing.has(tr.id))dot(tr.x,tr.z,1.8,'#6bb56a');
+  const f=cfg.fence;const edge=(id,...args)=>line(...args,isBuilt(s,id)?'#d8b27f':'#507060',isBuilt(s,id)?2:1);edge('west',f.minX,f.minZ,f.minX,f.maxZ);edge('north',f.minX,f.minZ,f.maxX,f.minZ);edge('east',f.maxX,f.minZ,f.maxX,f.maxZ);edge('gate',f.minX,f.maxZ,cfg.gate.x-1.3,f.maxZ);edge('gate',cfg.gate.x+1.3,f.maxZ,f.maxX,f.maxZ);
+  if(route?.points?.length){let p=s.player;for(const q of route.points){line(p.x,p.z,q.x,q.z,'#8de7df',1);p=q}}
+  for(const g of world.guardLocations(s))dot(g.x,g.z,g.active?3:2.5,g.active?'#ff6464':'#9aada2','#2b1d1b');
+  if(goal){const x=X(goal.x),y=Y(goal.z);mc.beginPath();mc.moveTo(x,y-5);mc.lineTo(x+5,y);mc.lineTo(x,y+5);mc.lineTo(x-5,y);mc.closePath();mc.fillStyle='#ffe16b';mc.fill();mc.strokeStyle='#372f17';mc.lineWidth=1.5;mc.stroke()}
+  dot(s.player.x,s.player.z,4.2,'#ffb25a','#fff2ce');const p=s.player;line(p.x,p.z,p.x+Math.sin(p.facing)*4/scale,p.z+Math.cos(p.facing)*4/scale,'#fff2ce',1.8);
+ }
 function ui(){
  let state=statusOf(s),cfg=configOf(s),t=targetFor(s),site=nearSite(s),can=canInteract(s),level=LEVELS.findIndex(c=>c.id===cfg.id)+1;
  $('levelLabel').textContent='УРОВЕНЬ '+level+'/'+LEVELS.length+' · '+cfg.title.toUpperCase();$('panelLevel').textContent='УРОВЕНЬ '+level+'/'+LEVELS.length;$('panelMission').textContent=s.done?(level===LEVELS.length?'КАМПАНИЯ ЗАВЕРШЕНА!':'МИССИЯ ВЫПОЛНЕНА!'):LABELS[s.phase];$('phase').textContent=LABELS[s.phase];$('meter').textContent=state.total+'/'+state.max+' · 🪵 '+s.stock;
@@ -177,7 +195,7 @@ function ui(){
  let danger=!s.done&&patrolAlert(s)&&s.invulnerable<=0;
  $('warning').hidden=!danger;
  $('tip').textContent=s.done?(level===LEVELS.length?'Все '+LEVELS.length+' уровней пройдены! Дискотека открыта!':'Дискотека открыта!'):site&&s.stock>0?'Стройка: '+site.label+' — '+built(s,site.id)+'/'+site.cost:site?'Нужны доски':s.action?'Бобр грызёт дерево…':can?'Отпусти палец — бобр сам сгрызёт дерево':danger?'Лесник рядом! Убегай или обойди.':s.notice;
- const nav=$('navigator');nav.replaceChildren();if(t&&!s.done&&world){let goal=route?route.goal:t;let v=new T.Vector3(goal.x,.4,goal.z).project(world.camera),p=new T.Vector3(s.player.x,.4,s.player.z).project(world.camera);let a=document.createElement('b'),b=document.createElement('span');a.textContent='↑';a.style.transform='rotate('+Math.atan2(v.x-p.x,v.y-p.y)*180/Math.PI+'deg)';b.textContent=(route?'К выбранной цели':t.label)+' · '+Math.round(dist(goal,s.player))+' м';nav.append(a,b)}
+ drawMiniMap(cfg,route?route.goal:t);const nav=$('navigator');nav.replaceChildren();if(t&&!s.done&&world){let goal=route?route.goal:t;let v=new T.Vector3(goal.x,.4,goal.z).project(world.camera),p=new T.Vector3(s.player.x,.4,s.player.z).project(world.camera);let a=document.createElement('b'),b=document.createElement('span');a.textContent='↑';a.style.transform='rotate('+Math.atan2(v.x-p.x,v.y-p.y)*180/Math.PI+'deg)';b.textContent=(route?'К выбранной цели':t.label)+' · '+Math.round(dist(goal,s.player))+' м';nav.append(a,b)}
  const text=$('actionText');text.textContent=can?'Сгрызть дерево':t?.kind==='build'&&s.stock>0?'Стройка — встань на площадку':'Подойди к дереву';text.disabled=!hasWorld||!can;
  playlist.setParty(s.done);dj.setParty(s.done);$('app').classList.toggle('is-party',s.done);$('party').hidden=!s.done;$('controls').hidden=s.done;if(!hasWorld&&cinema)festivalView(false,{focus:false});if(s.done)paintCamera();paintCinema();paintZoom();
  const next=nextLevel(s);$('nextLevel').hidden=!next;$('nextLevel').disabled=!cloud.canTransition();if(next){$('nextLevel').textContent='Далее →';$('nextLevel').title='Следующий уровень: '+next.title;$('nextLevel').setAttribute('aria-label','Следующий уровень: '+next.title)}
