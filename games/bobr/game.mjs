@@ -151,6 +151,55 @@ export function stageFootprint(L,x,z,center=L.stage,pad=.39){const d=stageDesign
 // trees, resources, save IDs or the previous target coordinates if already safe.
 for(const L of LEVELS){for(const id of ['speakers','dj']){let site=L.sites.find(p=>p.id===id);if(!site||!stageFootprint(L,site.x,site.z,L.stage,.70))continue;const sign=id==='speakers'?-1:1,baseX=site.x;let candidates=[];for(let dz=2.95;dz<=5.4;dz+=.25)for(let k=0;k<11;k++){let dx=k===0?0:Math.ceil(k/2)*.35*(k%2?sign:-sign);candidates.push({x:baseX+dx,z:L.stage.z+dz})}const f=L.fence,valid=p=>p.x>f.minX+1.15&&p.x<f.maxX-1.15&&p.z>f.minZ+1.15&&p.z<f.maxZ-1.15&&!stageFootprint(L,p.x,p.z,L.stage,.72)&&L.trees.every(t=>dist(t,p)>1.30)&&L.obstacles.every(o=>dist(o,p)>o.r+.85)&&L.sites.every(q=>q.id===id||dist(q,p)>1.85);let p=candidates.filter(valid).sort((a,b)=>dist(a,site)-dist(b,site))[0];if(p){site.x=p.x;site.z=p.z}}}
 
+// Stage location is canonical from the first plank to the final rave.
+// Apply AFTER the historical map generation and old pad adjustments so
+// tree IDs, yields, patrols, stage costs and saved progress remain stable.
+for(const L of LEVELS){
+ const f=L.fence,b=L.bounds,d=stageDesign(L),oldStage={...L.stage},margin=d.half+.45;
+ const finalStage=point(clamp(oldStage.x,f.minX+margin,f.maxX-margin),f.minZ+2.55);
+ L.stage=finalStage;
+ const delta=point(finalStage.x-oldStage.x,finalStage.z-oldStage.z);
+ const stages=L.sites.filter(q=>q.phase==='stage');
+ for(const q of stages){q.x+=delta.x;q.z+=delta.z;if(q.id==='stage')q.z=Math.max(q.z,L.stage.z+3.15)}
+ const treeInDeck=t=>stageFootprint(L,t.x,t.z,L.stage,1.05);
+ const safePad=(q,id)=>q.x>f.minX+1.15&&q.x<f.maxX-1.15&&q.z>f.minZ+1.15&&q.z<f.maxZ-1.15&&!stageFootprint(L,q.x,q.z,L.stage,.72)&&L.trees.every(t=>treeInDeck(t)||dist(t,q)>1.30)&&L.obstacles.every(o=>dist(o,q)>o.r+.85)&&L.sites.every(t=>t.id===id||dist(t,q)>1.85);
+ for(const q of stages){
+  if(safePad(q,q.id))continue;
+  const base={...q};let best=null;
+  for(let r=.25;r<=5&&!best;r+=.25)for(let k=0;k<32;k++){
+   const a=k*Math.PI/16,u=point(base.x+Math.sin(a)*r,base.z+Math.cos(a)*r);if(safePad(u,q.id)){best=u;break}
+  }
+  if(!best)throw Error('No safe pad for '+L.id+' '+q.id);
+  q.x=best.x;q.z=best.z
+ }
+ // Move only trees which would intersect the permanent deck. Keep their
+ // identity, yield, harvested/standing status and river bank intact.
+ const deckTrees=L.trees.filter(treeInDeck);
+ const safeTree=(q,t,sameArea)=>{
+  if(q.x<b.minX+1.55||q.x>b.maxX-1.55||q.z<b.minZ+1.55||q.z>b.maxZ-1.55||stageFootprint(L,q.x,q.z,L.stage,1.12))return false;
+  const inF=v=>v.x>f.minX&&v.x<f.maxX&&v.z>f.minZ&&v.z<f.maxZ;
+  if(sameArea&&inF(q)!==inF(t))return false;
+  if(L.river&&(q.z>=L.river.minZ-1.20&&q.z<=L.river.maxZ+1.20||(q.z>L.river.maxZ)!==(t.z>L.river.maxZ)))return false;
+  if((Math.abs(q.x-f.minX)<1.20||Math.abs(q.x-f.maxX)<1.20)&&q.z>f.minZ-1&&q.z<f.maxZ+1)return false;
+  if((Math.abs(q.z-f.minZ)<1.20||Math.abs(q.z-f.maxZ)<1.20)&&q.x>f.minX-1&&q.x<f.maxX+1)return false;
+  const a=L.danceArea;if(a&&q.x>=a.minX-.8&&q.x<=a.maxX+.8&&q.z>=a.minZ-.8&&q.z<=a.maxZ+.8)return false;
+  if(dist(q,L.start)<2.7||dist(q,L.gate)<2.2||L.sites.some(v=>dist(q,v)<1.8)||L.obstacles.some(v=>dist(q,v)<v.r+1.25)||L.trees.some(v=>v!==t&&dist(q,v)<2.30))return false;
+  if(L.patrols.some(g=>g.points.some((a,i)=>dseg(q,a,g.points[(i+1)%g.points.length])<1.35)))return false;
+  return true
+ };
+ for(const t of deckTrees){
+  let dest=null;
+  for(const preserve of [true,false]){
+   for(let r=.4;r<=12&&!dest;r+=.4)for(let j=0;j<48;j++){
+    const a=j*Math.PI/24,q=point(+(t.x+Math.sin(a)*r).toFixed(2),+(t.z+Math.cos(a)*r).toFixed(2));if(safeTree(q,t,preserve)){dest=q;break}
+   }
+   if(dest)break
+  }
+  if(!dest)throw Error('No safe relocation for '+L.id+' '+t.id);
+  t.x=dest.x;t.z=dest.z
+ }
+}
+
 export const PHASES=['bridge','fence','stage','party'];
 export const LABELS={bridge:'Построй переправу',fence:'Построй ограду и ворота',stage:'Построй сцену и пульт',party:'Лесная дискотека!'};
 export function createState(config=LEVELS[0]){return {version:VERSION,level:config.id,phase:config.river?'bridge':'fence',done:false,player:{...config.start,facing:Math.atan2(10,16),velocity:0},trees:config.trees.map(t=>({id:t.id,state:'standing'})),sites:config.sites.map(p=>({id:p.id,built:0})),stock:0,action:null,buildTimer:0,harvestTimer:0,flight:null,time:0,catches:0,lives:MAX_LIVES,invulnerable:2,notice:'Остановись рядом с деревом с золотой меткой.'}}
@@ -171,7 +220,7 @@ export function isBuilt(s,id){let p=configOf(s).sites.find(x=>x.id===id);return 
 export function siteAvailable(s,t){return !!t&&!s.done&&t.phase===s.phase&&!isBuilt(s,t.id)&&(t.phase!=='stage'||t.id==='stage'||isBuilt(s,'stage'))}
 // Match the physical deck (5.3 × 3.8 m) and entrance steps, plus BOBR's radius.
 export function stageBlocked(s,x,z){if(s.done||s.phase==='party'||!isBuilt(s,'stage'))return false;return stageFootprint(configOf(s),x,z)}
-function freeStagePosition(s,p){if(!stageBlocked(s,p.x,p.z))return p;for(let r=.08;r<=4;r+=.08){for(let i=0;i<32;i++){const a=i*Math.PI/16,q={...p,x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r,velocity:0};if(!blocked(s,q.x,q.z))return q}}return p}
+function freeStagePosition(s,p){if(!blocked(s,p.x,p.z))return p;const c=configOf(s),f=c.fence,inside=q=>q.x>f.minX&&q.x<f.maxX&&q.z>f.minZ&&q.z<f.maxZ;const closed=['west','north','east','gate'].every(id=>isBuilt(s,id));for(let r=.08;r<=4;r+=.08){for(let i=0;i<32;i++){const a=i*Math.PI/16,q={...p,x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r,velocity:0};if(closed&&inside(q)!==inside(p))continue;if(c.river&&(p.z>c.river.maxZ&&q.z<c.river.minZ||p.z<c.river.minZ&&q.z>c.river.maxZ))continue;if(!blocked(s,q.x,q.z))return q}}return p}
 export function blocked(s,x,z){
  const c=configOf(s),b=c.bounds,r=.39,f=c.fence;
  if(x<b.minX+r||x>b.maxX-r||z<b.minZ+r||z>b.maxZ-r)return true;

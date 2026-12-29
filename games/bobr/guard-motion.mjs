@@ -1,12 +1,12 @@
-import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
-import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=hop-show-1';
+import {dist,patrolPosition,fenceClosed,patrolInside,insideFence,isBuilt,stageFootprint} from './game.mjs?v=fixed-stage-1';
+import {danceLayout,rangerSeat,idleAction,partyStage,audienceArea} from './party-layout.mjs?v=fixed-stage-1';
 const P=(x,z)=>({x,z}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function guardExitGoal(L,rank=0){const side=rank%2?1:-1,row=Math.floor(rank/2);return P(L.gate.x+side*(3.25+row*2.35),L.fence.maxZ+1.95+row*1.0)}
 export function guardExitRank(L,p){return Math.max(0,L.patrols.filter(q=>patrolInside(L,q)).findIndex(q=>q.id===p.id))}
 export function guardDanceGoal(L,i){return rangerSeat(L,i)}
 // A small CPU-bounded navigation grid. The same fence, tree, boulder and
 // river clearances as the player, with stand-up stage protected in party mode.
-function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=s.phase==='party'?partyStage(L):L.stage,standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id)),trees=L.trees.filter(t=>standing.has(t.id)&&!(s.phase==='party'&&insideFence(L,t)&&(audienceArea(L,t,1.35)||stageFootprint(L,t.x,t.z,showStage,.8)))),west=isBuilt(s,'west'),east=isBuilt(s,'east'),north=isBuilt(s,'north'),gate=isBuilt(s,'gate'),bridge=isBuilt(s,'bridge'),stage=isBuilt(s,'stage');
+function obstacles(s,L){const b=L.bounds,r=.39,f=L.fence,R=L.river,showStage=L.stage,standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id)),trees=L.trees.filter(t=>standing.has(t.id)&&!(s.phase==='party'&&insideFence(L,t)&&(audienceArea(L,t,1.35)||stageFootprint(L,t.x,t.z,showStage,.8)))),west=isBuilt(s,'west'),east=isBuilt(s,'east'),north=isBuilt(s,'north'),gate=isBuilt(s,'gate'),bridge=isBuilt(s,'bridge'),stage=isBuilt(s,'stage');
  // Broad phase only: put every circular obstruction into every spatial
  // bucket intersecting its expanded bounding box. The original exact
  // hypot/radius test still decides collision, including at the boundary.

@@ -1,9 +1,9 @@
 import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=adaptive-orbit-1';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
-import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=hop-show-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=fixed-stage-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=fixed-stage-1';
 import {choreography,cameraOrbit,ORBIT_CAMERA} from './show-motion.mjs?v=adaptive-orbit-2';
-import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach,createMusicHops,idleSoloHop} from './party-layout.mjs?v=hop-show-1';
+import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach,createMusicHops,idleSoloHop} from './party-layout.mjs?v=fixed-stage-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};
 const mcache=new Map(),gcache=new Map();
@@ -978,7 +978,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   if(contact){contact.visible=party;let n=0;if(party)for(const root of [player.root,...allDancers.map(a=>a.root),...workers.map(w=>w.root)]){if(!root.visible)continue;const baseY=root.userData.contactY??root.position.y,onStage=baseY>.1;contactMat.setPosition(contactPos.set(root.position.x,onStage?baseY+.015:.115,root.position.z));contact.setMatrixAt(n++,contactMat)}contact.count=n;contact.instanceMatrix.needsUpdate=true}
  }
  function update(s,t,inputCue=0){
-  let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
+  let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0;}// Stage remains at its canonical final position through every phase.
   const cue=typeof inputCue==='object'?inputCue:{energy:Number(inputCue)||0,bpm:Number(typeof document!=='undefined'&&document.getElementById?.('fxBpm')?.value)||128,rate:Number(typeof document!=='undefined'&&document.getElementById?.('audio')?.playbackRate)||1};
   const beat=cue.energy||0,reduced=!!cue.reduced,dt=previousFrame===null?0:clip(t-previousFrame,0,.1);previousFrame=t;
   if(R){const waterDt=waterLast===null?0:clip(t-waterLast,0,.18);waterLast=t;if(!reduced)waterTime+=waterDt;const bridge=built(s,'bridge')>0;waterLines.forEach(({streak,spec})=>{const q=riverStreakPose(L,spec,waterTime,bridge);streak.position.x=q.x;streak.material.opacity=q.opacity;streak.visible=q.opacity>.015})}

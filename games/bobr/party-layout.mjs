@@ -1,12 +1,11 @@
-import {stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
+import {stageDesign,stageFootprint} from './game.mjs?v=fixed-stage-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */
 const P=(x,z)=>({x,z}),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-// The completed concert assembles against the rear fence, leaving a clear
-// audience floor in front. This is purely visual: canonical build points,
-// engine collision, save identifiers and room progress never change.
-export function partyStage(L){const d=stageDesign(L),margin=d.half+.45;return P(clamp(L.stage.x,L.fence.minX+margin,L.fence.maxX-margin),L.fence.minZ+2.55)}
+// Stage and its collision/build pads use the same canonical rear-fence
+// location throughout construction and the concert.
+export function partyStage(L){return P(L.stage.x,L.stage.z)}
 // One shared floor plan, including every ranger. Seats use a regular
 // grid with ample edge clearance for articulated limbs.
 // Cache immutable level configs: lighting and tree visibility query this often.
