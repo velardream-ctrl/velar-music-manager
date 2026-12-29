@@ -1,9 +1,9 @@
 import * as THREE from './three.module.min.js';
-import {createSoftwareRenderer} from './software3d.mjs?v=idle-show-1';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=idle-show-1';
-import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=idle-show-1';
-import {choreography,cameraOrbit} from './show-motion.mjs?v=idle-show-1';
-import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo} from './party-layout.mjs?v=idle-show-1';
+import {createSoftwareRenderer} from './software3d.mjs?v=adaptive-orbit-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable,stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
+import {exitRoute,guardExitRank,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=adaptive-orbit-1';
+import {choreography,cameraOrbit,ORBIT_CAMERA} from './show-motion.mjs?v=adaptive-orbit-1';
+import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage,createIdleSolo,crowdProfileFor,crowdBudgetCoach} from './party-layout.mjs?v=adaptive-orbit-1';
 export const T=THREE;
 const C={grass:0x79a94e,leaf:0x3a8056,leafLight:0x75b86d,darkLeaf:0x24604d,wood:0x8c5c37,woodLight:0xbc884a,stone:0x9ca9a8,water:0x3faec7,cream:0xffe6bc,night:0x1d254b};
 const mcache=new Map(),gcache=new Map();
@@ -718,18 +718,25 @@ export function orbitFraming(L,layout,width,height,view){
  const minX=Math.min(stage.x-d.half-.45,a.minX-.25,L.gate.x-1.8),maxX=Math.max(stage.x+d.half+.45,a.maxX+.25,L.gate.x+1.8);
  const minZ=Math.min(stage.z-2.2,a.minZ-.25),maxZ=Math.max(stage.z+2.7,a.maxZ+.25,L.gate.z+1.9);
  const high=Math.max(2.6,d.height+(d.tier>=4?.25:0)),radius=Math.hypot((maxX-minX)/2,(maxZ-minZ)/2),focus=new THREE.Vector3((minX+maxX)/2,high/2,(minZ+maxZ)/2);
- const pitch=Math.atan2(view.y,Math.hypot(view.x,view.z)),padX=Math.min(32,w*.07),padY=Math.max(Math.min(61,h*.23),Math.min(37,h*.15));
+ // The vertical envelope is worst at a fixed allowed pitch, not the
+ // current drag angle. This keeps metres-per-pixel unchanged as we orbit.
+ const minPitch=Math.atan2(ORBIT_CAMERA.minHeight,ORBIT_CAMERA.radius),maxPitch=Math.atan2(ORBIT_CAMERA.maxHeight,ORBIT_CAMERA.radius);
+ const pitch=clip(Math.atan2(radius,high/2),minPitch,maxPitch),padX=Math.min(32,w*.07),padY=Math.max(Math.min(61,h*.23),Math.min(37,h*.15));
  const zoom=Math.max(6.15,radius/(aspect*Math.max(.56,1-2*padX/w)),(radius*Math.sin(pitch)+high/2*Math.cos(pitch))/Math.max(.52,1-2*padY/h));
  return {focus,zoom,aspect}
 }
-export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
+export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:requestedProfile}={}){
  const scene=new THREE.Scene();if(!supplied||supplied.isWebGLRenderer){scene.updateMatrix();scene.matrixAutoUpdate=false}scene.background=new THREE.Color(0xc9e1d5);scene.fog=new THREE.Fog(0xc9e1d5,26,65);
  let renderer=supplied;if(!renderer){try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})}catch(e){console.warn('WebGL недоступен, включён программный 3D-рендер.');renderer=createSoftwareRenderer()}}
  const fullDpr=Math.min(window.devicePixelRatio||1,renderer.isSoftwareRenderer?1:1.5);let renderDpr=fullDpr;renderer.setPixelRatio(renderDpr);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;host.appendChild(renderer.domElement);
  renderer.domElement.setAttribute('aria-label','Трёхмерная сцена леса');const camera=new THREE.OrthographicCamera(-12,12,10,-10,.1,100);let aspect=1,zoom=8.5,focus=new THREE.Vector3(),first=true,wasParty=false;
  const hemi=new THREE.HemisphereLight(0xfff0cc,0x5f7f74,2.1);scene.add(hemi);const sun=new THREE.DirectionalLight(0xfff1cb,2.25);sun.position.set(-11,21,13);scene.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-22,right:22,top:21,bottom:-21,near:1,far:65});sun.shadow.normalBias=.035;
- const L=level,F=L.fence,B=L.bounds,R=L.river,audience=danceLayout(L),showStage=audience.stage,floor=new THREE.Group();scene.add(floor);
+ let savedCrowd=null;const crowdKey='crazy-bobr-crowd-device-v1';try{savedCrowd=localStorage.getItem(crowdKey)}catch{}
+ const deviceNav=typeof navigator==='undefined'?{}:navigator;
+ const crowdProfile=requestedProfile|| (supplied?'lite':crowdProfileFor({webgl:!!renderer.isWebGLRenderer,saved:savedCrowd,memory:deviceNav.deviceMemory,cores:deviceNav.hardwareConcurrency}));
+ const deviceCoach=crowdBudgetCoach(crowdProfile);
+ const L=level,F=L.fence,B=L.bounds,R=L.river,audience=danceLayout(L,crowdProfile),showStage=audience.stage,floor=new THREE.Group();scene.add(floor);
  const W=B.maxX-B.minX,D=B.maxZ-B.minZ,MX=(B.maxX+B.minX)/2,MZ=(B.maxZ+B.minZ)/2;
  // Extend the distant visual ground only for wider campaign camera views.
  // The playable collision boundary remains exactly the canonical bounds.
@@ -815,7 +822,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  return {points,goal:seat,length,ok:true}
  });
  const guestArrivalTimes=guestPaths.map((path,i)=>i*(audience.legacy?.34:.20)+path.length/3.25);
- const idleSoloDirector=createIdleSolo(audience.guests,guestArrivalTimes);
+ const idleSoloDirector=createIdleSolo(audience.guests,guestArrivalTimes),guestsSettledAt=Math.max(0,...guestArrivalTimes)+2;
  // Private animation-only cue; never enters mixer, record rotation, lighting,
  // camera or the six stage backup dancers. Reuse two neighbour cue objects.
  const soloCue={dancing:true,energy:.5,bpm:96,rate:1,clock:0};
@@ -854,21 +861,20 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
  const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0,lightingInitialized=false,lightWasNight=false;
  // Magnification is separate from auto-fit, so the existing all-guests
  // framing remains exact at 1x and still adjusts during orbit/rotation.
- let zoomTarget=1,zoomScale=1,djFocus=false,djMix=0,gameZoomTarget=1,gameZoomScale=1,gameOverview=false;
+ let zoomTarget=1,zoomScale=1,partyZoomTarget=1,djZoomTarget=1,djFocus=false,djMix=0,gameZoomTarget=1,gameZoomScale=1,gameOverview=false;
  const mapCenter=new THREE.Vector3((B.minX+B.maxX)/2,0,(B.minZ+B.maxZ)/2),gameFocus=new THREE.Vector3();
  const gameBase=()=>aspect<.9?7.3:7.6;
  const gameMin=()=>{const hx=(B.maxX-B.minX)/2,hz=(B.maxZ-B.minZ)/2,cs=16/Math.hypot(10,16),sn=10/Math.hypot(10,16);return Math.min(.60,gameBase()/Math.max((hx*cs+hz*sn+3)/aspect,.64*(hx*sn+hz*cs)+7))};
  function overviewMix(){return clip((.70-gameZoomScale)/Math.max(.001,.70-gameMin()),0,1)}
  function setGameOverview(on=!gameOverview){gameOverview=!!on;gameZoomTarget=gameOverview?gameMin():1;return gameZoomTarget}
  const djPoint=new THREE.Vector3(showStage.x,1.35,showStage.z+.25);
- const setMagnification=value=>{if(Number.isFinite(value)){if(wasParty)zoomTarget=clip(value,.70,4);else {gameZoomTarget=clip(value,gameMin(),4);gameOverview=gameZoomTarget<=gameMin()+.001}}return wasParty?zoomTarget:gameZoomTarget};
- function setDJFocus(on){djFocus=!!on;setMagnification(on?2.75:1);return djFocus}
+ const setMagnification=value=>{if(Number.isFinite(value)){if(wasParty){zoomTarget=clip(value,.70,4);if(djFocus)djZoomTarget=zoomTarget;else partyZoomTarget=zoomTarget}else {gameZoomTarget=clip(value,gameMin(),4);gameOverview=gameZoomTarget<=gameMin()+.001}}return wasParty?zoomTarget:gameZoomTarget};
+ function setDJFocus(on){on=!!on;if(on!==djFocus){djFocus=on;zoomTarget=djFocus?djZoomTarget:partyZoomTarget}return djFocus}
  function projectCamera(updateMatrix=true){
-  // DJ mode frames the actual deck in world metres, independent of how
-  // enormous the audience is. The +/- scale remains adjustable to 400%.
-  const deckHalfHeight=Math.max(2.25,2.15/aspect),base=wasParty?zoom+(deckHalfHeight*2.75-zoom)*djMix:zoom;
+  // DJ changes the framing preset, never the chosen magnification.
+  const deckHalfHeight=Math.max(2.25,2.15/aspect),base=wasParty?zoom+(deckHalfHeight-zoom)*djMix:zoom;
   const z=base/(wasParty?zoomScale:gameZoomScale);camera.left=-z*aspect;camera.right=z*aspect;camera.top=z;camera.bottom=-z;if(updateMatrix)camera.updateProjectionMatrix()}
- function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty){zoom=gameBase();gameZoomTarget=gameOverview?gameMin():clip(gameZoomTarget,gameMin(),4);gameZoomScale=Math.max(gameMin(),gameZoomScale)}renderer.setSize(w,h,false);projectCamera()}
+ function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);aspect=w/h;if(!wasParty){zoom=gameBase();gameZoomTarget=gameOverview?gameMin():clip(gameZoomTarget,gameMin(),4);gameZoomScale=Math.max(gameMin(),gameZoomScale)}else zoom=orbitFraming(L,audience,w,h).zoom;renderer.setSize(w,h,false);projectCamera()}
  // Sustained-load watchdog uses actual frame intervals, not a synthetic
  // device list. Do not penalize tab suspension or occasional loading spikes.
  let qualityLast=-Infinity,windowStart=null,windowN=0,windowSlow=0,windowSum=0,goodWindows=0;
@@ -879,7 +885,9 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   windowN++;windowSum+=interval;if(interval>.034)windowSlow++;
   if(t-windowStart<2)return;
   const avg=windowSum/windowN,slow=windowSlow/windowN,poor=avg>.039||slow>.32,good=avg<.022&&slow<.05;
-  goodWindows=good?goodWindows+1:0;let next=renderDpr;
+  goodWindows=good?goodWindows+1:0;
+  if(!supplied&&renderer.isWebGLRenderer){const budget=deviceCoach.sample({avg:renderDpr<fullDpr*.90?Math.max(avg,.024):avg,slow,ready:audience.design.tier>=4&&party&&partyStart!==null&&t-partyStart>=guestsSettledAt&&night>.98});if(budget!==savedCrowd&&budget!==crowdProfile){try{localStorage.setItem(crowdKey,budget);savedCrowd=budget}catch{}}}
+  let next=renderDpr;
   if(poor&&t-qualityLast>=3)next=Math.max(Math.min(fullDpr,renderer.isSoftwareRenderer?.65:.70),renderDpr-.14);
   else if(goodWindows>=6&&t-qualityLast>=12)next=Math.min(fullDpr,renderDpr+.10);
   if(Math.abs(next-renderDpr)>.001){renderDpr=next;renderer.setPixelRatio(renderDpr);renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);qualityLast=t;goodWindows=0}
@@ -900,7 +908,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   if(contact){contact.visible=party;let n=0;if(party)for(const root of [player.root,...allDancers.map(a=>a.root),...workers.map(w=>w.root)]){if(!root.visible)continue;const onStage=root.position.y>.1;contactMat.setPosition(contactPos.set(root.position.x,onStage?root.position.y+.015:.115,root.position.z));contact.setMatrixAt(n++,contactMat)}contact.count=n;contact.instanceMatrix.needsUpdate=true}
  }
  function update(s,t,inputCue=0){
-  let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
+  let party=s.phase==='party',p=s.player;adaptRender(t,party,previousFrame);attachGuests(party);if(party&&partyStart===null){partyStart=t;orbit.reset();zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0}if(!party){partyStart=null;zoomTarget=zoomScale=partyZoomTarget=djZoomTarget=1;djFocus=false;djMix=0;}stage.g.position.set(party?showStage.x:L.stage.x,0,party?showStage.z:L.stage.z);
   const cue=typeof inputCue==='object'?inputCue:{energy:Number(inputCue)||0,bpm:Number(typeof document!=='undefined'&&document.getElementById?.('fxBpm')?.value)||128,rate:Number(typeof document!=='undefined'&&document.getElementById?.('audio')?.playbackRate)||1};
   const beat=cue.energy||0,reduced=!!cue.reduced,dt=previousFrame===null?0:clip(t-previousFrame,0,.1);previousFrame=t;
   if(R){const waterDt=waterLast===null?0:clip(t-waterLast,0,.18);waterLast=t;if(!reduced)waterTime+=waterDt;const bridge=built(s,'bridge')>0;waterLines.forEach(({streak,spec})=>{const q=riverStreakPose(L,spec,waterTime,bridge);streak.position.x=q.x;streak.material.opacity=q.opacity;streak.visible=q.opacity>.015})}
@@ -944,7 +952,7 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   workers.forEach((w,i)=>{const guard=w.p;let q;
    if(party){
     if(i>=audience.rangers.length){w.root.visible=false;w.danger.visible=false;return}
-    if(!w.partyRoute&&routeBudget>0){routeBudget--;const from=w.lastGuard||outsidePose(s,L,guard);w.partyRoute=partyRoute(s,L,from,i,reserved);w.partyAt=t+i*.12}
+    if(!w.partyRoute&&routeBudget>0){routeBudget--;const from=w.lastGuard||outsidePose(s,L,guard);w.partyRoute=partyRoute(s,L,from,i,reserved,audience);w.partyAt=t+i*.12}
     if(w.partyRoute){reserved.push(w.partyRoute.goal);q=routePose(w.partyRoute,Math.max(0,t-w.partyAt)*Math.max(2.6,guard.speed),w.lastGuard?.facing||0);
     if(!q.moving&&w.partyRoute.ok)q.facing=Math.PI+(i%2===0?.15:-.15)}
     else q={...(w.lastGuard||outsidePose(s,L,guard)),moving:false};
@@ -1029,9 +1037,9 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   }
   if(party){
    const fit=orbitFraming(L,audience,host.clientWidth,host.clientHeight,view);aspect=fit.aspect;
-   const easeView=1-Math.pow(.82,Math.max(0,dt)*60),easeZoom=1-Math.pow(.88,Math.max(0,dt)*60);
+   const easeView=1-Math.pow(.82,Math.max(0,dt)*60);
    djMix+=(Number(djFocus)-djMix)*easeView;if(Math.abs(Number(djFocus)-djMix)<.001)djMix=Number(djFocus);
-   focus.copy(fit.focus).lerp(djPoint,djMix);zoom=first||!wasParty?fit.zoom:zoom+(fit.zoom-zoom)*easeZoom;
+   focus.copy(fit.focus).lerp(djPoint,djMix);zoom=fit.zoom;
    first=false;
   }else{
    gameZoomScale+=(gameZoomTarget-gameZoomScale)*.23;if(Math.abs(gameZoomTarget-gameZoomScale)<.001)gameZoomScale=gameZoomTarget;const want=gameFocus.set(p.x,0,p.z).lerp(mapCenter,overviewMix());if(first){focus.copy(want);first=false}else focus.lerp(want,.095);
@@ -1055,5 +1063,5 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0]}={}){
   }else{const mix=overviewMix(),natural=Math.hypot(cameraDir.x,15.5,cameraDir.z),nx=cameraDir.x/natural,ny=15.5/natural,nz=cameraDir.z/natural;const maxAhead=(B.maxX-focus.x+3)*nx+(12-focus.y)*ny+(B.maxZ-focus.z+3)*nz;const d=natural+Math.max(0,maxAhead+4-natural)*mix,extra=d-natural;camera.position.set(focus.x+nx*d,focus.y+ny*d,focus.z+nz*d);camera.far=Math.max(100,d+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)+16);scene.fog.near=26+extra;scene.fog.far=65+extra+Math.hypot(B.maxX-B.minX,B.maxZ-B.minZ)*mix}
   camera.updateProjectionMatrix();camera.lookAt(focus);updateShadows(party,sceneryBatched);renderer.render(scene,camera);
  }
- resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();stageBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());if(contact){contact.material.map?.dispose();contact.material.dispose();contact.geometry.dispose();contact.dispose?.()}renderer.dispose();renderer.domElement.remove()}};
+ resize();return {scene,renderer,camera,player,resize,update,cameraDir,pickTarget,showRoute,orbitBy:(dx,dy)=>orbit.drag(dx,dy),setOrbit:v=>orbit.setAuto(v),pauseOrbit:v=>orbit.pause(v),get autoOrbit(){return orbit.automatic},setMagnification,setDJFocus,setGameOverview,get gameOverview(){return gameOverview},get minMagnification(){return wasParty?.70:gameMin()},get djFocused(){return djFocus},get magnification(){return wasParty?zoomTarget:gameZoomTarget},get crowdProfile(){return crowdProfile},get crowdCount(){return audience.guests.length+audience.rangers.length},guardLocations:s=>workers.map(w=>({x:w.root.position.x,z:w.root.position.z,active:patrolActive(s,w.p)})),dispose(){tileBatch?.dispose();tileBatch?.material.dispose();staticPartyBatch?.dispose();stageBatch?.dispose();crowdBatch?.dispose();for(const o of siteMap.values())o.label.material.map?.dispose();clubSign.dispose();stage.screens.forEach(x=>x.dispose());if(contact){contact.material.map?.dispose();contact.material.dispose();contact.geometry.dispose();contact.dispose?.()}renderer.dispose();renderer.domElement.remove()}};
 }

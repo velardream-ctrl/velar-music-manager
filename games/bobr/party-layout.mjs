@@ -1,4 +1,4 @@
-import {stageDesign,stageFootprint} from './game.mjs?v=idle-show-1';
+import {stageDesign,stageFootprint} from './game.mjs?v=adaptive-orbit-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */
@@ -11,13 +11,31 @@ export function partyStage(L){const d=stageDesign(L),margin=d.half+.45;return P(
 // grid with ample edge clearance for articulated limbs.
 // Cache immutable level configs: lighting and tree visibility query this often.
 const layoutCache=new WeakMap();
-export function danceLayout(L){
- if(layoutCache.has(L))return layoutCache.get(L);
+export const CROWD_PROFILES=Object.freeze(['lite','balanced','festival']);
+export function crowdProfileFor({webgl=false,saved=null,memory=null,cores=null}={}){
+ if(!webgl)return 'lite';
+ // A measured local result is more reliable than privacy-capped core counts.
+ if(CROWD_PROFILES.includes(saved))return saved;
+ return Number(memory)>0&&Number(memory)<=2?'lite':'balanced'
+}
+// Adapt only after a sustained, settled party; choose for the next load,
+// never remove a character mid-dance. This is local to the device.
+export function crowdBudgetCoach(profile){
+ let poor=0,good=0,next=profile,downshifted=false;
+ return {sample({avg,slow,ready}){if(!ready){poor=good=0;return next}
+  if(avg>.038||slow>.32){poor++;good=0}else if(avg<.022&&slow<.05){good++;poor=0}else{poor=good=0}
+  if(poor>=2){next='lite';downshifted=true}else if(good>=3&&!downshifted){next=profile==='lite'?'balanced':'festival'}
+  return next
+ }};
+}
+export function danceLayout(L,profile='lite'){
+ if(!CROWD_PROFILES.includes(profile))profile='lite';
+ let cache=layoutCache.get(L);if(!cache){cache=new Map();layoutCache.set(L,cache)}if(cache.has(profile))return cache.get(profile);
  const stage=partyStage(L),f=L.fence,legacy=!L.danceArea,r=L.patrols.length;
- // Preserve the early progression and cap the number of costly articulated
- // rigs at 24 floor guests from level three. A larger festival is expressed
- // in the equipment and stage, rather than a continually expanding crowd.
- const dimensions=[[5,3],[9,2],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4]];
+ // Three bounded crowd profiles. Early levels stay unchanged. Higher
+ // tiers grow only on capable renderers, not by adding endless rigs.
+ const lite=[[5,3],[9,2],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4],[6,4]],balanced=[[5,3],[9,2],[6,4],[6,5],[6,5],[6,5],[6,5],[6,6],[6,6],[6,6]],festival=[[5,3],[9,2],[6,4],[6,5],[6,6],[6,6],[7,6],[7,6],[7,6],[7,6]];
+ const dimensions=profile==='festival'?festival:profile==='balanced'?balanced:lite;
  const index=['forest-rave','river-rave','festival-rave','pine-ridge','silver-crossing','echo-valley','granite-river','mountain-bowl','wide-water','summit-rave'].indexOf(L.id);
  const [cols,rows]=dimensions[Math.max(0,index)],total=cols*rows;
  let floor;
@@ -31,7 +49,7 @@ export function danceLayout(L){
  const rangerCount=Math.min(r,4);
  const rangerSlots=new Set(Array.from({length:rangerCount},(_,i)=>Math.floor((i+.5)*total/rangerCount)));
  const guests=[],rangers=[];slots.forEach((seat,i)=>(rangerSlots.has(i)?rangers:guests).push(seat));
- const design=stageDesign(L),stageGuests=[],perSide=design.backDancers/2;for(let side of [-1,1])for(let i=0;i<perSide;i++){let x=i===0?Math.min(design.half-.65,3.35):i===1?Math.min(design.half-.65,perSide===2?3.35:4.85):Math.min(design.half-.65,4.85),z=i===0?1.12:i===1?(perSide===2?-.55:1.12):-.55;stageGuests.push({x:stage.x+side*x,z:stage.z+z,y:design.top})}const layout={stage,guests,rangers,stageGuests,design,floor,cols,rows,legacy};layoutCache.set(L,layout);return layout
+ const design=stageDesign(L),stageGuests=[],perSide=design.backDancers/2;for(let side of [-1,1])for(let i=0;i<perSide;i++){let x=i===0?Math.min(design.half-.65,3.35):i===1?Math.min(design.half-.65,perSide===2?3.35:4.85):Math.min(design.half-.65,4.85),z=i===0?1.12:i===1?(perSide===2?-.55:1.12):-.55;stageGuests.push({x:stage.x+side*x,z:stage.z+z,y:design.top})}const layout={stage,guests,rangers,stageGuests,design,floor,cols,rows,legacy};cache.set(profile,layout);return layout
 }
 export function rangerSeat(L,i){return danceLayout(L).rangers[i]}
 export function audienceArea(L,q,margin=0){

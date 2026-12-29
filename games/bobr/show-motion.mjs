@@ -27,4 +27,15 @@ export function createShowSignal(){
 // A shared 16-beat structure: synchronized first eight beats, individual
 // second eight, with eased one-beat transitions. Phase never resets.
 export function choreography(clock,seed=0){const phase=clock%16,group=phase<8?Math.min(ease(phase/.9),ease((8-phase)/.9)):0;const p=clock*TAU/4,pattern=clock%8;return {group,p,pattern,individual:(seed*.73)%TAU}}
-export function cameraOrbit(){let yaw=Math.atan2(7,12.5),height=9.5,automatic=true,last=null;return {update(t,reduced=false){let elapsed=last===null?0:t-last,dt=elapsed>1?0:cap(elapsed,0,1);last=t;if(automatic&&!reduced)yaw=(yaw+dt*TAU/75)%TAU;return {x:Math.sin(yaw)*14.33,y:height,z:Math.cos(yaw)*14.33}},drag(dx,dy){automatic=false;yaw+=dx*.009;height=cap(height-dy*.035,7,15)},setAuto(v){automatic=!!v},get automatic(){return automatic},reset(){yaw=Math.atan2(7,12.5);height=9.5;last=null}}}
+// The same orbit limits also define the worst-angle orthographic fit.
+export const ORBIT_CAMERA=Object.freeze({radius:14.33,minHeight:7,maxHeight:15,defaultHeight:9.5});
+export function cameraOrbit(){
+ const {radius,minHeight,maxHeight,defaultHeight}=ORBIT_CAMERA;
+ let yaw=Math.atan2(7,12.5),height=defaultHeight,automatic=true,paused=false,last=null;
+ return {
+  update(t,reduced=false){let elapsed=last===null?0:t-last,dt=elapsed>1?0:cap(elapsed,0,1);last=t;if(automatic&&!paused&&!reduced)yaw=(yaw+dt*TAU/75)%TAU;return {x:Math.sin(yaw)*radius,y:height,z:Math.cos(yaw)*radius}},
+  drag(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy))return;automatic=false;yaw=((yaw+dx*.009)%TAU+TAU)%TAU;height=cap(height-dy*.035,minHeight,maxHeight)},
+  setAuto(v){automatic=!!v},pause(v){paused=!!v},get automatic(){return automatic},
+  reset(){yaw=Math.atan2(7,12.5);height=defaultHeight;last=null;paused=false}
+ }
+}

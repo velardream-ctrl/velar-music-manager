@@ -1,7 +1,7 @@
-import {installGuestSession} from './guest-session.mjs?v=idle-show-1';
-import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=idle-show-1';
-import {makeWorld,T} from './world.mjs?v=idle-show-1';
-import {planRoute,routeInput} from './navigation.mjs?v=idle-show-1';
+import {installGuestSession} from './guest-session.mjs?v=adaptive-orbit-1';
+import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=adaptive-orbit-1';
+import {makeWorld,T} from './world.mjs?v=adaptive-orbit-1';
+import {planRoute,routeInput} from './navigation.mjs?v=adaptive-orbit-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';
 import {createNatureAmbience,loadNaturePrefs,saveNaturePrefs} from './nature.mjs?v=russia-pilot-1';
@@ -114,10 +114,10 @@ window.addEventListener('popstate',()=>{cinemaHistory=false;if(cinema)festivalVi
 function paintCamera(){const b=$('partyCamera');if(b){let a=!!world?.autoOrbit;b.textContent=a?'🎥 Авто-камера':'🎥 Ручная камера';b.setAttribute('aria-pressed',String(a));b.title=a?'Нажми для ручного обзора.':'Нажми для автоматического кругового обзора.';cinemaCamera.setAttribute('aria-pressed',String(a));cinemaCamera.title=b.title;cinemaCamera.setAttribute('aria-label',b.textContent);cinemaCamera.textContent=a?'🎥 Авто':'🎥 Ручная'}}
 $('partyCamera')?.addEventListener('click',()=>{if(s.done&&world){world.setOrbit(!world.autoOrbit);paintCamera()}});
 function startDrag(x,y,id){if(!hasWorld||drag||lifeDepleted(s)||!cloud.canStep())return false;
- if(s.done){drag={id,x,y,orbit:true};world.setOrbit(false);paintCamera();return true}recoverAudio();
+ if(s.done){if(partyTouches.size)return false;drag={id,x,y,startX:x,startY:y,orbit:true,moved:false};return true}recoverAudio();
  const rect=viewport.getBoundingClientRect();drag={id,x,y,dx:0,dz:0,moved:false,started:Date.now()};joy.style.left=(x-rect.left)+'px';joy.style.top=(y-rect.top)+'px';joy.hidden=false;knob.style.transform='translate(0px,0px)';dragArrow.hidden=true;return true
 }
-function moveDrag(x,y,id){if(!drag||drag.id!==id)return;if(drag.orbit){world?.orbitBy(x-drag.x,y-drag.y);drag.x=x;drag.y=y;return}let dx=x-drag.x,dy=y-drag.y,len=Math.hypot(dx,dy),max=55,dead=7;
+function moveDrag(x,y,id){if(!drag||drag.id!==id)return;if(drag.orbit){if(!drag.moved){if(Math.hypot(x-drag.startX,y-drag.startY)<=5)return;drag.moved=true;world?.setOrbit(false);paintCamera()}world?.orbitBy(x-drag.x,y-drag.y);drag.x=x;drag.y=y;return}let dx=x-drag.x,dy=y-drag.y,len=Math.hypot(dx,dy),max=55,dead=7;
  if(len<dead){drag.dx=0;drag.dz=0;knob.style.transform='translate(0px,0px)';dragArrow.hidden=true;return}
  drag.moved=true;cancelRoute();let ux=dx/len,uy=dy/len,v=Math.min(1,(len-dead)/(max-dead)),radius=Math.min(max,len);
  drag.dx=ux*v;drag.dz=uy*v;knob.style.transform='translate('+ux*radius+'px,'+uy*radius+'px)';dragArrow.hidden=false;dragArrow.style.transform='translate(-50%,-50%) rotate('+Math.atan2(dx,-dy)*180/Math.PI+'deg)'
@@ -129,34 +129,62 @@ function endDrag(id,tap=false,x,y,release=true){if(!drag||id!==undefined&&drag.i
 // must actually move before switching auto-orbit off; two fingers retain
 // the orbit mode, and a remaining finger after pinch cannot cause a jump.
 const zoomControls=$('festivalZoom'),zoomMinus=$('zoomMinus'),zoomPlus=$('zoomPlus'),zoomFit=$('zoomFit'),zoomDJ=$('zoomDJ');
-const partyTouches=new Map();let pinching=false,pinchDistance=0,partyTouchAuto=true,touchOrbit=false;
+const partyTouches=new Map();let pinching=false,pinchDistance=0,pinchZoom=1,pinchPair=[],pinchFrame=0,touchOrbit=false;
 function cameraAvailable(){return !!(hasWorld&&world&&(s.done?cloud.canStep():true))}
 function setZoom(value){if(cameraAvailable()){world.setMagnification(value);rememberGameZoom()}}
 function zoomBy(multiplier){if(cameraAvailable()&&Number.isFinite(multiplier)&&multiplier>0)setZoom(world.magnification*multiplier)}
 function paintZoom(){zoomControls.hidden=!hasWorld;const z=world?.magnification??1;zoomMinus.disabled=z<=(world?.minMagnification??.70)+.001;zoomPlus.disabled=z>=3.999;zoomDJ.textContent=s.done?'DJ':'Обзор';zoomDJ.title=s.done?'Крупный план DJ-пульта':'Показать весь уровень';zoomDJ.setAttribute('aria-label',zoomDJ.title);zoomDJ.setAttribute('aria-pressed',String(s.done?!!world?.djFocused:zoomMinus.disabled));zoomFit.textContent=Math.round(z*100)+'%';zoomFit.title='Вернуть обычный масштаб (100%)'}
 for(const b of [zoomMinus,zoomFit,zoomPlus,zoomDJ])for(const event of ['pointerdown','mousedown','touchstart'])b.addEventListener(event,e=>e.stopPropagation(),{passive:true});
-zoomMinus.addEventListener('click',()=>zoomBy(1/1.2));zoomPlus.addEventListener('click',()=>zoomBy(1.2));zoomFit.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(false);else setZoom(1)}});zoomDJ.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(!world.djFocused);else {world.setGameOverview();rememberGameZoom()}}});
+zoomMinus.addEventListener('click',()=>zoomBy(1/1.2));zoomPlus.addEventListener('click',()=>zoomBy(1.2));zoomFit.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(false);setZoom(1)}});zoomDJ.addEventListener('click',()=>{if(cameraAvailable()){if(s.done)world.setDJFocus(!world.djFocused);else {world.setGameOverview();rememberGameZoom()}}});
 viewport.addEventListener('wheel',e=>{if(!cameraAvailable()||!e.target.closest('#world'))return;e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1);zoomBy(Math.exp(Math.max(-.35,Math.min(.35,-delta*.0025))))},{passive:false});
-function pinchLength(){const [a,b]=partyTouches.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
+function pinchLength(){const [a,b]=pinchPair.map(id=>partyTouches.get(id));return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
+function flushPinch(){
+ if(pinchFrame){cancelAnimationFrame(pinchFrame);pinchFrame=0}
+ if(!pinching||partyTouches.size<2)return;
+ const distance=pinchLength();if(distance<=12)return;
+ if(pinchDistance<=12){pinchDistance=distance;pinchZoom=world?.magnification??1;return}
+ // Absolute scale from the start of this pair. Clamping or a coalesced
+ // pointer event cannot accumulate a different scale on the reverse motion.
+ setZoom(pinchZoom*distance/pinchDistance)
+}
+function queuePinch(){if(!pinchFrame)pinchFrame=requestAnimationFrame(()=>{pinchFrame=0;flushPinch()})}
+function rebasePinch(){pinchPair=[...partyTouches.keys()].slice(0,2);pinchDistance=pinchLength();pinchZoom=world?.magnification??1}
 function partyTouchStart(id,x,y){
  if(!cameraAvailable())return false;
- if(!partyTouches.size){partyTouchAuto=world.autoOrbit;touchOrbit=false;pinching=false;if(!s.done&&!startDrag(x,y,id))return false}
+ if(!partyTouches.size){touchOrbit=false;pinching=false;if(s.done&&drag)endDrag();if(!s.done&&!startDrag(x,y,id))return false}
  partyTouches.set(id,{x,y,startX:x,startY:y});
- if(partyTouches.size>=2){if(!pinching){if(s.done){world.setOrbit(partyTouchAuto);paintCamera()}else endDrag(undefined,false,undefined,undefined,false)}pinching=true;pinchDistance=pinchLength()}
+ if(partyTouches.size>=2){
+  if(!pinching){if(s.done)world.pauseOrbit(true);else endDrag(undefined,false,undefined,undefined,false);pinching=true;rebasePinch()}
+  else if(pinchPair.length<2||pinchPair.some(p=>!partyTouches.has(p)))rebasePinch()
+ }
  return true
 }
 function partyTouchMove(points){
  if(!partyTouches.size)return false;
  let move=null;
- for(const {id,x,y} of points){const p=partyTouches.get(id);if(!p)continue;move={dx:x-p.x,dy:y-p.y,total:Math.hypot(x-p.startX,y-p.startY)};p.x=x;p.y=y}
- if(pinching){if(partyTouches.size>=2){const next=pinchLength();if(next>12&&pinchDistance>12)zoomBy(next/pinchDistance);pinchDistance=next}return true}
- if(move&&partyTouches.size===1&&!s.done){const [id,p]=partyTouches.entries().next().value;moveDrag(p.x,p.y,id);return true}if(move&&partyTouches.size===1){if(!touchOrbit&&move.total>5){touchOrbit=true;world?.setOrbit(false);paintCamera()}if(touchOrbit)world?.orbitBy(move.dx,move.dy)}
+ for(const {id,x,y} of points){const p=partyTouches.get(id);if(!p)continue;move={dx:x-p.x,dy:y-p.y,total:Math.hypot(x-p.startX,y-p.startY),x,y,startX:p.startX,startY:p.startY};p.x=x;p.y=y}
+ if(pinching){if(partyTouches.size>=2)queuePinch();return true}
+ if(move&&partyTouches.size===1&&!s.done){const [id,p]=partyTouches.entries().next().value;moveDrag(p.x,p.y,id);return true}
+ if(move&&partyTouches.size===1){if(!touchOrbit&&move.total>5){touchOrbit=true;world?.setOrbit(false);paintCamera();world?.orbitBy(move.x-move.startX,move.y-move.startY)}else if(touchOrbit)world?.orbitBy(move.dx,move.dy)}
  return true
 }
-function partyTouchEnd(id,tap=false,x,y){if(!partyTouches.delete(id))return false;if(!s.done&&!pinching)endDrag(id,tap,x,y,false);if(partyTouches.size>=2)pinchDistance=pinchLength();if(!partyTouches.size){pinching=false;pinchDistance=0;touchOrbit=false}return true}
-function resetPartyTouch(){const ids=[...partyTouches.keys()];if(drag&&partyTouches.has(drag.id))endDrag(drag.id,false,undefined,undefined,false);partyTouches.clear();pinching=false;pinchDistance=0;touchOrbit=false;if(window.PointerEvent)for(const id of ids)try{if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id)}catch{}}
+function partyTouchEnd(id,tap=false,x,y){
+ if(!partyTouches.has(id))return false;if(pinching&&pinchPair.includes(id))flushPinch();
+ partyTouches.delete(id);
+ if(!s.done&&!pinching)endDrag(id,tap,x,y,false);
+ if(pinching&&partyTouches.size>=2&&pinchPair.includes(id))rebasePinch();
+ else if(pinching&&partyTouches.size<2){pinchPair=[];pinchDistance=0}
+ if(!partyTouches.size){pinching=false;pinchDistance=0;pinchPair=[];touchOrbit=false;world?.pauseOrbit(false)}
+ return true
+}
+function resetPartyTouch(){
+ const ids=[...partyTouches.keys()];if(pinchFrame){cancelAnimationFrame(pinchFrame);pinchFrame=0}
+ if(drag&&partyTouches.has(drag.id))endDrag(drag.id,false,undefined,undefined,false);
+ partyTouches.clear();pinching=false;pinchDistance=0;pinchPair=[];touchOrbit=false;world?.pauseOrbit(false);
+ if(window.PointerEvent)for(const id of ids)try{if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id)}catch{}
+}
 if(window.PointerEvent){
- viewport.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.pointerType==='touch'&&partyTouchStart(e.pointerId,e.clientX,e.clientY)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}return}if(startDrag(e.clientX,e.clientY,e.pointerId)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}}});
+ viewport.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.pointerType==='touch'){if(partyTouchStart(e.pointerId,e.clientX,e.clientY)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}}return}if(startDrag(e.clientX,e.clientY,e.pointerId)){e.preventDefault();try{viewport.setPointerCapture(e.pointerId)}catch{}}});
  viewport.addEventListener('pointermove',e=>{if(partyTouches.has(e.pointerId)){e.preventDefault();partyTouchMove([{id:e.pointerId,x:e.clientX,y:e.clientY}]);return}if(drag?.id===e.pointerId){e.preventDefault();moveDrag(e.clientX,e.clientY,e.pointerId)}});
  viewport.addEventListener('pointerup',e=>{if(!partyTouchEnd(e.pointerId,true,e.clientX,e.clientY))endDrag(e.pointerId,true,e.clientX,e.clientY)});for(const type of ['pointercancel','lostpointercapture'])viewport.addEventListener(type,e=>{if(!partyTouchEnd(e.pointerId))endDrag(e.pointerId)});
 }else{
@@ -231,14 +259,14 @@ function ui(){
  const next=nextLevel(s);$('nextLevel').hidden=!next;$('nextLevel').disabled=!cloud.canTransition();if(next){$('nextLevel').textContent='Далее →';$('nextLevel').title='Следующий уровень: '+next.title;$('nextLevel').setAttribute('aria-label','Следующий уровень: '+next.title)}
  $('partyTitle').textContent=s.done&&level===LEVELS.length?'Все уровни пройдены!':'DJ на сцене!';
 }
-const resize=()=>{resetPartyTouch();world?.resize();placeMissionHUD()};window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
+const resize=()=>{if(!s.done)resetPartyTouch();world?.resize();placeMissionHUD()};window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
 let partyUiSignature='';
 // Optional local diagnostic overlay, no telemetry or account data.
 const debugFrames=new URLSearchParams(location.search).get('diagnostics')==='1';let debugLabel=null,debugLast=0,debugSince=0,debugSamples=[],debugCpu=[];
 if(debugFrames){debugLabel=document.createElement('output');debugLabel.className='fps-diagnostic';debugLabel.setAttribute('aria-label','Диагностика кадров');document.body.append(debugLabel)}
 function sampleFPS(ms,began){if(!debugLabel)return;if(document.hidden){debugLast=0;debugSamples=[];debugCpu=[];return}if(debugLast&&ms>debugLast&&ms-debugLast<1000){debugSamples.push(ms-debugLast);debugCpu.push(performance.now()-began)}debugLast=ms;
  if(!debugSince)debugSince=ms;if(ms-debugSince<1500||debugSamples.length<3)return;let n=debugSamples.length,mean=debugSamples.reduce((a,b)=>a+b,0)/n,p95=debugSamples.slice().sort((a,b)=>a-b)[Math.min(n-1,Math.floor(n*.95))],cpu=debugCpu.reduce((a,b)=>a+b,0)/n,r=world?.renderer;
- debugLabel.textContent=(r?.isWebGLRenderer?'WebGL':'Canvas 3D')+' · '+Math.round(1000/mean)+' FPS · p95 '+Math.round(p95)+' ms · CPU '+cpu.toFixed(1)+' ms · '+(r?.domElement?.width||0)+'×'+(r?.domElement?.height||0);debugSince=ms;debugSamples=[];debugCpu=[];
+ debugLabel.textContent=(r?.isWebGLRenderer?'WebGL':'Canvas 3D')+' · '+Math.round(1000/mean)+' FPS · p95 '+Math.round(p95)+' ms · CPU '+cpu.toFixed(1)+' ms · '+(r?.domElement?.width||0)+'×'+(r?.domElement?.height||0)+' · Гости '+(world?.crowdCount||0);debugSince=ms;debugSamples=[];debugCpu=[];
 }
 function frame(ms){const debugBegan=debugFrames?performance.now():0;
  let t=ms/1000,dt=last?Math.min(.1,t-last):0;last=t;
