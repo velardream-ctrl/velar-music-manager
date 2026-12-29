@@ -1,0 +1,118 @@
+/* One deterministic and bounded audience layout shared by render and routing.
+   Preserve exact positions for the original three levels, expand only when
+   a campaign map defines an interior danceArea. */
+const P=(x,z)=>({x,z}),clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+// The completed concert assembles against the rear fence, leaving a clear
+// audience floor in front. This is purely visual: canonical build points,
+// engine collision, save identifiers and room progress never change.
+export function partyStage(L){return P(clamp(L.stage.x,L.fence.minX+3.1,L.fence.maxX-3.1),L.fence.minZ+2.55)}
+// One shared floor plan, including every ranger. Seats use a regular
+// grid with ample edge clearance for articulated limbs.
+// Cache immutable level configs: lighting and tree visibility query this often.
+const layoutCache=new WeakMap();
+export function danceLayout(L){
+ if(layoutCache.has(L))return layoutCache.get(L);
+ const stage=partyStage(L),f=L.fence,legacy=!L.danceArea,r=L.patrols.length;
+ // One person per cell, growing from 15 dancers to 88. The river's narrow
+ // early enclosure has two rows; larger levels keep existing LED extent.
+ const dimensions=[[5,3],[9,2],[6,4],[7,5],[8,5],[7,7],[10,6],[10,7],[9,8],[11,8]];
+ const index=['forest-rave','river-rave','festival-rave','pine-ridge','silver-crossing','echo-valley','granite-river','mountain-bowl','wide-water','summit-rave'].indexOf(L.id);
+ const [cols,rows]=dimensions[Math.max(0,index)],total=cols*rows;
+ let floor;
+ if(legacy){
+  const half=Math.max(3.35,cols*1.04),depth=Math.max(4.48,rows*1.98);
+  floor={minX:Math.max(f.minX+1.35,stage.x-half),maxX:Math.min(f.maxX-1.35,stage.x+half),minZ:stage.z+2.78,maxZ:Math.min(f.maxZ-.86,stage.z+2.78+depth)};
+ }else floor={...L.danceArea,minZ:Math.max(stage.z+2.78,f.minZ+.8),maxZ:Math.min(L.danceArea.maxZ,f.maxZ-.86)};
+ const w=floor.maxX-floor.minX,h=floor.maxZ-floor.minZ,slots=[];
+ for(let i=0;i<rows;i++)for(let j=0;j<cols;j++)slots.push(P(floor.minX+(j+.5)*w/cols,floor.minZ+(i+.5)*h/rows));
+ // Distribute the rangers throughout the audience, not off to the sides.
+ const rangerSlots=new Set(Array.from({length:r},(_,i)=>Math.floor((i+.5)*total/r)));
+ const guests=[],rangers=[];slots.forEach((seat,i)=>(rangerSlots.has(i)?rangers:guests).push(seat));
+ const layout={stage,guests,rangers,floor,cols,rows,legacy};layoutCache.set(L,layout);return layout
+}
+export function rangerSeat(L,i){return danceLayout(L).rangers[i]}
+export function audienceArea(L,q,margin=0){
+ const a=danceLayout(L).floor;return q.x>=a.minX-margin&&q.x<=a.maxX+margin&&q.z>=a.minZ-margin&&q.z<=a.maxZ+margin;
+}
+// Reflected shafts target only the front-stage floor and the closed fence's
+// inside gate apron. Phase is derived from the real audible band envelope;
+// caller freezes it when paused/reduced-motion.
+export function mirrorRayTargets(L,phase=0){
+ const layout=danceLayout(L),a=layout.floor,f=L.fence,zFront=a.minZ+.20,zFar=a.maxZ-.20,mid=(a.minX+a.maxX)/2,half=(a.maxX-a.minX)/2,depth=zFar-zFront;
+ // Three interleaved sweeps spread the reflected points across the floor.
+ // Continuous phase, no wrap discontinuity and no rear-stage projection.
+ const rows=[{q:.13,cols:[-.62,0,.62]},{q:.50,cols:[-.70,-.24,.24,.70]},{q:.86,cols:[-.70,-.24,.24,.70]}],out=[];
+ let i=0;for(const row of rows)for(const col of row.cols){
+  const theta=phase*(.82+.045*(i%4))+i*.62,offset=Math.sin(theta)*half*.29;
+  const z=row.q+Math.cos(theta*.72+i*.39)*.12;
+  out.push({x:clamp(mid+col*half+offset,a.minX+.20,a.maxX-.20),z:clamp(zFront+depth*z,zFront,zFar),index:i++})
+ }
+ // A separate long reflection sweeps the inside gate apron itself.
+ out.push({x:clamp(L.gate.x+Math.sin(phase*.86)*.90,f.minX+.48,f.maxX-.48),z:f.maxZ-.52,index:i});
+ return out
+}
+export function spotTargets(L,phase=0){
+ const a=danceLayout(L).floor,mid=(a.minX+a.maxX)/2,half=(a.maxX-a.minX)/2,depth=a.maxZ-a.minZ;
+ const inset=.82,radius=.61;
+ return Array.from({length:4},(_,i)=>{
+  const t=phase*(.71+.075*i)+i*Math.PI*.51,side=i<2?-1:1;
+  const x=mid+half*(side*.32+.42*Math.sin(t)),z=a.minZ+depth*(.50+.32*Math.cos(t*.87+i*.31));
+  return {x:clamp(x,a.minX+inset,a.maxX-inset),z:clamp(z,a.minZ+inset,a.maxZ-inset),radius,index:i}
+ })
+}
+// Actual audible activity drives one continuous show phase; the post-mixer
+// detected onset intervals slowly refine tempo, without beat-sized jumps.
+// Native/no-spectrum fallback never invents light movement.
+export function lightSweepClock(){
+ let phase=0,last=null,lastBeat=null,lastHits=null,tempo=128,speed=.9;
+ return function update(t,cue,party=true){
+  const dt=last===null?0:clamp(t-last,0,.22);last=t;
+  if(!party){phase=0;lastBeat=null;lastHits=null;tempo=128;speed=.9;return {phase,delta:0,active:false,tempo}}
+  const source=cue.audibleSource??cue.playing??cue.active,active=!!(source&&!cue.reduced&&(cue.active||(cue.energy>.035&&cue.pulse>.035)));
+  if(!active){lastBeat=null;lastHits=null;return {phase,delta:0,active:false,tempo}}
+  const hits=Number(cue.hits)||0;if(lastHits===null||hits<lastHits){lastHits=hits;lastBeat=t;tempo=clamp(Number(cue.bpm)||128,60,200)}
+  else if(hits>lastHits){let gap=t-lastBeat,steps=hits-lastHits;if(gap>.22&&gap<3){const observed=clamp(60*steps/gap,60,200);tempo+=(observed-tempo)*.16}lastHits=hits;lastBeat=t}
+  const musical=clamp(tempo,60,200)/60*Math.PI/4,desired=musical*(.78+.22*clamp(cue.energy||0,0,1)+.16*clamp(cue.pulse||0,0,1));
+  speed+=(desired-speed)*(1-Math.exp(-dt/.34));const delta=Math.min(.25,dt*speed);
+  phase+=delta;return {phase,delta,active:true,tempo}
+ }
+}
+// Shared RGB chase uses measured onset count only, not a random animation
+// or a BPM timer. Identical state is read by left and right speakers.
+export function speakerChase(){
+ let previous=null,step=0,weights=[0,0,0];
+ return function update(cue,dt,party=true){
+  const active=party&&!cue.reduced&&!!cue.active,hits=Number(cue.hits)||0;
+  if(!party){previous=null;step=0}
+  else if(active){if(previous===null||hits<previous){previous=hits;step=0}else if(hits>previous){step=(step+(hits-previous))%3;previous=hits}}
+  const chosen=[2,1,0][step],e=1-Math.exp(-Math.max(0,Math.min(.15,dt))/.105);
+  for(let i=0;i<3;i++){const wanted=active&&i===chosen?1:0;weights[i]+=(wanted-weights[i])*e}
+  return {chosen,weights:weights.slice()}
+ }
+}
+
+// Quiet asynchronous waiting personalities. No dancing or horizontal steps.
+// Most time is breathing/weight transfer; a brief purposeful gesture occurs
+// on a deterministic, staggered interval unique to each character.
+export function idleAction(t,seed=0,reduced=false,dj=false){
+ if(reduced)return {shift:0,sway:0,breath:0,look:0,gesture:0,kind:'still',side:1,detail:0};
+ const offset=seed*3.137+(dj?5.7:0),period=11.6+(seed%5)*1.83,cycle=((t+offset)%period+period)%period;
+ const duration=1.85+(seed%3)*.17,phase=cycle/duration,g=phase<1?Math.sin(Math.PI*phase)**2:0;
+ const kind=dj?'deck':['look','scratch','wrist','brush','still','look','still'][seed%7];
+ return {shift:.018*Math.sin((t+offset)*.73),sway:.012*Math.sin((t+offset)*.82),breath:.005*Math.sin((t+offset)*1.02),look:.035*Math.sin((t+offset)*.48),gesture:kind==='still'?0:g,kind,side:seed%2===0?1:-1,detail:phase<1?Math.sin(phase*Math.PI*4)*g:0}
+}
+
+// River flows left-to-right along its actual horizontal channel, independent
+// of any music. Fade streaks before wrap and under the bridge so they never
+// appear on the planks or jump across the map edge.
+export function riverStreaks(L){
+ if(!L.river)return [];const B=L.bounds,R=L.river,W=B.maxX-B.minX,D=R.maxZ-R.minZ,n=clamp(Math.round(W*.58+D*1.1),26,60);
+ return Array.from({length:n},(_,i)=>{const a=((i*0.61803398875)%1),lane=i%5,z=R.minZ+.32+(D-.64)*(lane+.5)/5+(Math.sin(i*3.71)*.14),length=.80+.94*a;return {id:i,z,length,width:.055+.045*a,offset:(i+.45)/n,speed:.46+.25*((lane+1)/5)+.12*a}})
+}
+export function riverStreakPose(L,s,flowTime=0,bridge=false){
+ const B=L.bounds,R=L.river,left=B.minX+s.length/2+.1,right=B.maxX-s.length/2-.1,span=right-left;
+ const u=((s.offset*span+flowTime*s.speed)%span+span)%span,x=left+u;
+ const fade=v=>{v=clamp(v,0,1);return v*v*(3-2*v)},edge=fade(Math.min(u,span-u)/1.15);
+ const covered=bridge?fade((Math.abs(x-R.x)-R.w/2-s.length/2-.12)/.65):1;
+ return {x,z:s.z,opacity:(.34+.15*s.offset)*edge*covered}
+}

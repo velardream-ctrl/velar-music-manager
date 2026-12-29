@@ -1,0 +1,74 @@
+/* Shared Velar Dream Games navigation, presentation only.
+   Deliberately scoped: no board, scene, audio or game-control rules. */
+.vd-common-header{box-sizing:border-box;position:relative;z-index:12;isolation:isolate;width:100%;max-width:none;min-width:0;margin:0;padding:6px 12px;min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;background:#0e1925;color:#d9e3df;border-bottom:1px solid #394552}
+.vd-common-header .vd-brand{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:100%;pointer-events:auto;touch-action:manipulation;white-space:nowrap;color:#d9e3df;text-decoration:none;font-size:11px;font-weight:600;letter-spacing:2px;line-height:1.2}
+.vd-common-header .vd-brand strong{display:inline;color:#ffca66;font-size:16px;font-weight:900;letter-spacing:1px}
+.vd-common-header .vd-title{justify-self:center;display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;max-width:100%;white-space:nowrap;color:#ffe1a0;font-size:clamp(16px,1.7vw,24px);font-weight:850;line-height:1.1;margin:0}
+.vd-common-header .vd-title img{flex:none;width:36px;height:36px;object-fit:cover;border-radius:8px;box-shadow:0 2px 6px #0007}
+.vd-common-header .vd-title .vd-title-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vd-common-header .vd-actions{justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;white-space:nowrap}
+.vd-common-header .vd-account{display:inline-flex;min-height:32px;align-items:center;justify-content:center;gap:5px;padding:4px 8px;border:1px solid #52616a;border-radius:9px;color:#f4d28a;text-decoration:none;white-space:nowrap;font-size:13px;font-weight:700;touch-action:manipulation;pointer-events:auto}
+.vd-common-header .vd-actions nav{display:flex;align-items:center;gap:3px}
+.vd-common-header .vd-actions nav button,.vd-common-header .vd-actions>button{min-height:32px;padding:5px 8px;font-size:12px;border:1px solid #52616a;background:#24394a;color:#f8efd9;border-radius:10px;font-weight:700;box-shadow:none;margin:0;white-space:nowrap}
+.vd-common-header .vd-actions nav button.on{background:#f0c46e;color:#17253b;border-color:#f0c46e}
+.vd-common-header .vd-account [lang],.vd-common-header .vd-title [lang]{display:none}
+html[lang=ru] .vd-common-header [lang=ru],html[lang=fi] .vd-common-header [lang=fi],html[lang=en] .vd-common-header [lang=en]{display:inline!important}
+.vd-common-header .vd-account:focus-visible,.vd-common-header .vd-brand:focus-visible{outline:2px solid #ffd076;outline-offset:2px}
+#app>header.vd-common-header{border-radius:8px;flex:0 0 auto;min-height:48px;height:auto;gap:8px}
+#app>header.vd-common-header #restart{min-width:34px;padding:4px 8px;font-size:20px;line-height:1}
+@media(max-width:1050px){
+ html .vd-common-header .vd-account [lang]{display:none!important}
+ .vd-common-header .vd-title{font-size:18px}
+ .vd-common-header .vd-title img{width:30px;height:30px}
+}
+@media(max-width:700px){
+ .vd-common-header,#app>header.vd-common-header{padding:4px 7px;gap:4px;min-height:36px}
+ .vd-common-header .vd-brand{font-size:9px;letter-spacing:.5px;gap:3px;white-space:normal;line-height:1.05;min-height:28px}
+ .vd-common-header .vd-brand strong{font-size:12px;letter-spacing:.5px}
+ .vd-common-header .vd-title{font-size:13px;gap:4px}
+ .vd-common-header .vd-title img{width:27px;height:27px}
+ .vd-common-header .vd-title .vd-title-text{max-width:110px}
+ .vd-common-header .vd-actions{gap:3px}
+ .vd-common-header .vd-account{min-height:28px;padding:2px 5px}
+ .vd-common-header .vd-actions nav{gap:2px}
+ .vd-common-header .vd-actions nav button,.vd-common-header .vd-actions>button{min-height:28px;font-size:10px;padding:3px 5px}
+}
+@media(max-width:450px){
+ /* All titles are repeated in the existing game views except Bobr.
+    Keep the icon in the header without squeezing its controls. */
+ html .vd-common-header:not(.vd-bobr-header) .vd-title-text{display:none!important}
+ .vd-common-header .vd-title{min-width:27px}
+ .vd-common-header .vd-brand{max-width:124px}
+ .vd-common-header .vd-brand strong{display:inline;font-size:11px}
+ .vd-common-header .vd-title img{width:25px;height:25px}
+ .vd-common-header .vd-actions>button{padding:3px 4px;font-size:10px}
+ .vd-bobr-header .vd-title .vd-title-text{font-size:12px;max-width:95px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .vd-common-header,#app>header.vd-common-header{padding:3px 7px;min-height:34px;gap:6px}
+ .vd-common-header .vd-title{font-size:15px}
+ .vd-common-header .vd-title img{width:27px;height:27px}
+ .vd-common-header .vd-brand,.vd-common-header .vd-account,.vd-common-header .vd-actions nav button,.vd-common-header .vd-actions>button{min-height:26px}
+ .vd-common-header .vd-actions nav button,.vd-common-header .vd-actions>button{padding:3px 6px;font-size:11px}
+}
+/* Zver right panel: question+caption first, then the spin action below,
+   reachable at short heights through the existing independent scroll. */
+@media(min-width:660px) and (orientation:landscape){
+ .zver-playing .show-controls .controls{order:0;position:sticky;top:auto;bottom:0}
+}
+
+/* True authenticated pending-invitation bell; native link opens account inbox. */
+.vd-common-header .vd-notify,.vd-game-header .vd-notify{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:36px;min-height:32px;padding:4px 6px;border:1px solid #d5ab60;background:#24394a;color:#ffe1a0;text-decoration:none;border-radius:9px;font-size:15px;font-weight:800;line-height:1;white-space:nowrap;touch-action:manipulation;pointer-events:auto}
+.vd-common-header .vd-notify[hidden],.vd-game-header .vd-notify[hidden]{display:none!important}
+.vd-notify-count{font-size:11px;background:#d9a64e;color:#17253b;min-width:15px;min-height:15px;padding:2px 3px;border-radius:10px;text-align:center;line-height:1.05;font-variant-numeric:tabular-nums}
+.vd-notify:focus-visible{outline:2px solid #ffd076;outline-offset:2px}
+.vd-common-header .vd-actions .vd-account{order:99}
+.vd-common-header .vd-actions .vd-notify{order:98}
+@media(max-width:700px),(max-height:500px) and (orientation:landscape){
+ .vd-common-header .vd-notify,.vd-game-header .vd-notify{min-width:29px;min-height:27px;font-size:12px;padding:2px 4px;gap:2px}
+ .vd-notify-count{font-size:10px;min-width:12px;min-height:12px;padding:1px 2px}
+}
+@media(max-width:380px){
+ .vd-common-header .vd-notify,.vd-game-header .vd-notify{padding:2px 3px;min-width:25px}
+ .vd-common-header .vd-brand{max-width:96px}
+}
