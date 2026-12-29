@@ -1,7 +1,7 @@
-import {installGuestSession} from './guest-session.mjs?v=festival-lite-1';
-import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=festival-lite-1';
-import {makeWorld,T} from './world.mjs?v=festival-lite-1';
-import {planRoute,routeInput} from './navigation.mjs?v=festival-lite-1';
+import {installGuestSession} from './guest-session.mjs?v=smooth-orbit-1';
+import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert,stageDesign,livesOf,lifeDepleted,MAX_LIVES} from './game.mjs?v=smooth-orbit-1';
+import {makeWorld,T} from './world.mjs?v=smooth-orbit-1';
+import {planRoute,routeInput} from './navigation.mjs?v=smooth-orbit-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';
 import {createNatureAmbience,loadNaturePrefs,saveNaturePrefs} from './nature.mjs?v=russia-pilot-1';
@@ -233,7 +233,14 @@ function ui(){
 }
 const resize=()=>{resetPartyTouch();world?.resize();placeMissionHUD()};window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
 let partyUiSignature='';
-function frame(ms){
+// Optional local diagnostic overlay, no telemetry or account data.
+const debugFrames=new URLSearchParams(location.search).get('diagnostics')==='1';let debugLabel=null,debugLast=0,debugSince=0,debugSamples=[],debugCpu=[];
+if(debugFrames){debugLabel=document.createElement('output');debugLabel.className='fps-diagnostic';debugLabel.setAttribute('aria-label','Диагностика кадров');document.body.append(debugLabel)}
+function sampleFPS(ms,began){if(!debugLabel)return;if(document.hidden){debugLast=0;debugSamples=[];debugCpu=[];return}if(debugLast&&ms>debugLast&&ms-debugLast<1000){debugSamples.push(ms-debugLast);debugCpu.push(performance.now()-began)}debugLast=ms;
+ if(!debugSince)debugSince=ms;if(ms-debugSince<1500||debugSamples.length<3)return;let n=debugSamples.length,mean=debugSamples.reduce((a,b)=>a+b,0)/n,p95=debugSamples.slice().sort((a,b)=>a-b)[Math.min(n-1,Math.floor(n*.95))],cpu=debugCpu.reduce((a,b)=>a+b,0)/n,r=world?.renderer;
+ debugLabel.textContent=(r?.isWebGLRenderer?'WebGL':'Canvas 3D')+' · '+Math.round(1000/mean)+' FPS · p95 '+Math.round(p95)+' ms · CPU '+cpu.toFixed(1)+' ms · '+(r?.domElement?.width||0)+'×'+(r?.domElement?.height||0);debugSince=ms;debugSamples=[];debugCpu=[];
+}
+function frame(ms){const debugBegan=debugFrames?performance.now():0;
  let t=ms/1000,dt=last?Math.min(.1,t-last):0;last=t;
  let x=Number(keys.has('right'))-Number(keys.has('left')),z=Number(keys.has('down'))-Number(keys.has('up'));
  if(drag){x=drag.dx;z=drag.dz}
@@ -257,6 +264,6 @@ function frame(ms){
   partyUiSignature=signature;display=t;dirty=false
  }
  if(t-saveTime>1.3&&!lifeDepleted(s)){save(s.done);saveTime=t}
- requestAnimationFrame(frame)
+ if(debugFrames)sampleFPS(ms,debugBegan);requestAnimationFrame(frame)
 }
 ui();placeMissionHUD();requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-import {stageDesign,stageFootprint} from './game.mjs?v=festival-lite-1';
+import {stageDesign,stageFootprint} from './game.mjs?v=smooth-orbit-1';
 /* One deterministic and bounded audience layout shared by render and routing.
    Preserve exact positions for the original three levels, expand only when
    a campaign map defines an interior danceArea. */

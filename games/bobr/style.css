@@ -297,3 +297,5 @@ body{overscroll-behavior:none}
 #app .life-heart.lost{color:#788a83;text-shadow:none}
 #app:not(.is-party) .navigator,#app.is-cinema:not(.is-party) .navigator{top:var(--bobr-nav-top,96px)}
 #app:not(.is-party) .warning,#app.is-cinema:not(.is-party) .warning{top:var(--bobr-warning-top,135px)}
+
+.fps-diagnostic{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 52px);z-index:9999;pointer-events:none;background:#101827e8;color:#75f5c3;font:700 11px/1.35 ui-monospace,monospace;padding:5px 7px;border-radius:6px;max-width:calc(100vw - 16px)}
