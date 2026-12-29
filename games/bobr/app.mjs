@@ -1,7 +1,7 @@
 import {installGuestSession} from './guest-session.mjs?v=russia-pilot-1';
-import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert} from './game.mjs?v=stage-order-1';
-import {makeWorld,T} from './world.mjs?v=map-zoom-1';
-import {planRoute,routeInput} from './navigation.mjs?v=stage-order-1';
+import {createState,restore,serialise,step,interact,canInteract,statusOf,targetFor,configOf,nearSite,built,isBuilt,LABELS,dist,LEVELS,nextLevel,patrolAlert} from './game.mjs?v=map-stage-1';
+import {makeWorld,T} from './world.mjs?v=map-stage-1';
+import {planRoute,routeInput} from './navigation.mjs?v=map-stage-1';
 import {createMixer} from './dj.mjs?v=russia-pilot-1';
 import {createGameSounds,createCueTracker,BOBR_MEDIA,mediaPath} from './game-audio.mjs?v=russia-pilot-1';
 import {createNatureAmbience,loadNaturePrefs,saveNaturePrefs} from './nature.mjs?v=russia-pilot-1';
@@ -170,9 +170,9 @@ window.addEventListener('blur',clear);window.addEventListener('pagehide',()=>{cl
 $('actionText').onclick=action;
 $('restart').onclick=async()=>{if(confirm('Начать этот уровень заново? Текущий прогресс уровня будет сброшен.')&&await cloud.restart()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
 $('nextLevel').onclick=async()=>{if(await cloud.advance()){gameSounds.stop();cues.reset();dirty=true;previous='';ui()}};
-const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas.getContext('2d');
+const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas?.getContext('2d');
  function drawMiniMap(cfg,goal){
-  mini.hidden=s.done||!hasWorld||!mc;if(mini.hidden)return;
+  if(!mini||!mc)return;mini.hidden=s.done||!hasWorld;if(mini.hidden)return;
   const w=miniCanvas.width,h=miniCanvas.height,b=cfg.bounds,scale=Math.min((w-10)/(b.maxX-b.minX),(h-10)/(b.maxZ-b.minZ)),ox=(w-scale*(b.maxX-b.minX))/2-b.minX*scale,oy=(h-scale*(b.maxZ-b.minZ))/2-b.minZ*scale;
   const X=x=>ox+x*scale,Y=z=>oy+z*scale,dot=(x,z,r,color,outline)=>{mc.beginPath();mc.arc(X(x),Y(z),r,0,Math.PI*2);mc.fillStyle=color;mc.fill();if(outline){mc.strokeStyle=outline;mc.lineWidth=1.5;mc.stroke()}};
   const line=(x,z,xx,zz,color,width=2)=>{mc.beginPath();mc.moveTo(X(x),Y(z));mc.lineTo(X(xx),Y(zz));mc.strokeStyle=color;mc.lineWidth=width;mc.stroke()};
@@ -180,6 +180,7 @@ const mini=$('miniMap'),miniCanvas=$('miniMapCanvas'),mc=miniCanvas.getContext('
   if(cfg.river){const r=cfg.river;mc.fillStyle='#327b9b';mc.fillRect(X(b.minX),Y(r.minZ),(b.maxX-b.minX)*scale,(r.maxZ-r.minZ)*scale);if(isBuilt(s,'bridge')){mc.fillStyle='#d3b480';mc.fillRect(X(r.x-r.w/2),Y(r.minZ),r.w*scale,(r.maxZ-r.minZ)*scale)}}
   for(const o of cfg.obstacles)dot(o.x,o.z,Math.max(2,o.r*scale),'#768780','#9aa89d');
   const standing=new Set(s.trees.filter(t=>t.state==='standing').map(t=>t.id));for(const tr of cfg.trees)if(standing.has(tr.id))dot(tr.x,tr.z,1.8,'#6bb56a');
+  if(isBuilt(s,'stage')){const p=cfg.stage;mc.fillStyle='#be9b6f';mc.fillRect(X(p.x-2.65),Y(p.z-1.9),5.3*scale,3.8*scale);mc.fillRect(X(p.x-1.125),Y(p.z+1.73),2.25*scale,.76*scale)}
   const f=cfg.fence;const edge=(id,...args)=>line(...args,isBuilt(s,id)?'#d8b27f':'#507060',isBuilt(s,id)?2:1);edge('west',f.minX,f.minZ,f.minX,f.maxZ);edge('north',f.minX,f.minZ,f.maxX,f.minZ);edge('east',f.maxX,f.minZ,f.maxX,f.maxZ);edge('gate',f.minX,f.maxZ,cfg.gate.x-1.3,f.maxZ);edge('gate',cfg.gate.x+1.3,f.maxZ,f.maxX,f.maxZ);
   if(route?.points?.length){let p=s.player;for(const q of route.points){line(p.x,p.z,q.x,q.z,'#8de7df',1);p=q}}
   for(const g of world.guardLocations(s))dot(g.x,g.z,g.active?3:2.5,g.active?'#ff6464':'#9aada2','#2b1d1b');

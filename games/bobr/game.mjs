@@ -153,6 +153,9 @@ export const built=(s,id)=>s.sites.find(p=>p.id===id)?.built||0;
 export function isBuilt(s,id){let p=configOf(s).sites.find(x=>x.id===id);return p&&built(s,id)>=p.cost}
 // Stage equipment is locked until the central deck and light crossbar are complete.
 export function siteAvailable(s,t){return !!t&&!s.done&&t.phase===s.phase&&!isBuilt(s,t.id)&&(t.phase!=='stage'||t.id==='stage'||isBuilt(s,'stage'))}
+// Match the physical deck (5.3 × 3.8 m) and entrance steps, plus BOBR's radius.
+export function stageBlocked(s,x,z){if(s.done||s.phase==='party'||!isBuilt(s,'stage'))return false;const c=configOf(s),dx=Math.abs(x-c.stage.x),dz=z-c.stage.z,r=.39;return (dx<2.65+r&&Math.abs(dz)<1.9+r)||(dx<1.125+r&&dz>1.73-r&&dz<2.49+r)}
+function freeStagePosition(s,p){if(!stageBlocked(s,p.x,p.z))return p;for(let r=.08;r<=4;r+=.08){for(let i=0;i<32;i++){const a=i*Math.PI/16,q={...p,x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r,velocity:0};if(!blocked(s,q.x,q.z))return q}}return p}
 export function blocked(s,x,z){
  const c=configOf(s),b=c.bounds,r=.39,f=c.fence;
  if(x<b.minX+r||x>b.maxX-r||z<b.minZ+r||z>b.maxZ-r)return true;
@@ -163,7 +166,7 @@ export function blocked(s,x,z){
  if(isBuilt(s,'east')&&Math.abs(x-f.maxX)<.53&&z>f.minZ-.4&&z<f.maxZ+.4)return true;
  if(isBuilt(s,'north')&&Math.abs(z-f.minZ)<.53&&x>f.minX-.4&&x<f.maxX+.4)return true;
  if(isBuilt(s,'gate')&&Math.abs(z-f.maxZ)<.53&&x>f.minX-.4&&x<f.maxX+.4&&Math.abs(x-c.gate.x)>1.30)return true;
- if(isBuilt(s,'stage')&&s.phase!=='party'&&x>c.stage.x-2.65&&x<c.stage.x+2.65&&z>c.stage.z-1.6&&z<c.stage.z+1.6)return true;
+ if(stageBlocked(s,x,z))return true;
  return false
 }
 const closest=(a,p)=>a.reduce((r,t)=>!r||dist(t,p)<dist(r,p)?t:r,null);
@@ -204,7 +207,7 @@ export function step(s,dt,input={}){
  dt=clamp(Number(dt)||0,0,.1);if(s.done)return;s.time+=dt;s.invulnerable=Math.max(0,s.invulnerable-dt);
  if(s.action){s.action.left-=dt;if(s.action.left<=0)finishCut(s)}
  else{let dx=clamp(Number(input.x)||0,-1,1),dz=clamp(Number(input.z)||0,-1,1),mag=Math.hypot(dx,dz);if(mag>0){dx/=Math.max(1,mag);dz/=Math.max(1,mag);let speed=input.run?5.3:4.2;if(s.stock>0)speed*=Math.max(.79,1-s.stock*.009);let nx=s.player.x+dx*speed*dt,nz=s.player.z+dz*speed*dt;if(!blocked(s,nx,s.player.z))s.player.x=nx;if(!blocked(s,s.player.x,nz))s.player.z=nz;s.player.facing=Math.atan2(dx,dz);s.player.velocity=speed*Math.min(1,mag)}else s.player.velocity=0;
- const site=nearSite(s);if(input.autoHarvest&&!site&&s.player.velocity<.1&&canInteract(s)){s.harvestTimer=(s.harvestTimer||0)+dt;if(s.harvestTimer>=.34){s.harvestTimer=0;interact(s)}}else{s.harvestTimer=0}if(site&&s.stock>0){s.buildTimer+=dt;if(s.buildTimer>=.30){s.buildTimer=0;s.stock--;let v=s.sites.find(v=>v.id===site.id);v.built++;s.flight={id:site.id,n:v.built,x:s.player.x,z:s.player.z,at:s.time};
+ const site=nearSite(s);if(input.autoHarvest&&!site&&s.player.velocity<.1&&canInteract(s)){s.harvestTimer=(s.harvestTimer||0)+dt;if(s.harvestTimer>=.34){s.harvestTimer=0;interact(s)}}else{s.harvestTimer=0}if(site&&s.stock>0){s.buildTimer+=dt;if(s.buildTimer>=.30){s.buildTimer=0;s.stock--;let v=s.sites.find(v=>v.id===site.id);v.built++;s.flight={id:site.id,n:v.built,x:s.player.x,z:s.player.z,at:s.time};if(site.id==='stage'&&v.built===site.cost)s.player=freeStagePosition(s,s.player);
  s.notice=v.built===site.cost?site.id==='stage'?'Сцена и перекладина готовы! Теперь установи колонки и DJ-пульт со светом.':site.label+' — готово!':site.label+': '+v.built+'/'+site.cost;
  if(configOf(s).sites.filter(t=>t.phase===s.phase).every(t=>isBuilt(s,t.id))){s.phase=phaseOf(s);if(s.phase==='fence'){s.notice='Мост готов! Теперь строй ограду.'}else if(s.phase==='stage'){s.notice='Ограда готова! Сначала построй сцену с перекладиной.'}else if(s.phase==='party'){s.done=true;s.notice='Лесная дискотека открыта!';s.player={...configOf(s).stage,facing:0,velocity:0};return}}
  }}else{s.buildTimer=0;if(site&&!s.stock)s.notice='Нужны доски! Найди дерево с золотой меткой.'}}
@@ -229,7 +232,7 @@ export function restore(raw){try{
  if(n.stock<0)return null;n.phase=phaseOf(n);
  if(c.sites.some(t=>PHASES.indexOf(t.phase)>PHASES.indexOf(n.phase)&&built(n,t.id)>0))return null;
  n.done=n.phase==='party';
- if([s.player?.x,s.player?.z,s.player?.facing].every(Number.isFinite)&&!blocked(n,s.player.x,s.player.z))n.player={x:s.player.x,z:s.player.z,facing:s.player.facing,velocity:0};
+ if([s.player?.x,s.player?.z,s.player?.facing].every(Number.isFinite)){let p=freeStagePosition(n,{x:s.player.x,z:s.player.z,facing:s.player.facing,velocity:0});if(!blocked(n,p.x,p.z))n.player=p}
  if(n.done)n.player={...c.stage,facing:0,velocity:0};
  n.time=clamp(Number(s.time)||0,0,18000);n.catches=clamp(Math.round(Number(s.catches)||0),0,10000);
  n.notice=n.done?'Твоя дискотека сохранена.':'Продолжай своё приключение!';return n

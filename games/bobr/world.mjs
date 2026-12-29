@@ -1,6 +1,6 @@
 import * as THREE from './three.module.min.js';
 import {createSoftwareRenderer} from './software3d.mjs?v=226-lights';
-import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable} from './game.mjs?v=stage-order-1';
+import {LEVELS,patrolPosition,targetFor,built,isBuilt,fenceClosed,patrolInside,patrolActive,insideFence,siteAvailable} from './game.mjs?v=map-stage-1';
 import {exitRoute,partyRoute,routePose,outsidePose,workerMotion} from './guard-motion.mjs?v=night-transition-1';
 import {choreography,cameraOrbit} from './show-motion.mjs?v=226-lights';
 import {danceLayout,audienceArea,mirrorRayTargets,spotTargets,lightSweepClock,riverStreaks,riverStreakPose,speakerChase,idleAction,partyStage} from './party-layout.mjs?v=238-floor';
