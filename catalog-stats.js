@@ -7,6 +7,28 @@
      /^https:\/\/(?:music\.)?vk\.(?:com|ru)\/audio[-\d_]+(?:[?#][^\s]*)?$/i.test(links.vk||'') ||
      /^https:\/\/zvuk\.(?:ru|com)\/track\/[^\s]+$/i.test(links.zvuk||'');
  }
+ // The published landing snapshot is the source of truth for story coverage.
+ // Numeric stats may come from an older Studio tab; never let those override
+ // the approved public story flags. No private reads, and no extra network calls.
+ function publicStories(landing,api){
+   if(!landing||!landing.hero||!landing.hero.songStories||!api)return null;
+   var conf=landing.hero.songStories,flags=conf.detailFlags||{},entries=conf.entries||[],releases=landing.releases&&landing.releases.cards||[];
+   var songs=api.homepageSongs(landing);
+   function norm(x){return String(x||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');}
+   function id(url){
+     var u=api.songUrl(url,'spotify'),m;if(u)return 'spotify_'+u.split('/').pop();
+     u=api.songUrl(url,'youtube');if(u)return 'youtube_'+u.split('v=')[1];
+     u=api.songUrl(url,'appleMusic');if(u){m=/[?&]i=(\d{1,20})(?:&|$)/.exec(u)||/\/song\/[^?#]+\/(\d{1,20})(?:[?&#]|$)/.exec(u);if(m)return 'appleMusic_'+m[1];}
+     return '';
+   }
+   function described(s){
+     var links=[s.url,s.alternateUrl,s.thirdUrl].filter(Boolean);
+     return links.some(function(u){var k=id(u);return k&&!!(flags[k]&1);})||
+       entries.some(function(r){return norm(r.description)&&links.indexOf(r.url)>=0;})||
+       releases.some(function(r){return r.visible&&r.kind==='single'&&norm(r.title)===norm(s.title)&&links.indexOf(r.mediaUrl)>=0&&norm(r.description);});
+   }
+   return {storiesTotal:songs.length,storiesCompleted:songs.filter(described).length};
+ }
  function calculate(catalog,lyrics,landing,api,story){
    var s={songs:0,pending:0,missing:0,spotify:0,appleMusic:0,youtube:0,eligible:0},visible=[];
    catalog.forEach(function(row){
@@ -22,6 +44,7 @@
    });
    var c=story.coverage(landing,visible,lyrics,api);
    ['textTotal','textCompleted','storiesTotal','storiesCompleted'].forEach(function(k){s[k]=c[k];});
+   var published=publicStories(landing,api);if(published){s.storiesTotal=published.storiesTotal;s.storiesCompleted=published.storiesCompleted;}
    return s;
  }
  function parse(raw){
@@ -33,9 +56,10 @@
      s.textTotal>s.songs||s.textCompleted>s.textTotal||s.storiesCompleted>s.storiesTotal)return null;
    s.date=d.toISOString().slice(0,10);return s;
  }
- function overlay(p,s){
-   if(!p||!p.autoCatalog||!s)return p;
+ function overlay(p,s,publishedStories){
+   if(!p||!p.autoCatalog)return p;
    var result=Object.assign({},p);
+   if(!s){if(publishedStories&&p.coverage&&p.coverage.automatic!==false)result.coverage=Object.assign({},p.coverage,publishedStories);return result;}
    var known={'Композиции в каталоге':s.songs,'Ссылки на площадки':s.spotify+s.appleMusic+s.youtube,
      'Spotify':s.spotify,'Apple Music':s.appleMusic,'YouTube':s.youtube,
      'Готовятся к публикации':s.pending,'Выпущены, без ссылки':s.missing};
@@ -46,6 +70,7 @@
    result.intro='Показатели обновляются из каталога. Песни, которые ждут публикации, не входят в расчёт заполненности ссылок.';
    result.coverage=Object.assign({},p.coverage,{textTotal:s.textTotal,textCompleted:s.textCompleted,
      storiesTotal:s.storiesTotal,storiesCompleted:s.storiesCompleted,updatedAt:s.date});
+   if(publishedStories&&p.coverage&&p.coverage.automatic!==false)result.coverage=Object.assign(result.coverage,publishedStories);
    return result;
  }
  var stop=function(){};
@@ -113,5 +138,5 @@
      schedule();
    },fail);
  }
- window.VMM_CATALOG_STATS={calculate:calculate,parse:parse,overlay:overlay,start:start,stop:function(){stop();}};
+ window.VMM_CATALOG_STATS={calculate:calculate,parse:parse,overlay:overlay,publicStories:publicStories,start:start,stop:function(){stop();}};
 }());

@@ -1679,6 +1679,7 @@
    assign('about-title',value.about.heading);
    assign('public-about-intro',value.about.intro);
    assign('public-about-notice',value.about.notice);
+   latestStoryCoverage=window.VMM_CATALOG_STATS&&window.VMM_CATALOG_STATS.publicStories?window.VMM_CATALOG_STATS.publicStories(value,window.VMM_LANDING_SCHEMA):null;
    renderCatalogProgress(value.about.progress);
    if(window.VELAR_PUBLIC_SONGS&&window.VELAR_PUBLIC_SONGS.configure)
      window.VELAR_PUBLIC_SONGS.configure(
@@ -1713,10 +1714,10 @@
  }
  // RUN-183: optional footer row, no third-party SDK, no automatic sharing.
  // RUN-184: render only curated published aggregate snapshot, never the private catalog.
- var latestProgress=null, liveCatalogMetrics=null;
+ var latestProgress=null, liveCatalogMetrics=null,latestStoryCoverage=null;
  function renderCatalogProgress(p){
    latestProgress=p;
-   if(window.VMM_CATALOG_STATS)p=window.VMM_CATALOG_STATS.overlay(p,liveCatalogMetrics);
+   if(window.VMM_CATALOG_STATS)p=window.VMM_CATALOG_STATS.overlay(p,liveCatalogMetrics,latestStoryCoverage);
    var host=byId('public-catalog-progress');if(!host)return;
    empty(host);
    if(!p||p.enabled!==true){host.hidden=true;return;}

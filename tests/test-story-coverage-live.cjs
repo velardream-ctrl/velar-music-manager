@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');const w={};for(const p of ['landing-schema.js','studio/story-batch.js','catalog-stats.js'])vm.runInNewContext(fs.readFileSync(p,'utf8'),{window:w});const api=w.VMM_LANDING_SCHEMA,stats=w.VMM_CATALOG_STATS;
+const d=api.defaults(),u='https://open.spotify.com/track/0123456789ABCDEFGHIJKL',y='https://www.youtube.com/watch?v=0123456789A';
+d.genres.topics.entries.find(t=>t.slug==='friendship').tracks=[{title:'Test',artist:'Velar',provider:'spotify',url:u,alternateProvider:'youtube',alternateUrl:y}];
+d.hero.songStories={...d.hero.songStories,entries:[],detailFlags:{youtube_0123456789A:1},detailMode:'separate'};d.about.progress.enabled=true;d.about.progress.autoCatalog=true;
+let v=stats.publicStories(d,api);assert.equal(v.storiesTotal,1);assert.equal(v.storiesCompleted,1);
+let zero={songs:1,pending:0,missing:0,eligible:1,spotify:1,appleMusic:0,youtube:1,textTotal:1,textCompleted:0,storiesTotal:1,storiesCompleted:0,date:'2026-12-29'};
+assert.equal(stats.overlay(d.about.progress,zero,v).coverage.storiesCompleted,1);assert.equal(stats.overlay(d.about.progress,null,v).coverage.storiesCompleted,1);
+assert.equal(stats.calculate([],[],d,api,w.VMM_STORY_BATCH).storiesCompleted,1);
+d.hero.songStories.detailFlags={youtube_0123456789A:2};assert.equal(stats.publicStories(d,api).storiesCompleted,0);
+d.hero.songStories.detailFlags={};d.hero.songStories.entries=[{url:u,description:'One description'}];assert.equal(stats.publicStories(d,api).storiesCompleted,1);
+d.hero.songStories.entries=[];assert.equal(stats.publicStories(d,api).storiesCompleted,0);
+console.log('PASS stale zero overridden, no extra reads, alternate provider, lyrics-only not counted, deletion lowers count, legacy entry');
