@@ -1,0 +1,26 @@
+/* The result sits at the bottom of the game; never overlays the board or controls. */
+.vd-results{box-sizing:border-box;width:100%;margin:16px 0 0;padding:16px;border:1px solid #d5e0dc;border-radius:16px;background:#fff;color:#17253b;box-shadow:0 6px 16px #13273c0d;overflow-wrap:anywhere}
+.vd-results-title{font-size:clamp(18px,4vw,24px);margin:0 0 10px!important;letter-spacing:-.02em;color:inherit}
+.vd-results-head{font-weight:800;font-size:clamp(16px,3.8vw,20px);line-height:1.35;margin:0 0 12px;color:#245846}
+.vd-results-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px;text-align:left}
+.vd-results-table th,.vd-results-table td{padding:9px 5px;border-bottom:1px solid #dce5df;vertical-align:middle;line-height:1.35}
+.vd-results-table thead th{font-size:11px;color:#586779;font-weight:700}
+.vd-results-table th[scope="row"]{font-weight:700;color:inherit}
+.vd-results-table .vd-score{text-align:right;font-variant-numeric:tabular-nums}
+.vd-results-table tbody tr.vd-result-winner{background:#e8f4ec}
+.vd-result-badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 7px;border-radius:10px;background:#f1f3f4;color:#40536a}
+.vd-result-badge.is-win{background:#d6eedc;color:#216139}.vd-result-badge.is-loss{background:#fbe2da;color:#8b3524}.vd-result-badge.is-draw{background:#e7edf3;color:#43566e}
+.vd-results-note{font-size:13px;line-height:1.45;margin:10px 0 0;color:#586779}
+.vd-results-record{margin:10px 0 0;background:#f9edc3;color:#674a00;font-weight:800;border-radius:10px;padding:8px 10px;font-size:13px}
+.vd-own-summary{padding:12px 0 0;margin-top:12px;border-top:1px solid #dce5df}.vd-own-summary[hidden]{display:none}
+.vd-own-summary h3{margin:0 0 8px;font-size:15px}.vd-summary-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.vd-summary-counts>div{background:#edf4ef;border-radius:8px;padding:7px;min-width:0}.vd-summary-counts strong,.vd-summary-counts span{display:block}.vd-summary-counts strong{font-size:18px}.vd-summary-counts span{font-size:10px;color:#43564d;margin-top:3px}
+.vd-results-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.vd-results-metrics>div{border:1px solid #755b3d;background:#213020;padding:9px;border-radius:10px}.vd-results-metrics dt{font-size:11px;opacity:.8}.vd-results-metrics dd{margin:3px 0 0;font-weight:800;font-size:19px}
+.vd-results-zver,.vd-results-potato{background:#1b3328;color:#f8efd9;border-color:#587447;box-shadow:0 6px 16px #0f201833}
+.vd-results-zver .vd-results-head,.vd-results-potato .vd-results-head{color:#f4df9b}
+.vd-results-zver .vd-results-table th,.vd-results-zver .vd-results-table td{border-color:#44614a}
+.vd-results-zver .vd-results-table thead th,.vd-results-zver .vd-results-note,.vd-results-potato .vd-results-note{color:#c8d8ba}
+.vd-results-zver .vd-result-winner{background:#304c37!important}.vd-results-zver .vd-own-summary{border-color:#44614a}
+.vd-results-zver .vd-summary-counts>div{background:#304c37}.vd-results-zver .vd-summary-counts span{color:#e1e9d3}
+#vd-potato-results[hidden]{display:none!important}
+@media(max-width:450px){.vd-results{padding:12px;margin-top:12px;border-radius:13px}.vd-results-table{font-size:12px}.vd-results-table thead th{font-size:10px}.vd-results-table th,.vd-results-table td{padding:7px 4px}.vd-results-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.vd-summary-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
