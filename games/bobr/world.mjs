@@ -860,7 +860,48 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
  for(const [color,x,z] of [[0x45f0d7,-2.35,.35],[0xc66fff,0,.4],[0xffb74f,2.35,.35],[0x3c8bff,-3.9,5.9],[0xff416e,3.9,5.9]]){
   const group=new THREE.Group();group.position.set(showStage.x+x,.09,Math.min(showStage.z+z,F.maxZ-.60));group.visible=false;scene.add(group);const materials=[];for(let r=0;r<3;r++){const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.08,depthWrite:false,side:THREE.DoubleSide});material.userData.clubEmitter=true;const pool=mesh(geo("club-pool-"+r,()=>new THREE.CircleGeometry(1.7-r*.42,32)),material,[0,r*.003,0],[1,1,1],group,false);pool.rotation.x=-Math.PI/2;materials.push(material)}lightPools.push({group,materials})}
 
- const liveLights=[[0x4eeaca,-2.25,2.5,.2],[0xc777e5,0,2.9,.2],[0xffcc59,2.25,2.5,.2],[0x428cff,-3.9,1.8,5.9],[0xff426d,3.9,1.8,5.9]].map(([c,x,y,z])=>{let o=new THREE.PointLight(c,0,10,2);o.position.set(showStage.x+x,y,Math.min(showStage.z+z,F.maxZ-.60));scene.add(o);return o});let partyStart=null,seenFlight=null,flightStart=0;
+ // The old two blue/red point emitters were at y=1.8 INSIDE the
+ // audience. At level one their positions coincide with a panda's and a
+ // fox's ear; inverse-square lighting could blow those pixels out.
+ // Keep five live wash lights and their palette, but mount them at actual
+ // visible fixtures (three stage sources + two elevated fence lamps).
+ const liveLights=[],sideWash=[],range=12+Math.min(4,(audience.design.tier-1)*.45);
+ function addWash(color,pos,source,side=false){
+  const light=new THREE.PointLight(color,0,side?Math.max(range,15+Math.min(5,audience.design.tier*.4)):range,2);light.name='Concert wash from '+source;light.userData.fixture=source;light.position.copy(pos);scene.add(light);liveLights.push({light,side,band:(liveLights.length%3)});return light
+ }
+ function stageLamp(color,desiredX){const candidates=stage.spots.filter(x=>x.color===color),arr=candidates.length?candidates:stage.spots;return arr.reduce((a,b)=>Math.abs(a.origin.x-desiredX)<Math.abs(b.origin.x-desiredX)?a:b)}
+ const stageOffsetVec=new THREE.Vector3(showStage.x,0,showStage.z);
+ const tealLamp=stageLamp(0x38efd4,-2.25),goldLamp=stageLamp(0xffde6b,2.25);
+ addWash(0x4eeaca,tealLamp.origin.clone().add(stageOffsetVec),tealLamp.lamp.name);
+ addWash(0xc777e5,stage.orb.position.clone().add(stageOffsetVec),stage.orb.name);
+ addWash(0xffcc59,goldLamp.origin.clone().add(stageOffsetVec),goldLamp.lamp.name);
+ for(const side of [-1,1]){
+  const color=side<0?0x428cff:0xff426d,tag=side<0?'left':'right',x=side<0?F.minX+.22:F.maxX-.22,z=clip(showStage.z+5.9,F.minZ+1.25,F.maxZ-1.25),height=3.65+Math.min(.55,(audience.design.tier-1)*.055);
+  const tower=new THREE.Group();tower.name='Fence wash fixture '+tag;tower.position.set(x,0,z);scene.add(tower);tower.visible=false;
+  // A real metal support bolted to the fence, with an inward-facing housing.
+  box(tower,0x354357,[0,.15,0],[.32,.30,.32],false);
+  box(tower,0x38485c,[0,height*.5,0],[.12,height,.12],false);
+  box(tower,0x637084,[0,1.17,0],[.23,.12,.24],false);
+  const pivot=new THREE.Vector3(0,height,0),aim=new THREE.Vector3(clip(showStage.x+side*3.9,audience.floor.minX+.6,audience.floor.maxX-.6)-x,.12,clip(showStage.z+5.9,audience.floor.minZ+.5,audience.floor.maxZ-.5)-z),dir=aim.clone().sub(pivot).normalize();
+  const head=cyl(tower,0x202c3d,pivot.toArray(),[.22,.40,.22],1,1,false);head.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+  const lensPos=pivot.clone().addScaledVector(dir,.215),lensMat=new THREE.MeshBasicMaterial({color});lensMat.userData.clubEmitter=true;
+  const lens=cyl(tower,lensMat,lensPos.toArray(),[.17,.045,.17],1,1,false);lens.name='Fence wash lens '+tag;lens.quaternion.copy(head.quaternion);
+  const source=lensPos.clone().add(tower.position);addWash(color,source,lens.name,true);
+  const end=aim.clone().sub(lensPos),len=end.length(),beamMat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});beamMat.userData.clubEmitter=true;
+  const beam=mesh(geo('fence-wash-cone',()=>new THREE.ConeGeometry(1,1,10,1,true)),beamMat,lensPos.clone().addScaledVector(dir,len*.5).toArray(),[1.15,len,1.15],tower,false);beam.name='Fence wash beam '+tag;beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().negate());
+  sideWash.push({tower,lensMat,beamMat,base:new THREE.Color(color),band:side<0?1:0});
+ }
+ // Match the old typical diffuse illumination at audience height, NOT
+ // the old spikes where an invisible source intersected an ear. Calibration
+ // is deterministic, once per level; farther fence posts get more wash.
+ function diffuseAt(q,pos,power,reach){const d2=(q.x-pos.x)**2+(1.65-pos.y)**2+(q.z-pos.z)**2,d=Math.sqrt(d2);return power*Math.max(0,1-(d/reach)**4)**2/Math.max(.01,d2)}
+ const sampleSeats=[...audience.guests,...audience.rangers],median=values=>values.sort((a,b)=>a-b)[Math.floor((values.length-1)/2)]||0;
+ const oldWash= [[-2.25,2.5,.2],[0,2.9,.2],[2.25,2.5,.2],[-3.9,1.8,5.9],[3.9,1.8,5.9]].map(([x,y,z])=>({x:showStage.x+x,y,z:Math.min(showStage.z+z,F.maxZ-.60)}));
+ const oldMedian=median(sampleSeats.map(q=>oldWash.reduce((sum,pos)=>sum+diffuseAt(q,pos,3,10),0)));
+ const medianAt=power=>median(sampleSeats.map(q=>liveLights.reduce((sum,{light,side})=>sum+diffuseAt(q,light.position,side?7.2*power:4.8,light.distance),0)));
+ let washPower=1;if(medianAt(1)<oldMedian){let lo=1,hi=8;for(let i=0;i<13;i++){const m=(lo+hi)/2;if(medianAt(m)<oldMedian)lo=m;else hi=m}washPower=hi}
+ const pulsePower=Math.sqrt(washPower);
+ let partyStart=null,seenFlight=null,flightStart=0;
  const cameraDir={x:10,z:16},orbit=cameraOrbit();let night=0,previousFrame=null,audioHold=0,recordDrive=0,lightingInitialized=false,lightWasNight=false;
  // Magnification is separate from auto-fit, so the existing all-guests
  // framing remains exact at 1x and still adjusts during orbit/rotation.
@@ -1041,7 +1082,10 @@ export function makeWorld(host,{renderer:supplied,level=LEVELS[0],crowdProfile:r
   const response=glow*bands[band];material.opacity=party?n*(.013+response*.18+rhythm*(.07+.10*response)):0;
   shaft.visible=party&&material.opacity>.018;spillMaterial.opacity=party?n*(.012+response*.085+rhythm*.10):0;spill.visible=party&&spillMaterial.opacity>.018;
  });
-  liveLights.forEach((l,i)=>l.intensity=party?n*(3.0+glow*bands[i%3]*6+rhythm*11.0):0);
+  // Elevated sources are farther away: a little more wash power keeps
+  // the ambience lively without a source intersecting any character.
+  liveLights.forEach(({light,side,band})=>{light.intensity=party?n*(side?7.2*washPower+glow*bands[band]*8.5*pulsePower+rhythm*12.5*pulsePower:4.8+glow*bands[band]*6+rhythm*10):0});
+  sideWash.forEach(({tower,lensMat,beamMat,base,band})=>{tower.visible=party;lensMat.color.copy(base).multiplyScalar(.38+n*(.28+glow*bands[band]*.55+rhythm*.75));beamMat.opacity=party?n*(.018+glow*bands[band]*.055+rhythm*.10):0});
   // Twilight arrives as guests approach, settling to deep blue night with
   // enough soft fill on faces. Pause/reduced-motion retains only steady light.
   scene.background.copy(new THREE.Color(0xc9e1d5).lerp(new THREE.Color(0x10182f),n));scene.fog.color.copy(scene.background);
