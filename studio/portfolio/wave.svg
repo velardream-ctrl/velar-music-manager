@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="340" viewBox="0 0 430 340" fill="none">
+<defs><linearGradient id="a" x1="0" x2="430" y1="170" y2="170" gradientUnits="userSpaceOnUse"><stop stop-color="#f8b793" stop-opacity="0"/><stop offset=".45" stop-color="#f8b793" stop-opacity=".85"/><stop offset=".82" stop-color="#c896bd" stop-opacity=".55"/><stop offset="1" stop-color="#c896bd" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 170H430M25 152V188M40 143V197M55 151V189M70 135V205M85 113V227M100 97V243M115 73V267M130 105V235M145 88V252M160 53V287M175 31V309M190 80V260M205 102V238M220 70V270M235 40V300M250 6V334M265 35V305M280 66V274M295 91V249M310 65V275M325 101V239M340 115V225M355 129V211M370 139V201M385 151V189M400 145V195M415 157V183" stroke="url(#a)" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
