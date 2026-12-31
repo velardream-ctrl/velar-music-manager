@@ -125,7 +125,7 @@ assert.match(html,/<meta name="robots" content="index,follow">/,
  'The public homepage is explicitly approved for indexing');
 assert.match(css,/\.topic-tag\[aria-pressed=true\]/);
 assert.match(sw,/'\.\/topics-public\.js\?v=4&closed=1'/);
-assert.match(sw,/CACHE_PREFIX \+ 'v106'/);
-assert.match(sw,/STUDIO_PREFIX\+'v71'/);
+assert.match(sw,/CACHE_PREFIX \+ 'v107'/);
+assert.match(sw,/STUDIO_PREFIX\+'v72'/);
 assert.doesNotMatch(topics,/setTimeout\(|setInterval\(|fetch\(|firestore\(|autoplay=1|loop=1/);
 console.log('PASS: RUN-073 topic cloud, multiple tags per song, curator-only catalog, private indexing restrictions retained and no unrequested playback');

@@ -7,6 +7,7 @@ const sitemap = read('sitemap.xml');
 const routes = [...sitemap.matchAll(/<loc>https:\/\/velardream\.com([^<]*)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(routes).size,routes.length);
 assert.ok(routes.includes('/')&&routes.includes('/songs/')&&routes.includes('/custom-songs/'));
+for(const product of ['/studio/karaoke/','/websites/']) assert.ok(routes.includes(product), 'Missing public product from sitemap: '+product);
 assert.ok(entries.filter(row=>row.slug).length>=15);
 assert.ok(entries.some(row=>row.slug==='lyubov'&&row.title==='Любовь'));
 for (const path of routes) {

@@ -163,4 +163,12 @@ write('/custom-songs/','Авторские песни на заказ — Velar 
     <p>Стоимость и срок обсуждаются после знакомства с задачей.</p>
     <p><a class="action" href="/contacts/?topic=song-order">Оставить заявку на песню</a></p>`);
 
+// Keep independently maintained public products in the sitemap after any song-page rebuild.
+for (const route of ['/studio/karaoke/','/websites/']) {
+  const html = fs.readFileSync('.'+route+'index.html', 'utf8');
+  assert.ok(html.includes('rel="canonical" href="'+site+route+'"'), 'Canonical missing for '+route);
+  assert.doesNotMatch(html,/<meta name="robots" content="noindex/);
+  routes.add(route);
+}
+
 fs.writeFileSync('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[...routes].map(route=>'  <url><loc>'+site+route+'</loc></url>').join('\n')+'\n</urlset>\n');

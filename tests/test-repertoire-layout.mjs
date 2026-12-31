@@ -34,7 +34,7 @@ assert.ok(html.includes('src="studio.js?v=23&statistics=1&catalogStats=1"'));
 assert.ok(html.includes('src="workflows.js?v=15"'));
 assert.ok(html.includes('href="recordings.css?v=14"'));
 assert.match(css,/\.vmm-r-player-sync/);
-assert.ok(sw.includes("STUDIO_PREFIX+'v71'"));
+assert.ok(sw.includes("STUDIO_PREFIX+'v72'"));
 
 const els={};
 function node(tag){

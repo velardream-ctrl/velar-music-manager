@@ -33,6 +33,7 @@ assert.match(file,/Темы и настроение:<\/strong> Семья/);
 assert.match(file,/rel="canonical"/);
 assert.doesNotMatch(file,/PRIVATE|id="lyrics"/);
 assert.ok(outputs.get('sitemap.xml').includes('https://velardream.com'+plan.review[0].path));
+for(const route of ['/studio/karaoke/','/websites/']) assert.ok(outputs.get('sitemap.xml').includes('<loc>https://velardream.com'+route+'</loc>'), 'Preserve migrated public page '+route);
 
 // Run public search with a minimal DOM and the actual generated record.
 const make=()=>({children:[],appendChild(v){this.children.push(v)},get firstChild(){return this.children[0]},removeChild(){this.children.shift()}});

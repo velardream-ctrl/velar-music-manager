@@ -19,8 +19,8 @@ assert.ok(publicHtml.includes('href="style.css?v=89&consent=190&clips=1&cms=205&
 assert.ok(page.includes('src="studio.js?v=23&statistics=1&catalogStats=1"'));
 assert.ok(page.includes('src="recordings.js?v=15"'));
 assert.ok(page.includes('href="recordings.css?v=14"'));
-assert.ok(sw.includes("CACHE_PREFIX + 'v106'"));
-assert.ok(sw.includes("STUDIO_PREFIX+'v71'"));
+assert.ok(sw.includes("CACHE_PREFIX + 'v107'"));
+assert.ok(sw.includes("STUDIO_PREFIX+'v72'"));
 assert.match(studio,/db\.collection\('vmm_admins'\)\.doc\(user\.uid\)\.get\(\{source:'server'\}\)/,
   'Safari workaround must not bypass verified admin rules');
 
