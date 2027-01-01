@@ -192,7 +192,70 @@ media.addEventListener('error',()=>{if(mediaData&&media.error)mediaFailure(media
 media.addEventListener('timeupdate',()=>{if(mediaMode!=='score'||!mediaData||!playing)return;let t=media.currentTime,mark=null;for(let m of mediaData.marks){if(m.part===part&&m.t<=t&&(!mark||m.t>=mark.t))mark=m}if(mark&&mark.index!==lastHighlight){lastHighlight=mark.index;highlightPlaying(mark.part,mark.index)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop(false);if(!document.hidden){audioStatus('Звук готов к следующему нажатию. При необходимости нажмите «Проверка звука».');lastHighlight=-1}});
 function highlightPlaying(pi,i){document.querySelectorAll('.playing-bg').forEach(x=>x.remove());let mark=rendered.flatMap(s=>s.marks).find(m=>m.part===pi&&m.index===i&&!m.fill);if(!mark)return;let r=svgEl('rect',{x:mark.x-11,y:mark.top-8,width:24,height:mark.bottom-mark.top+16,rx:4,fill:'#b9e8d8',opacity:.6,class:'playing-bg print-hide'});mark.svg.insertBefore(r,mark.svg.firstChild)}
-function selectedDuration(newD,makeRest=editRest){let e=chosen();if(!e)return;let p=score.parts[sel.part],i=sel.index,t=timeAt(p,i),B=M.barLength(score),after=p.events[i+1],diff=newD-e.d;if(newD>B-t%B){status('В такте недостаточно места для этой длительности.','error');return}if(diff>0&&i+1<p.events.length&&(!after.placeholder||after.d<diff)){status('Недостаточно свободного места справа в такте.','warn');return}stop(false);checkpoint();e.d=newD;if(makeRest){e.p=[];e.lyric='';e.art='';e.slur=false;e.tie=false}else if(!e.p.length)e.p=[M.pitch(M.bottom(p.clef)+4,M.keyAlter(score.key,M.bottom(p.clef)+4))];e.placeholder=false;if(diff>0&&after?.placeholder){after.d-=diff;if(!after.d)p.events.splice(i+1,1)}else if(diff<0&&i+1<p.events.length){if(after?.placeholder)after.d+=-diff;else p.events.splice(i+1,0,M.event([],-diff,{placeholder:true}))}remember();preview(e.p,e.d);render();status('Длительность изменена: '+frac(e.d)+'.')}
+// Keep one logical note. Only contiguous placeholders are available for free.
+function planAcross(model,doc,pi,index,start,note,replace){
+ const B=model.barLength(doc),events=doc.parts[pi].events
+ let end=start+note.d,remove=replace?1:0
+ let available=start+(replace?events[index].d:0)
+ while(available<end&&events[index+remove]?.placeholder){
+  available+=events[index+remove++].d
+ }
+ const later=index+remove<events.length
+ const shift=later?Math.max(0,end-available):0
+ const extra=[]
+ if(available>end&&(later||!replace))extra.push(model.event([],available-end,{placeholder:true}))
+ const result=events.slice()
+ result.splice(index,remove,note,...extra)
+ if(result.length>1500||model.length({events:result})>256*B)throw Error('Превышен предел партии — 1500 событий или 256 тактов.')
+ for(const [bar,sign] of Object.entries(doc.barlines||{})){
+  if(!['final','repeat_start','repeat_end','repeat_both'].includes(sign))continue
+  const edge=Number(bar)*B
+  if(edge>start&&(edge<end||shift&&edge<=model.length({events:result}))){
+   throw Error('Изменение затронет '+(sign==='final'?'финальную черту':'репризу')+' после такта '+bar+'. Выберите меньшую длительность или сначала измените черту.')
+  }
+ }
+ return {events:result,shift}
+}
+function across(pi,i,t,note,replace,source=score){
+ const B=M.barLength(score)
+ if(recording)return
+ let plan
+ try{plan=planAcross(M,source,pi,i,t,note,replace)}catch(err){status(err.message,'warn');return}
+ const initial=JSON.stringify(score),original=score
+ function apply(){
+  if(recording||original!==score||JSON.stringify(score)!==initial){status('Проект изменился. Выберите ноту заново.','warn');return}
+  stop(false);checkpoint();score.parts[pi].events=plan.events
+  part=pi;cursor=i+1;sel={part,index:i};boundaryAcknowledged=false
+  activeMeasure=Math.floor((t+note.d-1)/B)
+  remember();preview(note.p,note.d);render()
+  status((t%B+note.d>B?'Продление лигой до такта '+(activeMeasure+1):'Длительность изменена')+(plan.shift?' · сдвиг на '+frac(plan.shift):'')+'.')
+ }
+ if(!plan.shift){apply();return}
+ const box=document.createElement('div'),message=document.createElement('p')
+ message.textContent='Место занято. Все последующие события этой партии сдвинутся на '+frac(plan.shift)+'. Другие партии останутся на месте.'
+ const cancel=button('Отмена',close),accept=button('Продлить и сдвинуть следующие ноты этой партии',()=>{close();apply()},'primary')
+ accept.style.whiteSpace='normal';accept.style.maxWidth='100%';accept.id='extendShift'
+ box.append(message,cancel,accept);modal('Продление ноты',box);cancel.focus()
+}
+function drawContinuation(a,b){
+ const same=a.svg===b.svg
+ const arc=(svg,x1,y1,x2,y2,depth)=>{
+  svg.appendChild(svgEl('path',{class:'score-continuation',d:'M '+x1+' '+y1+' Q '+((x1+x2)/2)+' '+((y1+y2)/2+depth)+' '+x2+' '+y2,fill:'none',stroke:'#25313a','stroke-width':1.4,'pointer-events':'none'}))
+ }
+ const from=a.n.getYs(),to=b.n.getYs()
+ from.forEach((y,j)=>{
+  const dir=from.length===1?(a.n.getStemDirection()>0?1:-1):(j<from.length/2?1:-1)
+  const l=y+dir*4,r=to[j]+dir*4
+  if(same)arc(a.svg,a.x+5,l,b.x-4,r,dir*Math.min(15,Math.max(7,(b.x-a.x)/8)))
+  else{
+   arc(a.svg,a.x+5,l,a.svg.viewBox.baseVal.width-10,l+dir*3,dir*7)
+   arc(b.svg,Math.max(10,b.x-27),r+dir*3,b.x-4,r,dir*6)
+  }
+ })
+}
+function selectedDuration(newD,makeRest=editRest){let e=chosen();if(!e)return;let p=score.parts[sel.part],i=sel.index,t=timeAt(p,i),B=M.barLength(score),after=p.events[i+1],diff=newD-e.d;
+ if(!makeRest&&e.p.length&&!e.placeholder&&diff&&(newD>B-t%B||e.d>B-t%B))return across(sel.part,i,t,{...e,d:newD},true)
+ if(newD>B-t%B){status('В такте недостаточно места для этой длительности.','error');return}if(diff>0&&i+1<p.events.length&&(!after.placeholder||after.d<diff)){status('Недостаточно свободного места справа в такте.','warn');return}stop(false);checkpoint();e.d=newD;if(makeRest){e.p=[];e.lyric='';e.art='';e.slur=false;e.tie=false}else if(!e.p.length)e.p=[M.pitch(M.bottom(p.clef)+4,M.keyAlter(score.key,M.bottom(p.clef)+4))];e.placeholder=false;if(diff>0&&after?.placeholder){after.d-=diff;if(!after.d)p.events.splice(i+1,1)}else if(diff<0&&i+1<p.events.length){if(after?.placeholder)after.d+=-diff;else p.events.splice(i+1,0,M.event([],-diff,{placeholder:true}))}remember();preview(e.p,e.d);render();status('Длительность изменена: '+frac(e.d)+'.')}
 // A segment inside a split grey rest is a cursor position, not a score edit.
 var gapCursor
 function entryTime(p){
@@ -249,6 +312,11 @@ function noteOpts(){return {art:pendingArt}}
 function ensureBar(p,desired){let t=M.length(p),B=M.barLength(score),target=desired*B;while(t<target){let n=Math.min(B-(t%B),target-t);p.events.push(M.event([],n,{placeholder:true}));t+=n}}
 function insert(pitches,targetBar=null){stop(false);let p=score.parts[part],i=M.clip(cursor,0,p.events.length),d=currentDuration(),B=M.barLength(score);let needsGap=targetBar!=null&&i===p.events.length&&M.length(p)<targetBar*B;
  let t=needsGap?targetBar*B:timeAt(p,i),old=p.events[i],avail=B-t%B;
+ if(d>avail&&pitches.length&&(!old||old.placeholder)){
+  let source=score
+  if(needsGap){source=M.clone(score);ensureBar(source.parts[part],targetBar);i=source.parts[part].events.length}
+  return across(part,i,t,M.event(pitches,d,noteOpts()),false,source)
+ }
  if(d>avail){status('Не помещается в такт. Осталось '+frac(avail)+'. Выберите меньшую длительность или перейдите в следующий такт.','error');return}
  if(old&&!old.placeholder){status('Здесь уже записана нота. Выберите свободное место или нажмите существующую ноту для правки.','warn');return}
  if(old?.placeholder&&d>old.d){status('В этом свободном месте только '+frac(old.d)+'. Выберите меньшую длительность.','warn');return}
@@ -390,7 +458,7 @@ function renderScore(viewportSnap=null,keepViewport=true){
     first+=num;
   }
   // Draw ties and slurs on genuine note glyph coordinates, including across barlines.
-  drawnByPart.forEach(marks=>{for(let i=0;i<marks.length-1;i++){let a=marks[i],b=marks[i+1];if(!a.seg.event.p.length||!b.seg.event.p.length)continue;let tie=a.seg.more||(a.seg.event.tie&&a.index+1===b.index&&JSON.stringify(a.seg.event.p)===JSON.stringify(b.seg.event.p)),slur=a.seg.event.slur&&!a.seg.more&&b.index===a.index+1;if(!tie&&!slur)continue;if(a.svg===b.svg){let y=Math.min(...a.n.getYs(),...b.n.getYs())-9,dy=Math.min(18,Math.max(9,(b.x-a.x)/11));a.svg.appendChild(svgEl('path',{d:'M '+a.x+' '+y+' Q '+((a.x+b.x)/2)+' '+(y-dy)+' '+b.x+' '+y,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}))}else{let y=Math.min(...a.n.getYs())-9,by=Math.min(...b.n.getYs())-9,ax=a.x,bx=b.x,w=a.svg.viewBox.baseVal.width;a.svg.appendChild(svgEl('path',{d:'M '+ax+' '+y+' Q '+Math.min(w-8,ax+15)+' '+(y-10)+' '+(w-8)+' '+(y-6),fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}));b.svg.appendChild(svgEl('path',{d:'M 10 '+(by-6)+' Q '+Math.max(15,bx-11)+' '+(by-10)+' '+bx+' '+by,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}))}}});
+  drawnByPart.forEach(marks=>{for(let i=0;i<marks.length-1;i++){let a=marks[i],b=marks[i+1];if(!a.seg.event.p.length||!b.seg.event.p.length)continue;if(a.seg.more&&a.index===b.index){drawContinuation(a,b);continue}let tie=a.seg.more||(a.seg.event.tie&&a.index+1===b.index&&JSON.stringify(a.seg.event.p)===JSON.stringify(b.seg.event.p)),slur=a.seg.event.slur&&!a.seg.more&&b.index===a.index+1;if(!tie&&!slur)continue;if(a.svg===b.svg){let y=Math.min(...a.n.getYs(),...b.n.getYs())-9,dy=Math.min(18,Math.max(9,(b.x-a.x)/11));a.svg.appendChild(svgEl('path',{d:'M '+a.x+' '+y+' Q '+((a.x+b.x)/2)+' '+(y-dy)+' '+b.x+' '+y,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}))}else{let y=Math.min(...a.n.getYs())-9,by=Math.min(...b.n.getYs())-9,ax=a.x,bx=b.x,w=a.svg.viewBox.baseVal.width;a.svg.appendChild(svgEl('path',{d:'M '+ax+' '+y+' Q '+Math.min(w-8,ax+15)+' '+(y-10)+' '+(w-8)+' '+(y-6),fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}));b.svg.appendChild(svgEl('path',{d:'M 10 '+(by-6)+' Q '+Math.max(15,bx-11)+' '+(by-10)+' '+bx+' '+by,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}))}}});
   // Keep the old DOM mounted until the new score is fully built. Replacing once
   // avoids a momentarily short document (Safari otherwise clamps page scroll to 0).
   wrap.replaceChildren(...stage.childNodes);rendered=newRendered;if(!printLayout){lastLayoutKey=layoutFingerprint();renderScoreNav();}
