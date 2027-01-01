@@ -1021,6 +1021,9 @@ document.getElementById('leavePad').addEventListener('click',()=>{
     toggle.setAttribute('role','switch');sync()
     action('guideManual','Справка',()=>{close();manual()})
    }
+   action('guideDownloadManual','Скачать инструкцию PDF',()=>{
+    const link=document.createElement('a');link.href='manual.pdf?v=20270101-1';link.download='Velar-Dream-Score-Guide-RU.pdf';document.body.append(link);link.click();link.remove()
+   })
    action('guideSkip',welcome?'Пропустить':'Закрыть',close)
   }
   card.scrollTop=0;position();focus.focus({preventScroll:true})
