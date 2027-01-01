@@ -206,3 +206,53 @@ body.fold:not(.gamepad-mode){padding-bottom:26px}
 
 #helpBtn.guideHintsOn,.guidePad.guideHintsOn{position:relative}
 .guideHintsOn::after{content:"";position:absolute;right:1px;top:1px;width:8px;height:8px;border-radius:50%;background:#55efb1;border:2px solid #123547;pointer-events:none}
+
+/* Gamepad: the heading and navigation are outside the paper scrollport. The
+   sticky document-header offset must not be applied again within .sheet-column. */
+@media screen{
+ .gamepad-mode .gamepad-head{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+ .gamepad-mode .gamepad-head::-webkit-scrollbar,.gamepad-mode #scoreNav::-webkit-scrollbar{display:none}
+ .gamepad-mode .gamepad-head>button{flex:none}
+ .gamepad-mode .gamepad-head .pad-brand{flex:1 0 auto;min-width:max-content;gap:7px;white-space:nowrap}
+ .gamepad-mode .gamepad-head .pad-brand .brandmark{width:26px;height:26px;flex:none;border-radius:6px;font-size:23px}
+ .gamepad-mode .gamepad-head .pad-brand strong{flex:none;text-align:left;font-size:12px;line-height:1.15;letter-spacing:.6px}
+ .gamepad-mode .gamepad-head .pad-brand small{line-height:1.2;font-size:9px;letter-spacing:0}
+ .gamepad-mode .gamepad-shell{min-height:calc(100vh - var(--dock-height) - var(--score-nav-top))}
+ .gamepad-mode .sheet-column{display:flex;flex-direction:column;max-height:calc(100vh - var(--dock-height) - var(--score-nav-top));min-height:0;overflow:hidden}
+ .gamepad-mode #scoreNav{position:relative;top:auto;display:flex;flex:none;min-width:0;max-width:100%;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+ .gamepad-mode #scoreNav>*{flex:none}
+ .gamepad-mode #scoreNav button{width:auto;min-width:32px}
+ .gamepad-mode #scoreNav #barlineBtn{width:44px;min-width:44px}
+ .gamepad-mode #scoreNav .bar-go{display:flex}
+ .gamepad-mode #scoreNav #visibleBars{min-width:46px;width:auto}
+ .gamepad-mode #scoreNav #goBar{width:45px}
+ .gamepad-mode #paperViewport{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+ .gamepad-mode .gamepad-left,.gamepad-mode .gamepad-right{top:var(--score-nav-top);min-height:calc(100vh - var(--dock-height) - var(--score-nav-top));max-height:calc(100vh - var(--dock-height) - var(--score-nav-top))}
+}
+@media screen and (max-width:750px){
+ .gamepad-mode #scoreNav{justify-content:flex-start}
+}
+@media screen and (max-width:500px) and (orientation:portrait){
+ .gamepad-mode .gamepad-shell{grid-template-columns:78px minmax(0,1fr) 80px}
+ .gamepad-mode .gamepad-label{font-size:8px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere}
+ /* Keep the title legible in the narrow portrait scrollport; printed layout
+    and full-width sheet retain the normal centered title. */
+ .gamepad-mode #paper .scoretitle{position:sticky;left:var(--score-page-margin,12px);max-width:calc(100vw - 158px - 14px - var(--score-page-margin,12px));padding-inline:0;overflow-wrap:anywhere}
+ .gamepad-mode #paper .scoretitle h1{font-size:17px}
+ .gamepad-mode #padDurations .music-icon svg{max-width:100%}
+}
+
+/* Compact lyric-entry tool, independent of the scrolling score and inspector. */
+#quickLyricBtn{font:700 19px/1 Georgia,serif;color:#254d58}
+#quickLyricBtn.active,#quickLyricBtn[aria-pressed=true]{color:#145c53;background:#deefe9;border-color:#82b5a9}
+.quick-lyric-panel[hidden]{display:none!important}
+.quick-lyric-panel{position:fixed;z-index:23;padding:5px 6px;border:1px solid #8bb6b0;border-radius:8px;background:#f6fcfb;box-shadow:0 3px 14px #173a4533;box-sizing:border-box;font:12px/1.2 system-ui,sans-serif;max-width:calc(100vw - 16px)}
+.quick-lyric-panel label{display:block;color:#365b61;font-weight:650;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.quick-lyric-row{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.quick-lyric-row input{min-width:0;width:100%;flex:1 1 0;font-size:16px;min-height:36px;padding:4px 5px}
+.quick-lyric-row button{flex:none;padding:3px 6px;min-height:36px;min-width:32px;font-size:13px}
+@media (max-width:650px){.quick-lyric-row button{min-height:40px}.quick-lyric-row input{min-height:40px}.quick-lyric-row #quickLyricNext{padding:3px 5px}}
+@media print{.quick-lyric-panel{display:none!important}}
+
+/* View preference lives outside the scrollable ribbon; the ribbon stays one row. */
+.score-view-menu[hidden]{display:none!important}.score-view-menu{position:fixed;z-index:4900;background:white;color:#243746;border:1px solid #bccdd6;border-radius:8px;box-shadow:0 6px 24px #17273533;padding:8px 12px;max-width:calc(100vw - 10px);white-space:nowrap}.score-view-menu label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer}.score-view-menu input{width:18px;height:18px;flex:none}.gamepad-mode #scoreNav{overflow-x:auto;flex-wrap:nowrap}.gamepad-mode #scoreNav #viewMenuBtn{min-width:42px;width:auto;white-space:nowrap;flex:none}#score [data-score-hint]:focus-visible,#zoomLabel:focus-visible{outline:2px solid #26988a;outline-offset:2px}.guideTip{z-index:5100}@media print{.score-view-menu{display:none!important}}
