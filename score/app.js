@@ -636,3 +636,180 @@ document.getElementById('leavePad').addEventListener('click',()=>{
   if(y>=0&&y<bottom)window.scrollBy(0,y-bottom-5)
  }))
 })
+
+
+;(()=>{
+ const q=s=>document.querySelector(s),btn=q('#helpBtn'),manual=btn.onclick
+ const steps=[
+ ['#newBtn','Новый проект','«Новый» открывает выбор состава. Пока просто смотрите. После обучения сохраните свою работу и пробуйте в отдельном пустом проекте.'],
+ ['#title','Название','Введите название произведения. Оно появится над нотами и на распечатке.'],
+ ['#author','Автор','Укажите автора музыки или оставьте это поле пустым.'],
+ ['#clef','Партия и ключ','В «Партиях» выберите голос или инструмент. Плюс добавит партию. У каждой партии свой ключ. На телефоне этот блок под листом.'],
+ ['#key','Тональность','Выберите тональность. При её смене проверьте, нужно ли переносить высоту нот.'],
+ ['#meter','Размер','В 4/4 в такт помещаются четыре четверти. В 3/4 — три. Выберите размер до ввода нот.'],
+ ['#tempo','Темп','Укажите скорость в ударах в минуту. Чем больше число, тем быстрее звучит музыка.'],
+ ['#durations','Длительность','В режиме «Ввод» выберите знак ноты во второй ленте. Точка увеличит длительность наполовину. Обе ленты прокручиваются вбок.'],
+ ['#score','Нота на стане','Нажмите в свободном месте на линии или между линиями. Высота зависит от места нажатия. На телефоне ведите пальцем для прокрутки листа.'],
+ ['#keys','Пианино и клавиатура','«Пиано» показывает клавиши. В режиме ввода нажмите клавишу на экране или букву C, D, E, F, G, A, B в английской раскладке.'],
+ ['#rest','Паузы и пропуски','Включите «Паузы» и нажмите длительность — пауза запишется сразу. Чтобы заполнить пропуск, нажмите «Выбор», серый знак, затем нужную длительность.'],
+ ['#accidentals','Знаки и динамика','Выберите диез, бемоль или бекар. «Авто» учитывает тональность. Правее находятся артикуляция и громкость от pp до ff.'],
+ ['#selectMode','Выбор и правка','Нажмите «Выбор», затем ноту. Стрелки меняют высоту, ⌫ удаляет, ↶ отменяет. «Новая нота» возвращает к вводу.'],
+ ['#barlineBtn','Такты и репризы','«Такт +1» переводит к следующему такту. Кнопка с тактовой чертой открывает выбор черты и знаков повтора.'],
+ ['#fragmentMenuBtn','Копирование тактов','В конце второй ленты задайте первый и последний такты. Скопируйте их и укажите, после какого такта вставить фрагмент.'],
+ ['#lyric','Текст песни','Выберите ноту и впишите слог в поле «Текст под нотой». «Слог →» переносит к следующей ноте. На телефоне прокрутите ниже листа.'],
+ ['#play','Прослушивание','Нажмите «Слушать», затем «Стоп». Если тихо, проверьте громкость устройства и кнопку проверки звука рядом со «Стоп».'],
+ ['#voiceTone','Тембр и метроном','Выберите фортепиано, флейту или струнные. Метроном отмечает доли. Кнопка со звуком «Ввод» управляет прослушиванием при вводе.'],
+ ['#saveBtn','Сохранение JSON','«Сохранить» → «Скачать JSON». Сохраните файл на устройстве и вернитесь к нему через «Открыть». Обучение ничего не сохраняет в партитуре.'],
+ ['#exportBtn','Экспорт','В меню «Экспорт» выберите MIDI для звучания, MusicXML для нот или DOCX для текста песни. Сохраните также исходный JSON.'],
+ ['#printBtn','Печать и PDF','Откройте печать, проверьте страницы A4 и выберите принтер или сохранение PDF, если оно доступно. Вернуться к обучению можно через «?».']
+ ]
+ const prefix='velar.score.guide.',read=name=>{const key=prefix+name;try{return localStorage.getItem(key)}catch{}},save=(name,v)=>{const key=prefix+name;try{localStorage.setItem(key,v)}catch{}}
+ let wasPad=false,initialWidth,initialHeight,hints=read('hints')==='1',active=false,index=-1,origin,view,frame,timer,tipTarget
+ const make=(tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;if(text)el.textContent=text;return el}
+ const veil=make('div','guideVeil no-print'),spot=make('div','guideSpot'),card=make('section','guideCard'),tip=make('div','guideTip no-print')
+ tip.id='scoreTip';tip.setAttribute('role','tooltip');tip.hidden=veil.hidden=true
+ card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','guideTitle');card.setAttribute('aria-describedby','guideText')
+ veil.append(spot,card);document.body.append(veil,tip)
+ const pad=make('button','guidePad','?');pad.setAttribute('aria-label','Справка');q('.gamepad-head').append(pad)
+ function hintIndicator(){
+  for(const el of [btn,pad]){
+   el.classList.toggle('guideHintsOn',hints)
+   el.setAttribute('aria-label','Открыть меню справки. Подсказки '+(hints?'включены':'выключены'))
+   el.setAttribute('aria-haspopup','dialog')
+  }
+ }
+ hintIndicator()
+ function hideTip(){clearTimeout(timer);tip.hidden=true;if(tipTarget&&tipTarget.getAttribute('aria-describedby')===tip.id)tipTarget.removeAttribute('aria-describedby');tipTarget=null}
+ const tips={newBtn:'Выбрать состав нового проекта',openBtn:'Открыть JSON, MIDI или MusicXML',saveBtn:'Скачать проект JSON',exportBtn:'Получить MIDI, MusicXML или текст',printBtn:'Напечатать ноты или сохранить PDF',entryMode:'Вводить новые ноты',selectMode:'Выбрать ноту для правки',rest:'Паузы. Затем нажмите длительность для вставки',play:'Прослушать партитуру',stop:'Остановить воспроизведение',lyric:'Слог для выбранной ноты',helpBtn:'Обучение, подсказки и справка',voiceTone:'Тембр ввода и воспроизведения',meter:'Размер такта',key:'Тональность произведения',tempo:'Удары в минуту',title:'Название произведения',author:'Автор музыки',clef:'Ключ текущей партии',applyLyric:'Применить слог и перейти дальше',resumeEntry:'Продолжить ввод',focusToggle:'Изменить число видимых тактов'}
+ function hint(e){
+  const el=e.target.closest&&e.target.closest('button,select,input')
+  if(!el||active||!el.closest('#workspace,header')||el.closest('.piano'))return
+  const msg=tips[el.id]||el.title||el.dataset.guideTitle
+  if(!msg)return
+  if(el.title){el.dataset.guideTitle=el.title;el.removeAttribute('title')}
+  hideTip();if(!hints)return
+  tipTarget=el;tip.textContent=msg;tip.hidden=false
+  if(!el.hasAttribute('aria-describedby'))el.setAttribute('aria-describedby',tip.id)
+  const r=el.getBoundingClientRect()
+  tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,r.left))+'px'
+  tip.style.top=(r.top>tip.offsetHeight+10?r.top-tip.offsetHeight-6:r.bottom+5)+'px'
+  timer=setTimeout(hideTip,2600)
+ }
+ for(const type of ['mouseover','focusin','touchstart'])document.addEventListener(type,hint,{passive:true})
+ document.addEventListener('focusout',hideTip,true)
+ document.addEventListener('mouseout',e=>{if(tipTarget&&tipTarget.contains(e.target)&&!tipTarget.contains(e.relatedTarget)&&tipTarget!==document.activeElement)hideTip()},true)
+ document.addEventListener('scroll',()=>{
+  if(!tipTarget)return
+  const r=tipTarget.getBoundingClientRect()
+  if(tipTarget!==document.activeElement||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)hideTip()
+  else hint({target:tipTarget})
+ },true)
+ function close(){
+  if(!active)return
+  active=false;cancelAnimationFrame(frame);veil.hidden=true;save('seen','1')
+  if(wasPad&&initialWidth===innerWidth&&initialHeight===innerHeight)document.body.classList.add('gamepad-mode')
+  wasPad=false
+  if(origin&&origin.isConnected&&origin!==document.body)origin.focus({preventScroll:true})
+  for(const [el,x,y] of view){el.scrollLeft=x;el.scrollTop=y}
+ }
+ function open(i,back){
+  hideTip()
+  if(!active){
+   origin=back||document.activeElement
+   view=[document.scrollingElement,...document.querySelectorAll('body *')].filter(el=>el&&(el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight)).map(el=>[el,el.scrollLeft,el.scrollTop])
+   active=true;veil.hidden=false
+  }
+  if(i===0&&document.body.classList.contains('gamepad-mode')){
+   wasPad=true;initialWidth=innerWidth;initialHeight=innerHeight
+   document.body.classList.remove('gamepad-mode')
+  }
+  index=i;draw()
+ }
+ function draw(){
+  card.textContent='';spot.hidden=true
+  const welcome=index===-1,menu=index===-2,step=steps[index]
+  const heading=make('h2','',step?step[1]:menu?'Помощь':'Знакомство со Score'),text=make('p','',step?step[2]:menu?'Выберите, как познакомиться с редактором.':'21 короткий шаг по редактору. Ноты останутся без изменений. Можно пропустить и вернуться через «?».')
+  heading.setAttribute('aria-live','polite');heading.id='guideTitle';text.id='guideText'
+  const actions=make('div','guideActions')
+  card.append(make('strong','guideCount',step?'Шаг '+(index+1)+' из '+steps.length:'VELAR DREAM SCORE'),heading,text,actions)
+  function action(id,name,fn,primary=false){
+   const b=make('button',primary?'guideMain':'',name);b.type='button';b.id=id;b.onclick=fn;actions.append(b);return b
+  }
+  let focus
+  if(step){
+   if(index>0)action('guideBack','Назад',()=>open(index-1))
+   if(index<steps.length-1)action('guideSkip','Пропустить',close)
+   focus=action('guideNext',index===steps.length-1?'Закончить':'Далее',()=>index===steps.length-1?close():open(index+1),true)
+  }else{
+   focus=action('guideStart','Пройти обучение',()=>open(0),true)
+   if(menu){
+    const toggle=action('guideHints','',()=>{hints=!hints;save('hints',hints?'1':'0');sync()})
+    function sync(){hintIndicator();toggle.textContent='Подсказки · '+(hints?'Вкл.':'Выкл.');toggle.setAttribute('aria-checked',String(hints))}
+    toggle.setAttribute('role','switch');sync()
+    action('guideManual','Справка',()=>{close();manual()})
+   }
+   action('guideSkip',welcome?'Пропустить':'Закрыть',close)
+  }
+  card.scrollTop=0;position();focus.focus({preventScroll:true})
+ }
+ function position(){
+  if(!active)return
+  const w=innerWidth,h=innerHeight,step=steps[index]
+  let rect=null
+  if(step){
+   let el=q(step[0]),extra=''
+   if(document.body.classList.contains('gamepad-mode')){
+    el=q('#leavePad');extra=' В игровом режиме вернитесь через «Редактор», затем откройте «?».'
+   }else if(!el.getClientRects().length){el=q('#wide');extra=' Нажмите «Лист», чтобы вернуть боковые панели.'}
+   q('#guideText').textContent=step[2]+extra
+   if(index===8)el=q('#score .hit')||el
+   try{el.scrollIntoView({block:'center',inline:'center',behavior:'instant'})}catch{el.scrollIntoView(false)}
+   let r=el.getBoundingClientRect()
+   if(!el.closest('.duo,.topbar,.projectbar,.gamepad-head')){
+    const upper=Math.max(0,q('.duo').getBoundingClientRect().bottom),low=Math.min(h-24,q('.bottom-tools').getBoundingClientRect().top)
+    if(r.top<upper||r.bottom>low)window.scrollBy(0,r.top+Math.min(40,r.height/2)-(upper+low)/2)
+    r=el.getBoundingClientRect()
+   }
+   const x=Math.max(4,r.left),y=Math.max(4,r.top),right=Math.min(w-4,r.right),bottom=Math.min(h-4,r.bottom)
+   if(right>x&&bottom>y){
+    rect={x,y,right,bottom};spot.hidden=false
+    Object.assign(spot.style,{left:x-3+'px',top:y-3+'px',width:right-x+6+'px',height:bottom-y+6+'px'})
+   }
+  }
+  veil.classList.toggle('guideSolid',!rect)
+  let x=(w-card.offsetWidth)/2,y
+  card.style.maxHeight=h-16+'px'
+  if(rect){
+   const above=rect.y-18,below=h-rect.bottom-18
+   if(Math.max(above,below)<190&&Math.max(rect.x,w-rect.right)>card.offsetWidth+20){
+    x=rect.x>w/2?rect.x-card.offsetWidth-12:rect.right+12;y=(h-card.offsetHeight)/2
+   }else{
+    card.style.maxHeight=Math.max(96,Math.max(above,below))+'px'
+    y=below>=above?rect.bottom+10:rect.y-card.offsetHeight-10
+    x=Math.max(8,Math.min(w-card.offsetWidth-8,(rect.x+rect.right-card.offsetWidth)/2))
+   }
+  }else y=(h-card.offsetHeight)/2
+  card.style.left=x+'px';card.style.top=Math.max(6,y)+'px'
+ }
+ btn.onclick=pad.onclick=e=>open(-2,e.currentTarget)
+ veil.onclick=e=>{if(e.target===veil)close()}
+ veil.addEventListener('wheel',e=>{if(!card.contains(e.target))e.preventDefault()},{passive:false})
+ veil.addEventListener('touchmove',e=>{if(!card.contains(e.target))e.preventDefault()},{passive:false})
+ window.addEventListener('keydown',e=>{
+  if(!active){if(e.key==='Escape'&&!tip.hidden){hideTip();e.stopPropagation()}return}
+  e.stopPropagation()
+  if(e.key==='Escape'){e.preventDefault();close()}
+  if(e.key==='Tab'){
+   const buttons=Array.from(card.querySelectorAll('button')),i=buttons.indexOf(document.activeElement)
+   e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus()
+  }
+  if(!['Tab','Enter',' ','Escape'].includes(e.key)&&!e.metaKey&&!e.ctrlKey)e.preventDefault()
+ },true)
+ window.addEventListener('resize',()=>{hideTip();cancelAnimationFrame(frame);frame=requestAnimationFrame(position)})
+ function welcome(){
+  if(read('seen')==='1'||active)return
+  if(q('#modal:not([hidden])'))return
+  open(-1)
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',welcome);else welcome()
+})()
