@@ -935,18 +935,41 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
  align-self:flex-start;border:0;background:transparent;color:#f0d6ac;
  min-width:33px;min-height:33px;font-size:1.2rem;line-height:1;cursor:pointer;
 }
-.velar-assistant-wave{position:relative;flex:0 0 23px;width:23px;height:26px;
- transform-origin:65% 100%;animation:velar-hand-wave .65s ease-in-out 3 alternate}
-.velar-assistant-wave::before{
- content:"";position:absolute;left:7px;bottom:2px;width:14px;height:20px;
- background:#ebc88e;border-radius:5px 6px 6px 6px;transform:rotate(-9deg);
+.velar-assistant-hello-avatar{
+ position:relative;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;flex:0 0 57px;min-width:57px;min-height:60px;
+ padding-top:21px;box-sizing:border-box;
+}
+.velar-assistant-wave{
+ position:absolute;top:0;left:50%;transform:translateX(-50%);
+ padding:3px 6px;border-radius:8px;background:#fff2d6;color:#172c4e;
+ font:600 10px/13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ white-space:nowrap;pointer-events:none;z-index:1;
+ animation:velar-hello-appear 3.2s ease both;
 }
 .velar-assistant-wave::after{
- content:"";position:absolute;left:2px;bottom:8px;width:8px;height:13px;
- background:#ebc88e;border-radius:5px;transform:rotate(-35deg);
+ content:"";position:absolute;left:50%;bottom:-4px;margin-left:-4px;
+ width:0;height:0;border-left:4px solid transparent;
+ border-right:4px solid transparent;border-top:5px solid #fff2d6;
 }
-@keyframes velar-hand-wave{
- from{transform:rotate(-16deg)}to{transform:rotate(18deg)}
+.velar-assistant-greeting.is-consent .velar-assistant-wave{
+ animation-name:velar-hello-consent;
+}
+@keyframes velar-hello-appear{
+ 0%{opacity:0;transform:translate(-50%,3px)}
+ 12%,78%{opacity:1;transform:translate(-50%,0)}
+ 100%{opacity:0;transform:translate(-50%,-2px)}
+}
+@keyframes velar-hello-consent{
+ 0%{opacity:0;transform:translate(-50%,3px)}
+ 12%,78%{opacity:1;transform:translate(-50%,0)}
+ 100%{opacity:0;transform:translate(-50%,-2px)}
+}
+@keyframes velar-hello-still{
+ 0%,78%{opacity:1}100%{opacity:0}
+}
+@keyframes velar-hello-still-consent{
+ 0%,78%{opacity:1}100%{opacity:0}
 }
 .velar-assistant-dialog{
  display:flex;flex-direction:column;gap:0;
@@ -1019,7 +1042,8 @@ body:not(.public-site) footer{text-align:center;color:#8295b2;padding:24px 14px 
  .velar-assistant-greeting{font-size:.74rem}
 }
 @media(prefers-reduced-motion:reduce){
- .velar-assistant-wave{animation:none!important}
+ .velar-assistant-wave{animation:velar-hello-still 3.2s steps(1,end) both!important}
+ .velar-assistant-greeting.is-consent .velar-assistant-wave{animation:velar-hello-still-consent 3.2s steps(1,end) both!important}
  .velar-assistant-dialog,.velar-assistant-launch,.velar-chat-line{transition:none!important}
 }
 

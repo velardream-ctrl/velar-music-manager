@@ -588,8 +588,12 @@
    root.appendChild(launcher);
    prompt=el('div','velar-assistant-greeting hidden');
    var helloSticker=avatarFace('velar-assistant-greeting-avatar',greetingChoice());
-   prompt.appendChild(helloSticker);
-   prompt.appendChild(el('span','velar-assistant-wave','')); // CSS waving hand; no emoji
+   var helloAvatar=el('span','velar-assistant-hello-avatar');
+   var helloBubble=el('span','velar-assistant-wave','Привет!');
+   helloBubble.setAttribute('aria-hidden','true');
+   helloAvatar.appendChild(helloBubble);
+   helloAvatar.appendChild(helloSticker);
+   prompt.appendChild(helloAvatar);
    prompt.appendChild(el('span','velar-assistant-greeting-text','Добро пожаловать! Подобрать музыку?'));
    var dismiss=el('button','velar-assistant-greeting-close','×');
    dismiss.type='button';dismiss.setAttribute('aria-label','Скрыть приветствие');

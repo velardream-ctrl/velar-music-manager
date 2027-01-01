@@ -46,6 +46,9 @@ assert.match(html,/velar-assistant\.js\?v=16&consent=190&typing=191&ai=196&hint=
 assert.match(html,/name="robots" content="index,follow"/);
 assert.match(css,/\.velar-assistant-launch/);
 assert.match(css,/\.velar-assistant-wave/);
+assert.match(code,/el\('span','velar-assistant-wave','Привет!'\)/);
+assert.match(css,/velar-hello-appear 3\.2s/);
+assert.doesNotMatch(css,/velar-hand-wave/);
 assert.ok(css.includes("dj-velar-expressions.jpg"));
 const spriteRule=css.match(/\.velar-expression::before\{([^}]+)\}/);
 assert.ok(spriteRule,'The DJ Velar JPEG sprite must remain attached to avatar pseudo-element');
@@ -68,7 +71,7 @@ assert.equal(w.VELAR_ASSISTANT.expressionFor('OK'),'okay');
 assert.ok(css.includes("max-height:min(390px,50vh)"));
 assert.ok(!code.includes("dj-velar-assistant.webp"));
 assert.match(code,/sessionStorage/);
-assert.match(sw,/'\.\/velar-assistant\.js\?v=16&consent=190&typing=191&ai=196&hint=197&gateway=199&usage=204'/);
+assert.match(sw,/'\.\/velar-assistant\.js\?v=16&consent=190&typing=191&ai=196&hint=197&gateway=199&usage=204&hello=20270102'/);
 assert.match(publicCode,/velar-radio-panel--mini/);
 assert.doesNotMatch(publicCode,/localStorage\.setItem\('velar-radio-hidden'/);
 assert.match(publicCode,/VELAR_ASSISTANT\.render\(value\)/);
