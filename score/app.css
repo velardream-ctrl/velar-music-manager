@@ -162,3 +162,26 @@ body:not(.gamepad-mode) :is(.status,.audio-status){padding:2px 6px;min-height:0;
 body:not(.gamepad-mode) .palette .fragment-caption{border-right:1px solid #ccd7de;padding-right:4px!important}
 body.fold .bottom-tools{top:100vh;bottom:auto;transform:translateX(-50%)}
 }
+@media screen{
+.duo{position:sticky;top:0;z-index:9;background:#fff;min-width:0;box-shadow:0 2px 4px #18334212}
+body:not(.gamepad-mode) .duo :is(.palette,.toolbar){position:static;justify-content:flex-start;gap:3px;align-items:center;padding:3px;scrollbar-width:thin;overflow:auto hidden;flex-wrap:nowrap}
+.duo .toolbar :is(.edit-group,.transport,#selectedTools){display:flex;flex:none;align-items:center;gap:2px;flex-wrap:nowrap;padding:0;margin:0;border-top:none;background:none}
+.duo .toolbar :is(.transport,#selectedTools),.duo #scoreNav{border-left:1px solid #bccdd6!important;padding-left:5px!important}
+.duo .toolbar :is(button,select){min-width:34px;min-height:36px;padding:2px 6px;font-size:13px}
+.duo #selectedLabel{flex:none;width:108px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+body:not(.gamepad-mode) .duo #scoreNav{display:flex;position:static;flex:none;width:auto;min-width:0;align-items:center;gap:2px;padding:0;background:none;border:0;box-shadow:none;white-space:nowrap}
+.duo #scoreNav #visibleBars{width:68px;flex:none}
+.duo #scoreNav .bar-go{display:flex;width:auto;gap:2px;font-size:0}
+.duo #scoreNav #goBar{width:48px;text-align:center;font-size:15px;padding:1px}
+.duo #scoreNav button{width:auto!important;font-size:12px;padding:2px 5px!important}
+.duo .palette .fragment-caption{order:5;border:none}
+body:not(.gamepad-mode) .bottom-tools{bottom:24px;padding-bottom:4px}
+body:not(.gamepad-mode){padding-bottom:calc(var(--dock-height) + 26px)}
+body.fold:not(.gamepad-mode){padding-bottom:26px}
+.messages{position:fixed;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;overflow:auto hidden;white-space:nowrap;scrollbar-width:none;z-index:12;background:#edf4f7;border-top:1px solid #cedde5}
+.messages :is(.status,.audio-status){flex:none;gap:12px;font-size:12px!important;padding:3px 9px!important;line-height:17px}
+.messages .status:is(.warn,.error){background:#ffe3b7;color:#872500;font-weight:bold}
+.gamepad-mode .messages,.gamepad-mode .duo{display:none}
+@media(max-width:980px){.duo .toolbar :is(button,select){min-height:44px;min-width:42px}.duo #scoreNav #visibleBars{width:53px}}
+}
+@media screen{.duo #scoreNav #barlineBtn{min-width:44px!important}.duo .palette #focusToggle{min-width:60px!important}}

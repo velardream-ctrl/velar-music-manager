@@ -131,7 +131,7 @@ function renderControls(){
  $('selection').replaceChildren();if(selectedNote){let info=document.createElement('div');info.className='selectedInfo';info.textContent=(selectedNote.p.length?selectedNote.p.map(M.noteName).join(' + '):selectedNote.placeholder?'Свободное место':'Пауза')+' · '+frac(selectedNote.d);$('selection').appendChild(info);let move=document.createElement('div');move.className='pitchmove';[['− ½','На полтона ниже',()=>movePitch(-1,true)],['＋ ½','На полтона выше',()=>movePitch(1,true)],['↓','На одну ступень ниже',()=>movePitch(-1,false)],['↑','На одну ступень выше',()=>movePitch(1,false)],['◀','Сдвинуть ноту на одну позицию влево',()=>moveNoteTime(-1)],['▶','Сдвинуть ноту на одну позицию вправо',()=>moveNoteTime(1)]].forEach(([l,title,fn])=>{let b=document.createElement('button');b.textContent=l;b.title=title;b.disabled=!selectedNote.p.length;b.onclick=fn;move.appendChild(b)});$('selection').appendChild(move)}else{let a=document.createElement('div');a.className='empty-selection';a.textContent='Выберите ноту на нотном стане, чтобы изменить высоту, длительность и текст.';$('selection').appendChild(a)}
  $('lyric').disabled=!selectedNote?.p.length;$('applyLyric').disabled=$('lyric').disabled;$('prevLyric').disabled=$('lyric').disabled;$('lyric').value=selectedNote?.lyric||'';
  setText('paperTitle',score.title||'Без названия');setText('paperAuthor',score.author||'');padUpdate();
- $('selectedTools').hidden=!selectedNote; if(selectedNote){setText('selectedLabel',(edit?'Правка: ':'Последняя: ')+(selectedNote.p.length?selectedNote.p.map(M.noteName).join(' + '):'Пауза')+' · '+frac(selectedNote.d));$('selectedDown').disabled=!selectedNote.p.length;$('selectedUp').disabled=!selectedNote.p.length}
+ $('selectedTools').hidden=false;if(!selectedNote){setText('selectedLabel','Нет выбора');$('selectedDown').disabled=$('selectedUp').disabled=true} if(selectedNote){setText('selectedLabel',(edit?'Правка: ':'Последняя: ')+(selectedNote.p.length?selectedNote.p.map(M.noteName).join(' + '):'Пауза')+' · '+frac(selectedNote.d));$('selectedLabel').title=$('selectedLabel').textContent;$('selectedDown').disabled=!selectedNote.p.length;$('selectedUp').disabled=!selectedNote.p.length}
  let totalBars=Math.max(1,...score.parts.map(p=>Math.ceil(M.length(p)/B)));$('fragmentStart').max=totalBars;$('fragmentEnd').max=totalBars;$('pasteAfter').max=totalBars;if(+$('fragmentStart').value>totalBars)$('fragmentStart').value=totalBars;if(+$('fragmentEnd').value>totalBars)$('fragmentEnd').value=totalBars;if(+$('pasteAfter').value>totalBars)$('pasteAfter').value=totalBars;$('pasteFragment').disabled=!fragment;renderScoreNav();if(controlSnap)restoreViewport(controlSnap);
 }
 function modal(title,body){if($('fragmentPanel').open)closeFragmentMenu();setText('modalTitle',title);let b=$('modalBody');b.replaceChildren();if(typeof body==='string'){let p=document.createElement('p');p.textContent=body;b.appendChild(p)}else b.appendChild(body);$('modal').hidden=false}
@@ -180,7 +180,7 @@ function getAudio(){if(!audioCtx||audioCtx.state==='closed'||audioCtx.state==='i
 function tone(m,start,dur,volume=.075,kind='note'){let ac=getAudio();let oscillator=ac.createOscillator(),gain=ac.createGain();oscillator.type=kind==='tick'?'sine':'triangle';oscillator.frequency.value=kind==='tick'?m:440*Math.pow(2,(m-69)/12);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.012);gain.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.24),start+Math.max(.02,dur*.65));gain.gain.exponentialRampToValueAtTime(.0001,start+Math.max(.035,dur));oscillator.connect(gain);gain.connect(ac.destination);oscillator.start(start);oscillator.stop(start+Math.max(.06,dur+.02));source.push(oscillator);oscillator.onended=()=>{let idx=source.indexOf(oscillator);if(idx>=0)source.splice(idx,1);oscillator.disconnect();gain.disconnect()};return oscillator}
 function resetMedia(){mediaGeneration++;startedGeneration=-1;mediaData=null;mediaMode=null;clearTimeout(mediaTimer);let m=$('audioOut');try{m.pause();m.removeAttribute('src');m.load()}catch(e){}if(mediaUrl){URL.revokeObjectURL(mediaUrl);mediaUrl=null}}
 function mediaFailure(err,g){if(g!==mediaGeneration)return;let detail=err?.name==='NotAllowedError'?'Браузер не разрешил звук. Нажмите «Проверка звука» непосредственно пальцем.':'Не удалось начать звук. Проверьте громкость и аудиовыход; затем нажмите «Проверка звука».';stop(false);audioStatus(detail);status(detail,'warn')}
-function playMedia(data,kind){resetMedia();let g=mediaGeneration,m=$('audioOut');try{let bytes=A.wav(data);mediaUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));mediaData=data;mediaMode=kind;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}m.src=mediaUrl;m.volume=1;m.muted=false; // play is invoked synchronously, inside the actual click/touch/keyboard gesture
+function playMedia(data,kind){resetMedia();let g=mediaGeneration,m=$('audioOut');try{data.tone=document.getElementById("voiceTone")?.value;let bytes=A.wav(data);mediaUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));mediaData=data;mediaMode=kind;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}m.src=mediaUrl;m.volume=1;m.muted=false; // play is invoked synchronously, inside the actual click/touch/keyboard gesture
  let pending=m.play();if(pending&&pending.then)pending.then(()=>{if(g===mediaGeneration){clearTimeout(mediaTimer);startedGeneration=g;audioStatus(kind==='test'?'Тестовая нота запущена браузером. Если не слышно, проверьте громкость и выбранный аудиовыход.':'Звук воспроизводится локально.',true)}}).catch(err=>mediaFailure(err,g));
  mediaTimer=setTimeout(()=>{if(g===mediaGeneration&&mediaData&&(m.paused||m.readyState<2||startedGeneration!==g))mediaFailure(new Error('Audio start timeout'),g)},3500);return true
  }catch(e){if(g===mediaGeneration){stop(false);audioStatus(e.message);status(e.message,'error')}return false}}
@@ -416,9 +416,9 @@ async function openMusicXML(file,request){
 }
 function fileRead(f){if(!f)return;const request=++xmlRequest;if(/\.(musicxml|xml|mxl)$/i.test(f.name)||/xml/i.test(f.type))return openMusicXML(f,request);if(f.size>8000000){status('Выберите файл до 8 МБ.','error');return}let go=()=>{const reader=new FileReader();reader.onerror=()=>status('Не удалось прочитать файл.','error');reader.onload=()=>{try{let out;if(/\.midi?$/i.test(f.name)){const grid=$('midiGrid').value==='1'?1:2;let r=M.importMidi(reader.result,grid);out=r.score;out.title=r.title?out.title:f.name.replace(/\.midi?$/i,'');checkpoint();useScore(out);status('MIDI импортирован: '+r.tracks+' партий.'+(r.warning?' Упрощено '+r.warning+' перекрывающихся событий. Проверьте нотацию.':' Ритм округлён до 1/'+(32/grid)+'.'),r.warning?'warn':'')}else{out=M.validate(JSON.parse(reader.result));checkpoint();useScore(out)}}catch(e){status(e.message,'error')}};if(/\.midi?$/i.test(f.name))reader.readAsArrayBuffer(f);else reader.readAsText(f)};if(score.parts.some(p=>p.events.length))confirmAction('Открыть файл','Открытие файла заменит текущий проект. Скачайте его заранее, если он ещё нужен.',go);else go()}
 function renderPiano(){const piano=$('piano');piano.replaceChildren();setText('octave','Октава '+oct);for(let i=0;i<14;i++){const m=M.naturalMidi(oct*7+i),b=button(['C','D','E','F','G','A','B'][i%7]+Math.floor((oct*7+i)/7),()=>{});b.dataset.m=m;b.setAttribute('aria-label','Нота '+M.noteName(M.fromMidi(m)));piano.appendChild(b);if([0,1,3,4,5].includes(i%7)){let k=button('♯',()=>{});k.className='black';k.dataset.m=m+1;k.style.left=((i+1)/14*100)+'%';k.setAttribute('aria-label','Нота '+M.noteName(M.fromMidi(m+1)));piano.appendChild(k)}}piano.querySelectorAll('[data-m]').forEach(b=>{let down=e=>{if(e.button!==undefined&&e.button>0)return;if(recording)e.preventDefault();if(e.pointerId!=null&&recording)try{b.setPointerCapture(e.pointerId)}catch(_){}b.classList.add('pressed');if(recording)pressPiano(+b.dataset.m)};let up=e=>{b.classList.remove('pressed');releasePiano(+b.dataset.m);};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('click',e=>{if(!recording)pressPiano(+b.dataset.m)});if(!window.PointerEvent){b.addEventListener('touchstart',down,{passive:false});b.addEventListener('touchend',up);b.addEventListener('mousedown',down);b.addEventListener('mouseup',up)}b.addEventListener('keydown',e=>{if(recording&&(e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();pressPiano(+b.dataset.m)}});b.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')releasePiano(+b.dataset.m)})})}
-function pressPiano(m){let p=M.fromMidiInKey(m,score.key);if(recording){if(recordHeld[m])return;let now=performance.now(),held={m,start:now-recordStart,sound:null};if(!muted){try{let ac=getAudio(),os=ac.createOscillator(),gn=ac.createGain();os.type='triangle';os.frequency.value=440*Math.pow(2,(m-69)/12);gn.gain.setValueAtTime(.0001,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.06,ac.currentTime+.015);os.connect(gn);gn.connect(ac.destination);os.start();held.sound={os,gn,ac}}catch(e){}}recordHeld[m]=held;return}enterPitch(p);revealPianoStaff()}
+function pressPiano(m){let p=M.fromMidiInKey(m,score.key);if(recording){if(recordHeld[m])return;let now=performance.now(),held={m,start:now-recordStart,sound:null};if(!muted){try{let ac=getAudio(),os=ac.createOscillator(),gn=ac.createGain();os.type=({flute:'sine',strings:'sawtooth'})[document.getElementById('voiceTone')?.value]||'triangle';os.frequency.value=440*Math.pow(2,(m-69)/12);gn.gain.setValueAtTime(.0001,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.06,ac.currentTime+.015);os.connect(gn);gn.connect(ac.destination);os.start();held.sound={os,gn,ac}}catch(e){}}recordHeld[m]=held;return}enterPitch(p);revealPianoStaff()}
 // Keep the score in sight after piano input, without disturbing an already visible active staff.
-function navVisibleBottom(){let n=$('scoreNav'),r=n.getBoundingClientRect(),top=parseFloat(getComputedStyle(n).top)||0;return r.top<=top+3&&r.bottom>0?r.bottom:0}
+function navVisibleBottom(){let n=document.body.classList.contains('gamepad-mode')?$('scoreNav'):document.querySelector('.duo')||$('scoreNav'),r=n.getBoundingClientRect(),top=parseFloat(getComputedStyle(n).top)||0;return r.top<=top+3&&r.bottom>0?r.bottom:0}
 function syncScoreNavTop(){let palette=document.querySelector('.palette'),head=document.querySelector('.gamepad-head'),node=document.body.classList.contains('gamepad-mode')?head:palette,r=node.getBoundingClientRect(),top=parseFloat(getComputedStyle(node).top)||0;document.documentElement.style.setProperty('--score-nav-top',Math.max(0,r.height+top)+'px')}
 function revealPianoStaff(explicitNavigation=false){
  // Called only by an explicit note-entry/navigation action. No open/load timer,
@@ -458,7 +458,7 @@ $('entryMode').onclick=()=>{setMode('entry')};$('selectMode').onclick=()=>{setMo
 $('dot').onclick=()=>{if(inEdit()){let d=selectedBase();if(!d||d===1)return;selectedDuration(d*(selectedDot()?1:1.5));return}if(dur===1)return;dotted=!dotted;renderControls()};$('rest').onclick=()=>{if(inEdit())editRest=!editRest;else rest=!rest;renderControls();status('Выберите знак длительности '+(paletteIsRest()?'паузы.':'ноты.'))};document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{let a=b.dataset.acc;if(inEdit()&&chosen()?.p.length){stop(false);checkpoint();let e=chosen();e.p=e.p.map(p=>M.pitch(p.s,a==='auto'?M.keyAlter(score.key,p.s):+a));remember();preview(e.p,e.d);render();status('Знак выбранной ноты изменён.')}else{acc=a;renderControls()}});
 document.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{let e=chosen(),art=b.dataset.art;if(e){checkpoint();e.art=e.art===art?'':art;changed()}else{pendingArt=pendingArt===art?'':art;renderControls()}});$('slur').onclick=()=>{if(!chosen()?.p.length){status('Выберите ноту, чтобы связать её лигой со следующей.','warn');return}checkpoint();chosen().slur=!chosen().slur;changed()};$('tie').onclick=()=>{if(!chosen()?.p.length)return;checkpoint();chosen().tie=!chosen().tie;changed('Связь действует для следующей ноты той же высоты.')};$('dynamic').onchange=e=>{if(!chosen())return;checkpoint();chosen().dynamic=e.target.value;changed()};
 $('play').onclick=play;$('stop').onclick=()=>stop();$('testSound').onclick=()=>{stop(false);preview([M.pitch(33)],8,true);status('Проверка звука: отдельная нота ля.');};$('mute').onclick=()=>{muted=!muted;if(muted&&!playing)resetMedia();audioStatus(muted?'Звук при вводе выключен. Воспроизведение партитуры остаётся доступным.':'Звук при вводе включён.');renderControls()};$('metronome').onclick=()=>{metronome=!metronome;renderControls()};$('chordBtn').onclick=()=>{chord=!chord;renderControls();status(chord?'Аккорд: следующая высота добавится к выбранной ноте.':'Обычный пошаговый ввод.')};$('recordBtn').onclick=toggleRecord;$('octDown').onclick=()=>{oct=M.clip(oct-1,1,7);renderPiano()};$('octUp').onclick=()=>{oct=M.clip(oct+1,1,7);renderPiano()};$('minusZoom').onclick=()=>stepZoom(-.2);$('plusZoom').onclick=()=>stepZoom(.2);
-$('selectedDown').onclick=()=>{if(chosen()){mode='select';syncChosen();movePitch(-1,false)}};$('selectedUp').onclick=()=>{if(chosen()){mode='select';syncChosen();movePitch(1,false)}};$('selectedRemove').onclick=removeNote;$('resumeEntry').onclick=()=>{mode='entry';part=sel?.part??part;cursor=score.parts[part].events.length;sel=null;activeMeasure=Math.floor(M.length(score.parts[part])/M.barLength(score));render();status('Ввод новых нот в конец партии.')}
+$('selectedDown').onclick=()=>{if(chosen()){mode='select';syncChosen();movePitch(-1,false)}};$('selectedUp').onclick=()=>{if(chosen()){mode='select';syncChosen();movePitch(1,false)}};$('resumeEntry').onclick=()=>{mode='entry';part=sel?.part??part;cursor=score.parts[part].events.length;sel=null;activeMeasure=Math.floor(M.length(score.parts[part])/M.barLength(score));render();status('Ввод новых нот в конец партии.')}
 $('focusToggle').onclick=()=>{let snap=captureViewport();focusChoice=!focusEnabled();renderScore(snap);status(focusChoice?'До двух тактов в строке. Вся партитура доступна прокруткой.':'До четырёх тактов в строке. Вся партитура доступна прокруткой.')};
 $('prevPair').onclick=()=>{let range=visiblePair(),target=focusEnabled()?Math.max(0,range.start-1):Math.max(0,activeMeasure-2);let prev=systemForBar(target);goMeasure(focusEnabled()&&prev?+prev.dataset.startBar:target,true)};
 $('nextPair').onclick=()=>{let total=M.scoreDisplayBars(score),range=visiblePair(total),target=focusEnabled()?Math.min(total-1,range.end+1):Math.min(total-1,activeMeasure+2);goMeasure(target,true)};
@@ -528,3 +528,52 @@ window.addEventListener('resize',queueLayoutResize,{passive:true});if(window.inn
   },{passive:false})
  }
 })()
+
+;(()=>{
+ const q=s=>document.querySelector(s), id=s=>document.getElementById(s)
+ const top=q('.toolbar'),row=q('.palette'),nav=id('scoreNav'),home=nav.parentNode
+ const stack=document.createElement('div')
+ stack.className='duo no-print'
+ top.before(stack);stack.append(top,row)
+ const group=id('selectedTools')
+ id('deleteNote').removeAttribute('hidden')
+ id('resumeEntry').before(id('deleteNote'))
+ top.querySelector('.edit-group').append(group)
+ const test=id('testSound')
+ test.textContent='🔈';test.setAttribute('aria-label','Проверка звука')
+ id('stop').textContent='■ Стоп'
+ const voice=document.createElement('select')
+ voice.id='voiceTone';voice.title='Тембр ввода и воспроизведения';voice.setAttribute('aria-label','Тембр')
+ const key='velar.score.ribbon.tone'
+ for(const [k,v] of Object.entries({piano:'Фортепиано',flute:'Флейта',strings:'Струнные'}))voice.add(new Option(v,k))
+ try{voice.value=localStorage.getItem(key)||'piano'}catch{}
+ if(!voice.value)voice.value='piano'
+ voice.onchange=()=>{try{localStorage.setItem(key,voice.value)}catch{}}
+ top.append(voice,q('.scorezoom'),id('wide'),id('keys'))
+ row.append(q('.fragment-caption'))
+ function place(){
+  if(document.body.classList.contains('gamepad-mode')){
+   if(nav.parentNode!==home)home.prepend(nav)
+  }else if(nav.parentNode!==row)row.insertBefore(nav,q('.fragment-caption'))
+ }
+ place();new MutationObserver(place).observe(document.body,{attributes:true,attributeFilter:['class']})
+ const foot=document.createElement('div'),status=id('status'),sound=id('audioStatus')
+ foot.className='messages no-print';foot.tabIndex=0
+ foot.setAttribute('aria-label','Сообщения редактора и звука')
+ document.body.append(foot);foot.append(status.parentNode,sound)
+ for(const el of [status,sound]){
+  el.setAttribute('aria-live','polite')
+  new MutationObserver(()=>{
+   el.title=el.textContent
+   const urgent=el===status?el.parentNode.matches('.error,.warn'):!el.classList.contains('ready')
+   if(urgent)foot.scrollLeft=el===status?0:el.offsetLeft
+  }).observe(el,{childList:true,subtree:true,characterData:true})
+ }
+})()
+document.getElementById('leavePad').addEventListener('click',()=>{
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  const y=document.getElementById('paper').getBoundingClientRect().top
+  const bottom=document.querySelector('.duo').getBoundingClientRect().bottom
+  if(y>=0&&y<bottom)window.scrollBy(0,y-bottom-5)
+ }))
+})
