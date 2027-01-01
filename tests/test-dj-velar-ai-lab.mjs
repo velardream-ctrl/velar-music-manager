@@ -22,11 +22,11 @@ assert.doesNotMatch(labSrc,/\.(?:setItem|getItem)\(|firebase\.firestore\(|localS
 assert.match(labSrc,/Bearer /);
 assert.match(labSrc,/v1\/owner-test/);
 assert.match(workerSrc,/VELAR_OWNER_TEST_TOKEN/);
-assert.match(workerSrc,/@cf\/meta\/llama-3\.1-8b-instruct-fp8/);
+assert.match(workerSrc,/@cf\/zai-org\/glm-4\.7-flash/);
 const context={Request,Response,URL,globalThis:null};
 context.globalThis=context;
 vm.runInNewContext(workerScript,context);
-const ai={run:async(model,args)=>{assert.equal(model,'@cf/meta/llama-3.1-8b-instruct-fp8');assert.ok(args.max_tokens<=260);return {response:'Попробуйте музыку для спокойного вечера.'};}};
+const ai={run:async(model,args)=>{assert.equal(model,'@cf/zai-org/glm-4.7-flash');assert.equal(args.max_completion_tokens,260);assert.equal(args.chat_template_kwargs.enable_thinking,false);assert.equal(args.store,false);return {choices:[{message:{content:'Попробуйте музыку для спокойного вечера.',reasoning_content:'DO NOT SEND'}}]};}};
 const env={AI:ai,VELAR_OWNER_TEST_TOKEN:'very-strong-owner-testing-token-0000000000001'};
 const origin='https://velardream.com';
 function request(path,{method='POST',auth='',message='Какая музыка для вечера?',originOverride=origin}={}){
@@ -42,7 +42,7 @@ assert.equal(response.status,403,'Other origins rejected');
 response=await handler(request('/v1/owner-test',{auth:'Bearer '+env.VELAR_OWNER_TEST_TOKEN}),env);
 assert.equal(response.status,200);
 let result=await response.json();assert.match(result.reply,/Попробуйте музыку/);
-assert.equal(result.kind,'model_text_only');
+assert.equal(result.kind,'model_text_only');assert.doesNotMatch(result.reply,/DO NOT SEND/);
 assert.equal(response.headers.get('Cache-Control'),'no-store');
 response=await handler(request('/v1/owner-test',{auth:'Bearer '+env.VELAR_OWNER_TEST_TOKEN,message:'x'.repeat(501)}),env);
 assert.equal(response.status,400);

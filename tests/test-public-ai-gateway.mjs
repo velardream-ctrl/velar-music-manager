@@ -21,7 +21,7 @@ new vm.Script(code);
 const context={Request,Response,URL,globalThis:null};context.globalThis=context;
 vm.runInNewContext(code,context);
 let calls=0,limits=0;
-const env={AI:{run:async()=>{calls++;return {response:'Я помогу подобрать музыку.'};}},
+const env={AI:{run:async(model,args)=>{calls++;assert.equal(model,'@cf/zai-org/glm-4.7-flash');assert.equal(args.max_completion_tokens,260);assert.equal(args.chat_template_kwargs.enable_thinking,false);assert.equal(args.store,false);return {choices:[{message:{content:'Я помогу подобрать музыку.',reasoning_content:'DO NOT SEND'}}]};}},
  PUBLIC_RATE_LIMITER:{limit:async()=>{limits++;return {success:true};}},
  PUBLIC_GLOBAL_RATE_LIMITER:{limit:async()=>({success:true})},
  PUBLIC_AI_ENABLED:'false',PUBLIC_AI_DAILY_LIMIT:'100',

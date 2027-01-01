@@ -5,7 +5,7 @@ export { VelarAiBudget };
    GitHub, localStorage, URLs, or Firestore. No public access endpoint.
    Cloudflare dashboard: bind Workers AI as "AI" and create secret
    VELAR_OWNER_TEST_TOKEN (long random value). Free plan only. */
-const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ORIGIN = "https://velardream.com";
 const ANSWER_LIMIT = 1300;
 
@@ -160,8 +160,8 @@ export default {
       try {
         const out=await env.AI.run(MODEL,{messages:[
           {role:"system",content:system},{role:"user",content:body.message.trim()}
-        ],max_tokens:260,temperature:0.35});
-        const reply=typeof out?.response==="string"?out.response.trim():"";
+        ],max_completion_tokens:260,temperature:0.35,chat_template_kwargs:{enable_thinking:false},store:false});
+        const reply=typeof out?.choices?.[0]?.message?.content==="string"?out.choices[0].message.content.trim():"";
         if(!reply){await complete(false);return json({error:"empty_model_response"},502);}
         await complete(true);
         return json({reply:reply.slice(0,ANSWER_LIMIT),kind:"model_text_only"},200);
@@ -206,9 +206,9 @@ export default {
     try{
       const out=await env.AI.run(MODEL,{
         messages:[{role:"system",content:system},{role:"user",content:body.message.trim()}],
-        max_tokens:260,temperature:0.35
+        max_completion_tokens:260,temperature:0.35,chat_template_kwargs:{enable_thinking:false},store:false
       });
-      const reply=typeof out?.response==="string"?out.response.trim():"";
+      const reply=typeof out?.choices?.[0]?.message?.content==="string"?out.choices[0].message.content.trim():"";
       if(!reply)return json({error:"empty_model_response"},502);
       return json({reply:reply.slice(0,ANSWER_LIMIT),model:MODEL,kind:"model_text_only"},200);
     }catch(e){

@@ -107,7 +107,7 @@
          throw new Error("Некорректные данные счётчика.");
        budgetInfo.textContent="Локальный VELAR сегодня — "+
          (typeof data.local==="number"?data.local+" ответов":"данные недоступны")+
-         " · Llama AI — "+(typeof data.limit==="number"?"осталось "+data.remaining+" из "+data.limit:"лимит не задан")+
+         " · Cloudflare AI — "+(typeof data.limit==="number"?"осталось "+data.remaining+" из "+data.limit:"лимит не задан")+
          " · "+data.day+" (UTC)";
        var topics=data.topics||{};
        var ranked=Object.keys(topicLabels).filter(function(key){return Number(topics[key])>0;})
