@@ -122,3 +122,43 @@ html,body,#paperViewport,#score{scroll-behavior:auto;overflow-anchor:none}
  body .no-print,body .status,body .audio-status,body #printFooter{display:none!important}
  #paper .system svg>text{stroke:none!important}
 }
+@media screen {
+body:not(.gamepad-mode) .topbar{position:static;padding:6px 10px;gap:6px}
+body:not(.gamepad-mode) :is(.toolbar,.topactions,.edit-group,.projectbar){display:flex;align-items:center;flex-wrap:nowrap;gap:4px;overflow-x:auto;min-width:0;max-width:100%;scrollbar-width:thin;padding:3px}
+body:not(.gamepad-mode) :is(.toolbar,.topactions,.projectbar)>*{flex:none;white-space:nowrap}
+body:not(.gamepad-mode) .toolbar .edit-group{max-width:none;overflow:visible}
+body:not(.gamepad-mode) .palette{display:flex;align-items:center;top:0;padding:3px;gap:3px;flex-wrap:nowrap;overflow:auto hidden;touch-action:pan-x pan-y pinch-zoom;scrollbar-width:thin;overscroll-behavior-x:contain;position:sticky;isolation:isolate}
+body .palette :is(.palrow,.symbols,.fragment-caption,.dynamic,.selected-tools:not([hidden])){display:flex!important;align-items:center;flex:none!important;width:auto!important;gap:2px!important;padding:0!important;margin:0!important;flex-wrap:nowrap!important;overflow:visible!important;white-space:nowrap}
+body .palette :is(small,.palcaption:not(.fragment-caption),.fragment-caption span,.divider){display:none!important}
+body .palette :is(#accidentals,#articulations,.dynamic,.selected-tools){border-left:1px solid #b7c9d2;padding-left:5px!important;margin-left:3px!important}
+body .palette button,body .palette select{flex:none!important;width:auto!important;min-width:36px!important;min-height:36px!important;height:36px!important;padding:1px 4px!important;border-radius:6px;margin:0}
+body .palette button svg{max-height:30px;max-width:25px}
+body .palette [data-acc=auto]{font-size:12px}
+body .palette .dynamic{font-size:0}
+body .palette .dynamic select{font:italic bold 16px Georgia}
+body .palette .fragment-caption{order:2}
+body .palette #wide,body .palette #keys{font-size:12px;padding:0 8px!important}
+body:not(.gamepad-mode) #scoreNav{padding:2px 4px;justify-content:flex-start;background:#edf4f6}
+body:not(.gamepad-mode) #scoreNav :is(button,input){height:36px;min-height:36px}
+body.wide .layout{display:block}
+body.wide :is(.sidebar,.inspector){display:none}
+body.fold .bottom-tools{visibility:hidden;transform:translate(-50%,100%);height:0;overflow:hidden;padding:0;border:none}
+body.fold{padding-bottom:0}
+@media(max-width:980px){
+body .palette button,body .palette select{min-width:42px!important;height:44px!important}
+body:not(.gamepad-mode) #scoreNav :is(button,input){height:44px;min-height:44px}
+}
+@media(max-width:650px){
+body:not(.gamepad-mode) .sidebar{order:1}
+body:not(.gamepad-mode) .inspector{order:2}
+}
+}
+@media screen{
+body:not(.gamepad-mode) .projectbar :is(.settings,.project-fields){display:flex;flex-wrap:nowrap;align-items:center;gap:5px;width:auto}
+body:not(.gamepad-mode) .projectbar label{width:auto;min-width:0;flex:none}
+body:not(.gamepad-mode) .scorezoom{padding:1px 4px;border:0}
+body:not(.gamepad-mode) .scorezoom span:first-child{display:none}
+body:not(.gamepad-mode) :is(.status,.audio-status){padding:2px 6px;min-height:0;font-size:11px}
+body:not(.gamepad-mode) .palette .fragment-caption{border-right:1px solid #ccd7de;padding-right:4px!important}
+body.fold .bottom-tools{top:100vh;bottom:auto;transform:translateX(-50%)}
+}

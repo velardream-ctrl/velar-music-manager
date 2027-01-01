@@ -497,3 +497,34 @@ $('padUp').onclick=()=>{if(inEdit()){movePitch(1,false);return}padPitch=M.clip(p
 $('padMinus').onclick=()=>$('minusZoom').click();$('padPlus').onclick=()=>$('plusZoom').click();$('padPrev').onclick=()=>nav(-1);$('padNext').onclick=()=>nav(1);
 window.addEventListener('resize',queueLayoutResize,{passive:true});if(window.innerWidth<=650)zoom=1;autoPad();renderPiano();syncDockHeight();syncScoreNavTop();render();
 })();
+
+;(()=>{
+ const row=document.querySelector('.palette')
+ document.querySelector('.toolbar').append(document.querySelector('.scorezoom'))
+ row.querySelectorAll('button[title]').forEach(b=>{if(!b.hasAttribute('aria-label'))b.setAttribute('aria-label',b.title)})
+ const dyn=document.getElementById('dynamic')
+ dyn.setAttribute('aria-label','Динамика')
+ dyn.title='Динамика'
+ for(const [id,cls,name,label] of [['keys','fold','Пиано','Скрыть или показать пианино'],['wide','wide','Лист','Скрыть или показать боковые панели']]){
+  const b=document.createElement('button'),key='velar.score.ribbon.'+id
+  b.id=id;b.textContent=name;b.title=label;b.setAttribute('aria-label',label)
+  row.querySelector('.fragment-caption').append(b)
+  function apply(on){
+   document.body.classList.toggle(cls,on)
+   b.setAttribute('aria-pressed',String(cls==='fold'?!on:on))
+   window.dispatchEvent(new Event('resize'))
+  }
+  let initial=cls==='fold'&&innerWidth>980
+  try{const stored=localStorage.getItem(key);if(stored!==null)initial=stored==='1'}catch{}
+  apply(initial)
+  b.onclick=()=>{const on=!document.body.classList.contains(cls);apply(on);try{localStorage.setItem(key,on?'1':'0')}catch{}}
+ }
+ for(const strip of document.querySelectorAll('.palette,.topactions,.toolbar,.projectbar')){
+  strip.addEventListener('wheel',e=>{
+   if(e.ctrlKey||e.shiftKey||e.deltaX||e.target.closest('select,input'))return
+   const x=strip.scrollLeft
+   strip.scrollLeft+=e.deltaY*(e.deltaMode?24:1)
+   if(strip.scrollLeft!==x)e.preventDefault()
+  },{passive:false})
+ }
+})()
