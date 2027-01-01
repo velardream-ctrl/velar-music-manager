@@ -38,3 +38,4 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           curl --fail --retry 5 --retry-connrefused --silent http://127.0.0.1:8705/ > /dev/null
           node tests/featured-crystal-browser.cjs
+          node tests/pakkasukko-calendar-browser.cjs

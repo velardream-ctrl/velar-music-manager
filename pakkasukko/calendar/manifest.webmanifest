@@ -1,0 +1,16 @@
+{
+  "id": "/pakkasukko/calendar/",
+  "name": "Новогодний фотокалендарь",
+  "short_name": "Фотокалендарь",
+  "description": "Создайте свой новогодний фотокалендарь на любой выбранный год.",
+  "lang": "ru",
+  "start_url": "/pakkasukko/calendar/",
+  "scope": "/pakkasukko/calendar/",
+  "display": "standalone",
+  "background_color": "#9d172f",
+  "theme_color": "#9d172f",
+  "icons": [
+    {"src":"/pakkasukko/calendar/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/pakkasukko/calendar/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

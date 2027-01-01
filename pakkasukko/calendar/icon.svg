@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Новогодний фотокалендарь">
+  <rect width="512" height="512" fill="#9d172f"/>
+  <rect x="76" y="106" width="360" height="322" rx="40" fill="#681026" opacity=".8"/>
+  <rect x="76" y="90" width="360" height="320" rx="40" fill="#fff3d4" stroke="#f9c96b" stroke-width="8"/>
+  <path d="M116 94h280a36 36 0 0 1 36 36v58H80v-58a36 36 0 0 1 36-36z" fill="#b92336"/>
+  <g stroke="#ffe0a0" stroke-width="20" stroke-linecap="round"><path d="M161 72v47"/><path d="M351 72v47"/></g>
+  <g fill="#e1ae55"><circle cx="256" cy="142" r="13"/><path d="M256 113l6 19 20 1-16 12 5 19-16-11-17 11 6-19-16-12 20-1z"/></g>
+  <g fill="#9d172f" opacity=".92"><rect x="203" y="220" width="28" height="27" rx="6"/><rect x="242" y="220" width="28" height="27" rx="6"/><rect x="281" y="220" width="28" height="27" rx="6"/><rect x="125" y="260" width="28" height="27" rx="6"/><rect x="164" y="260" width="28" height="27" rx="6"/><rect x="203" y="260" width="28" height="27" rx="6"/><rect x="242" y="260" width="28" height="27" rx="6"/><rect x="281" y="260" width="28" height="27" rx="6"/><rect x="125" y="300" width="28" height="27" rx="6"/><rect x="164" y="300" width="28" height="27" rx="6"/><rect x="203" y="300" width="28" height="27" rx="6"/><rect x="242" y="300" width="28" height="27" rx="6"/><rect x="281" y="300" width="28" height="27" rx="6"/><rect x="125" y="340" width="28" height="27" rx="6"/><rect x="164" y="340" width="28" height="27" rx="6"/><rect x="203" y="340" width="28" height="27" rx="6"/><rect x="242" y="340" width="28" height="27" rx="6"/><rect x="281" y="340" width="28" height="27" rx="6"/></g>
+  <g fill="#c48b37"><rect x="320" y="220" width="28" height="27" rx="6"/><rect x="359" y="220" width="28" height="27" rx="6"/><rect x="320" y="260" width="28" height="27" rx="6"/><rect x="359" y="260" width="28" height="27" rx="6"/><rect x="320" y="300" width="28" height="27" rx="6"/><rect x="359" y="300" width="28" height="27" rx="6"/></g>
+</svg>
