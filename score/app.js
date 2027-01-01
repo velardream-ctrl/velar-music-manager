@@ -91,7 +91,7 @@ function backupPanel(box){
  box.prepend(panel)
 }
 
-function checkpoint(){history.push(JSON.stringify(score));if(history.length>60)history.shift();future=[]}
+function checkpoint(){gapCursor=null;history.push(JSON.stringify(score));if(history.length>60)history.shift();future=[]}
 function changed(text){boundaryAcknowledged=false;stop(false);remember();if(render()!==false&&text)status(text)}
 function validCursor(){clampActive();part=M.clip(part,0,score.parts.length-1);cursor=M.clip(cursor,0,score.parts[part].events.length);if(sel&&(sel.part>=score.parts.length||sel.index>=score.parts[sel.part].events.length))sel=null}
 function chosen(){return sel&&score.parts[sel.part]?.events[sel.index]||null}
@@ -107,7 +107,7 @@ function setMode(m){stop(false);mode=m;if(mode==='select')syncChosen();else if(s
 function inEdit(){return mode==='select'&&!!chosen()}
 function paletteIsRest(){return inEdit()?editRest:rest}
 function useScore(s){disableCopy();boundaryAcknowledged=false;score=M.validate(s);part=0;cursor=0;sel=null;mode='entry';fragment=null;activeMeasure=0;focusStart=null;changed('Проект открыт.')}
-function select(p,i,bar=null){boundaryAcknowledged=false;part=p;cursor=M.clip(i+1,0,score.parts[p].events.length);sel=i>=0&&i<score.parts[p].events.length?{part:p,index:i}:null;activeMeasure=bar!==null?bar:Math.floor(timeAt(score.parts[p],i)/M.barLength(score));if(mode==='select')syncChosen();}
+function select(p,i,bar=null){gapCursor=null;boundaryAcknowledged=false;part=p;cursor=M.clip(i+1,0,score.parts[p].events.length);sel=i>=0&&i<score.parts[p].events.length?{part:p,index:i}:null;activeMeasure=bar!==null?bar:Math.floor(timeAt(score.parts[p],i)/M.barLength(score));if(mode==='select')syncChosen();}
 function noteCount(){return score.parts.reduce((n,p)=>n+p.events.filter(e=>e.p.length).length,0)}
 let padPitch=28,padDismissed=false;function padUpdate(){let p=M.pitch(padPitch,acc==='auto'?M.keyAlter(score.key,padPitch):+acc);setText('padPitch',inEdit()&&chosen()?.p.length?M.noteName(chosen().p[0]):M.noteName(p));setText('padDuration',frac(inEdit()?chosen().d:currentDuration()));document.querySelectorAll('[data-pad-dur]').forEach(b=>b.classList.toggle('active',+b.dataset.padDur===(inEdit()?selectedBase():dur)));}
 function renderControls(){
@@ -119,7 +119,7 @@ function renderControls(){
  $('entryMode').setAttribute('aria-pressed',mode==='entry');$('selectMode').setAttribute('aria-pressed',mode==='select');$('entryMode').classList.toggle('active',mode==='entry');$('selectMode').classList.toggle('active',mode==='select');
  $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;$('deleteNote').disabled=!chosen();$('prev').disabled=cursor<=0;$('next').disabled=cursor>=score.parts[part].events.length;
  syncZoomControls();
- var t=timeAt(score.parts[part],cursor),B=M.barLength(score),beat=32/score.den;
+ var t=entryTime(score.parts[part]),B=M.barLength(score),beat=32/score.den;
  setText('position','Такт '+(activeMeasure+1)+(Math.floor(t/B)===activeMeasure?' • доля '+String(Math.round(((t%B)/beat+1)*100)/100):''));
  setText('countLabel',noteCount()+' нот · '+Math.max(1,...score.parts.map(p=>Math.ceil(M.length(p)/B)))+' т.');
  let selectedNote=chosen();
@@ -193,7 +193,58 @@ media.addEventListener('timeupdate',()=>{if(mediaMode!=='score'||!mediaData||!pl
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop(false);if(!document.hidden){audioStatus('Звук готов к следующему нажатию. При необходимости нажмите «Проверка звука».');lastHighlight=-1}});
 function highlightPlaying(pi,i){document.querySelectorAll('.playing-bg').forEach(x=>x.remove());let mark=rendered.flatMap(s=>s.marks).find(m=>m.part===pi&&m.index===i&&!m.fill);if(!mark)return;let r=svgEl('rect',{x:mark.x-11,y:mark.top-8,width:24,height:mark.bottom-mark.top+16,rx:4,fill:'#b9e8d8',opacity:.6,class:'playing-bg print-hide'});mark.svg.insertBefore(r,mark.svg.firstChild)}
 function selectedDuration(newD,makeRest=editRest){let e=chosen();if(!e)return;let p=score.parts[sel.part],i=sel.index,t=timeAt(p,i),B=M.barLength(score),after=p.events[i+1],diff=newD-e.d;if(newD>B-t%B){status('В такте недостаточно места для этой длительности.','error');return}if(diff>0&&i+1<p.events.length&&(!after.placeholder||after.d<diff)){status('Недостаточно свободного места справа в такте.','warn');return}stop(false);checkpoint();e.d=newD;if(makeRest){e.p=[];e.lyric='';e.art='';e.slur=false;e.tie=false}else if(!e.p.length)e.p=[M.pitch(M.bottom(p.clef)+4,M.keyAlter(score.key,M.bottom(p.clef)+4))];e.placeholder=false;if(diff>0&&after?.placeholder){after.d-=diff;if(!after.d)p.events.splice(i+1,1)}else if(diff<0&&i+1<p.events.length){if(after?.placeholder)after.d+=-diff;else p.events.splice(i+1,0,M.event([],-diff,{placeholder:true}))}remember();preview(e.p,e.d);render();status('Длительность изменена: '+frac(e.d)+'.')}
-function setDur(d){if(playing)stop(false);if(inEdit()){selectedDuration(d*(selectedDot()&&d>1?1.5:1));return}dur=d;if(d===1)dotted=false;renderControls()}
+// A segment inside a split grey rest is a cursor position, not a score edit.
+var gapCursor
+function entryTime(p){
+ const g=gapCursor,B=M.barLength(score)
+ if(!sel&&g&&g.p===p&&g.i===cursor&&g.bar===activeMeasure&&g.event===p.events[cursor])return g.t
+ const t=timeAt(p,cursor)
+ return !sel&&(cursor===p.events.length||p.events[cursor]?.placeholder)?Math.max(t,activeMeasure*B):t
+}
+function writeRest(t){
+ if(recording)return
+ stop(false)
+ const p=score.parts[part],events=p.events,B=M.barLength(score),d=currentDuration(),end=t+d
+ const reject=msg=>{renderControls();status(msg,'warn')}
+ if(d>B-t%B)return reject('Пауза не помещается в такт. Осталось '+frac(B-t%B)+'.')
+ let i=0,start=0
+ while(i<events.length&&start+events[i].d<=t)start+=events[i++].d
+ let j=i,until=start
+ while(j<events.length&&until<end){
+  if(!events[j].placeholder)return reject('Для паузы не хватает места. Следующая нота или пауза сохранена.')
+  until+=events[j++].d
+ }
+ const add=[]
+ for(let pos=start;pos<t;){
+  const size=Math.min(t-pos,B-pos%B)
+  add.push(M.event([],size,{placeholder:true}));pos+=size
+ }
+ const index=i+add.length
+ add.push(M.event([],d))
+ if(until>end)add.push(M.event([],until-end,{placeholder:true}))
+ if(events.length+add.length-(j-i)>1500||end>256*B)return reject('Достигнут предел 1500 событий или 256 тактов.')
+ checkpoint()
+ history[history.length-1]={json:history[history.length-1],part,i,t,bar:Math.floor(t/B),next:index+1,undo:true}
+ events.splice(i,j-i,...add)
+ gapCursor=null;boundaryAcknowledged=false;mode='entry';sel={part,index};cursor=index+1
+ activeMeasure=Math.floor(t/B);remember();render()
+ status('Пауза '+frac(d)+' · такт '+(activeMeasure+1)+'.')
+}
+function restoreStep(from,to){
+ const saved=from.pop()
+ gapCursor=null;sel=null
+ if(typeof saved==='string'){
+  to.push(JSON.stringify(score));score=JSON.parse(saved)
+ }else{
+  to.push({...saved,json:JSON.stringify(score),undo:!saved.undo})
+  score=JSON.parse(saved.json);part=saved.part;mode='entry';rest=true
+  activeMeasure=saved.bar;cursor=saved.undo?saved.i:saved.next
+  const p=score.parts[part]
+  if(saved.undo)gapCursor={p,i:cursor,event:p.events[cursor],bar:saved.bar,t:saved.t}
+ }
+ validCursor()
+}
+function setDur(d,direct=false){if(playing)stop(false);if(direct&&chosen()?.placeholder){cursor=sel.index;sel=null;mode='entry';rest=true}if(inEdit()){selectedDuration(d*(selectedDot()&&d>1?1.5:1));return}dur=d;if(d===1)dotted=false;if(direct&&rest)return writeRest(entryTime(score.parts[part]));renderControls()}
 function noteOpts(){return {art:pendingArt}}
 function ensureBar(p,desired){let t=M.length(p),B=M.barLength(score),target=desired*B;while(t<target){let n=Math.min(B-(t%B),target-t);p.events.push(M.event([],n,{placeholder:true}));t+=n}}
 function insert(pitches,targetBar=null){stop(false);let p=score.parts[part],i=M.clip(cursor,0,p.events.length),d=currentDuration(),B=M.barLength(score);let needsGap=targetBar!=null&&i===p.events.length&&M.length(p)<targetBar*B;
@@ -208,9 +259,9 @@ function insert(pitches,targetBar=null){stop(false);let p=score.parts[part],i=M.
 function enterPitch(p,targetBar=null){if(recording)return;if(chord&&chosen()?.p.length&&sel.part===part){let e=chosen();if(e.p.length>=8||e.p.some(x=>M.midi(x)===M.midi(p)))return;stop(false);checkpoint();e.p.push(p);e.p.sort((a,b)=>a.s-b.s||a.a-b.a);remember();preview([p],e.d);render();status('Нота добавлена в аккорд.');return}if(inEdit()&&targetBar==null){let e=chosen();if(e.placeholder){mode='entry';cursor=sel.index;insert([p]);return}stop(false);checkpoint();e.p=[p];editRest=false;remember();preview([p],e.d);render();status('Выбранная нота изменена.');return}insert(rest?[]:[p],targetBar)}
 function movePitch(delta,semitone){let e=chosen();if(!e?.p.length)return;stop(false);checkpoint();e.p=e.p.map(n=>semitone?M.fromMidiInKey(M.clip(M.midi(n)+delta,12,116),score.key,n):M.pitch(M.clip(n.s+delta,0,62),M.keyAlter(score.key,n.s+delta)));remember();preview(e.p,e.d);render();status('Высота изменена: '+e.p.map(M.noteName).join(' + ')+'.')}
 function moveNoteTime(delta){let e=chosen();if(!e)return;let p=score.parts[sel.part],i=sel.index,j=i+delta,B=M.barLength(score);if(j<0||j>=p.events.length){status('Нет соседней позиции.','warn');return}let a=Math.min(i,j),b=Math.max(i,j),start=timeAt(p,a),end=timeAt(p,b)+p.events[b].d;if(Math.floor(start/B)!==Math.floor((end-1)/B)){status('Перемещение через границу такта требует свободного места.','warn');return}checkpoint();[p.events[i],p.events[j]]=[p.events[j],p.events[i]];sel.index=j;cursor=j+1;changed('Позиция ноты изменена.')}
-function cursorForBar(p,bi){let B=M.barLength(score),lo=bi*B,hi=lo+B,t=0,first=-1;for(let i=0;i<p.events.length;i++){let e=p.events[i],end=t+e.d;if(end>lo&&t<hi){if(first<0)first=i;if(e.placeholder)return i}if(t>=hi)break;t=end}return first<0?p.events.length:first}
+function cursorForBar(p,bi){let B=M.barLength(score),lo=bi*B,hi=lo+B,t=0,first=-1;for(let i=0;i<p.events.length;i++){let e=p.events[i],end=t+e.d;if(end>lo&&t<hi){if(first<0)first=i;if(e.placeholder)return i}if(t>=hi)break;t=end}return t>=lo&&t<hi?p.events.length:first<0?p.events.length:first}
 function scrollToActive(){let el=systemForBar(activeMeasure);if(!el||printLayout)return;let vp=$('paperViewport'),nested=verticalPaperScroll(vp);let offset=nested?vp.getBoundingClientRect().top+9:Math.min(window.innerHeight*.55,Math.max(100,(document.querySelector('.palette')?.getBoundingClientRect().height||0)+40));offset=Math.max(offset,navVisibleBottom()+6);let delta=el.getBoundingClientRect().top-offset;restoreSerial++;if(nested)vp.scrollTop+=delta;else window.scrollTo(window.scrollX||0,Math.max(0,(window.scrollY||0)+delta))}
-function goMeasure(bi,explicit=false,start=null){boundaryAcknowledged=!!explicit;stop(false);let total=M.scoreDisplayBars(score);activeMeasure=M.clip(Math.round(bi)||0,0,total-1);if(start!=null)focusStart=M.clip(start,0,total-2);part=M.clip(part,0,score.parts.length-1);cursor=cursorForBar(score.parts[part],activeMeasure);sel=null;mode='entry';let ok=render(!explicit);if(explicit&&ok!==false){if(!focusEnabled())scrollToActive();else revealPianoStaff(true)}status('Такт '+(activeMeasure+1)+'. Выберите свободное место или существующую ноту.')}
+function goMeasure(bi,explicit=false,start=null){gapCursor=null;boundaryAcknowledged=!!explicit;stop(false);let total=M.scoreDisplayBars(score);activeMeasure=M.clip(Math.round(bi)||0,0,total-1);if(start!=null)focusStart=M.clip(start,0,total-2);part=M.clip(part,0,score.parts.length-1);cursor=cursorForBar(score.parts[part],activeMeasure);sel=null;mode='entry';let ok=render(!explicit);if(explicit&&ok!==false){if(!focusEnabled())scrollToActive();else revealPianoStaff(true)}status('Такт '+(activeMeasure+1)+'. Выберите свободное место или существующую ноту.')}
 function visiblePair(total=M.scoreDisplayBars(score)){let system=systemForBar(activeMeasure);if(system&&+system.dataset.endBar-+system.dataset.startBar<=1)return {start:+system.dataset.startBar,end:+system.dataset.endBar};let start=Math.floor(activeMeasure/2)*2;return {start,end:Math.min(total-1,start+1)}}
 function renderScoreNav(){
  let total=M.scoreDisplayBars(score);clampActive();let mark=M.barline(score,activeMeasure+1);$('barlineBtn').title='Тактовая черта после такта '+(activeMeasure+1)+': '+BAR_LABELS[mark];$('barlineBtn').dataset.type=mark;
@@ -245,7 +296,7 @@ function prepareMeasure(bi,isFirst,all,B,spacing,focused,small,total){
           let n=new V.StaveNote({clef:p.clef,keys,duration:di[0]+(di[1]?'d':'')+(e.p.length?'':'r'),auto_stem:true});
           if(di[1]){if(V.Dot?.buildAndAttach)V.Dot.buildAndAttach([n],{all:true});else n.addDotToAll?.()}
           if(e.p.length){pitches.forEach((nt,ni)=>{let previous=p.events[seg.index-1],tied=seg.continuation||!!(previous?.tie&&JSON.stringify(previous.p)===JSON.stringify(e.p));let sign=M.accidentalFor(score.key,accidentalMap,nt,tied);if(sign!==null)n.addModifier(new V.Accidental(sign),ni)});if(e.art&&seg.first){let code={staccato:'a.',accent:'a>',tenuto:'a-',fermata:'a@a'}[e.art];let art=new V.Articulation(code);art.setPosition(V.Modifier.Position.ABOVE);n.addModifier(art,0)}}
-          const isSel=sel&&sel.part===pi&&sel.index===seg.index&&!seg.fill;if(!seg.fill&&!e.placeholder&&isSel&&!printLayout)n.setStyle({fillStyle:'#128a7b',strokeStyle:'#128a7b'});if((e.placeholder||seg.fill)&&!printLayout)n.setStyle({fillStyle:'#b0bdc7',strokeStyle:'#b0bdc7'});
+          const isSel=sel&&sel.part===pi&&sel.index===seg.index&&!seg.fill;if(!seg.fill&&!e.placeholder&&isSel&&!printLayout&&(e.p.length||mode==='select'))n.setStyle({fillStyle:'#128a7b',strokeStyle:'#128a7b'});if((e.placeholder||seg.fill)&&!printLayout)n.setStyle({fillStyle:'#b0bdc7',strokeStyle:'#b0bdc7'});
           n.setStave(stave);vnotes.push(n);refs.push({n,seg,pi,stave,isSel});
         }
         let vo=new V.Voice({num_beats:score.num,beat_value:score.den});vo.setStrict(false);vo.addTickables(vnotes);voices.push(vo);noteLists.push(refs);
@@ -332,7 +383,7 @@ function renderScore(viewportSnap=null,keepViewport=true){
       x+=measureWidth;
     }
     // A caret indicates the next entry position without printing.
-    if(!printLayout){let p=score.parts[part],t=timeAt(p,cursor),bi=Math.floor(t/B);if(bi>=first&&bi<first+num){let target=sysInfo.marks.find(m=>m.part===part&&m.bar===bi&&m.index===cursor);let z=sysInfo.zones.find(z=>z.part===part&&z.bar===bi);if(z){let cx=target?.x??z.right-7;svg.appendChild(svgEl('line',{x1:cx,y1:z.staffTop-10,x2:cx,y2:z.staffBottom+9,stroke:'#168a7b','stroke-width':1.6,class:'print-hide'}))}}}
+    if(!printLayout){let p=score.parts[part],t=entryTime(p),bi=Math.floor(t/B);if(bi>=first&&bi<first+num){let target=sysInfo.marks.find(m=>m.part===part&&m.bar===bi&&m.index===cursor&&m.seg.from===t);let z=sysInfo.zones.find(z=>z.part===part&&z.bar===bi);if(z){let cx=target?.x??z.right-7;svg.appendChild(svgEl('line',{x1:cx,y1:z.staffTop-10,x2:cx,y2:z.staffBottom+9,stroke:'#168a7b','stroke-width':1.6,class:'print-hide'}))}}}
     // Hit areas are only overlays; no printed artefacts.
     if(!printLayout)for(let z of sysInfo.zones){if(z.bar===activeMeasure&&z.part===part){svg.insertBefore(svgEl('rect',{x:z.x-4,y:z.top+11,width:z.right-z.x+8,height:z.bottom-z.top-23,rx:5,fill:'#edf7f4',opacity:.8,class:'active-measure print-hide','pointer-events':'none'}),svg.firstChild)}if($('fragmentPanel').open&&z.bar+1>=+$('fragmentStart').value&&z.bar+1<=+$('fragmentEnd').value&&($('fragmentScope').value==='all'||z.part===part)){svg.insertBefore(svgEl('rect',{x:z.x-4,y:z.top+15,width:z.right-z.x+8,height:z.bottom-z.top-30,rx:5,fill:'#c8ece3',opacity:.8,class:'print-hide','pointer-events':'none'}),svg.firstChild)}let rect=svgEl('rect',{x:z.x,y:z.top,width:Math.max(12,z.right-z.x),height:z.bottom-z.top,fill:'transparent',stroke:'none',class:'hit','data-part':z.part,'data-bar':z.bar});svg.appendChild(rect)}
     svg.addEventListener('pointerdown',e=>onDown(e,sysInfo));svg.addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&downPoint){let q=point(e,sysInfo.svg);if(Math.abs(q.y-downPoint.y)>8&&Math.abs(q.x-downPoint.x)<20&&mode==='select'){draggedUntil=performance.now()+350;onUp(e,sysInfo,true)}}});svg.addEventListener('click',e=>{if(performance.now()<draggedUntil||skipTouchClick(e))return;onUp(e,sysInfo,false)});
@@ -351,7 +402,15 @@ function point(e,svg){let pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
 function onDown(e,s){if(recording)return;let target=e.target.closest?.('[data-part][data-bar]');if(!target)return;let pt=point(e,s.svg);downPoint={x:pt.x,y:pt.y,part:+target.dataset.part,bar:+target.dataset.bar};pendingViewport=captureViewport(+target.dataset.bar);}
 function onUp(e,s,drag=false){if(recording)return;let target=e.target.closest?.('[data-part][data-bar]');if(!target)return;let xy=point(e,s.svg),pi=+target.dataset.part,bi=+target.dataset.bar,z=s.zones.find(z=>z.part===pi&&z.bar===bi);if(!z)return;stop(false);lastHighlight=-1;let p=score.parts[pi],marks=s.marks.filter(m=>m.part===pi&&m.bar===bi);let near=marks.reduce((a,b)=>!a||Math.abs(b.x-xy.x)<Math.abs(a.x-xy.x)?b:a,null);
  const existing=near&&!near.fill&&!near.placeholder&&Math.abs(near.x-xy.x)<18;
- if(existing&&!(chord&&mode==='entry'&&sel?.part===pi&&sel?.index===near.index)){mode='select';select(pi,near.index,bi);$('pasteAfter').value=bi+1;if(drag&&downPoint&&downPoint.part===pi&&downPoint.bar===bi&&chosen()?.p.length){let delta=Math.round((downPoint.y-xy.y)/((z.staffBottom-z.staffTop)/8));if(delta){downPoint=null;movePitch(delta,false);return}}downPoint=null;preview(chosen()?.p||[],chosen()?.d||dur);render();status('Выбрано: '+(chosen()?.p.map(M.noteName).join(' + ')||'пауза')+'. Используйте стрелки или длительность для правки.');return}
+ if(!drag&&near&&(near.fill||near.placeholder)&&(mode==='select'||rest)){
+  const selecting=mode==='select'
+  part=pi;activeMeasure=bi;cursor=near.index;sel=null;mode='entry';downPoint=null
+  gapCursor={p,i:cursor,event:p.events[cursor],bar:bi,t:near.seg.from}
+  if(!selecting)return writeRest(near.seg.from)
+  rest=true;render();status('Свободное место. Выберите длительность паузы или отключите паузы для ввода нот.');return
+ }
+ if(rest&&mode==='entry'&&!existing){status('Нажмите серую паузу или выберите свободную позицию.','warn');return}
+ if(existing&&(rest||!(chord&&mode==='entry'&&sel?.part===pi&&sel?.index===near.index))){mode='select';select(pi,near.index,bi);$('pasteAfter').value=bi+1;if(drag&&downPoint&&downPoint.part===pi&&downPoint.bar===bi&&chosen()?.p.length){let delta=Math.round((downPoint.y-xy.y)/((z.staffBottom-z.staffTop)/8));if(delta){downPoint=null;movePitch(delta,false);return}}downPoint=null;preview(chosen()?.p||[],chosen()?.d||dur);render();status('Выбрано: '+(chosen()?.p.map(M.noteName).join(' + ')||'пауза')+'. Используйте стрелки или длительность для правки.');return}
  if(mode==='select'){if(near?.placeholder||near?.fill){mode='entry';sel=null}else{status('Нажмите существующую ноту или «Новая нота».');return}}
  part=pi;activeMeasure=bi;let sIndex=M.bottom(p.clef)+Math.round((z.staffBottom-xy.y)/((z.staffBottom-z.staffTop)/8));sIndex=M.clip(sIndex,0,62);let a=acc==='auto'?M.keyAlter(score.key,sIndex):Number(acc);
  if(!(chord&&sel?.part===pi&&chosen()?.p.length)){let gaps=marks.filter(m=>m.placeholder&&!m.fill);if(near?.placeholder&&!near.fill){cursor=near.index;sel=null}else if(gaps.length&&xy.x>=gaps[0].x-10){cursor=gaps[0].index;sel=null}else if(near?.fill||xy.x>(marks.filter(m=>!m.fill).slice(-1)[0]?.x??0)){cursor=p.events.length;sel=null}else{status('Здесь нет свободного места. Выберите пустой участок такта.','warn');return}}
@@ -446,14 +505,14 @@ M.KEYS.forEach((k,i)=>{let ru={Cb:'До♭',Gb:'Соль♭',Db:'Ре♭',Ab:'Л
 let durationDefs=[[32,'целая'],[16,'половинная'],[8,'четвертная'],[4,'восьмая'],[2,'шестнадцатая'],[1,'тридцать вторая']];
 function musicIcon(d,isRest){let wrapper=document.createElement('span');wrapper.className='music-icon';wrapper.setAttribute('aria-hidden','true');try{let rr=new V.Renderer(wrapper,V.Renderer.Backends.SVG);rr.resize(34,40);let ctx=rr.getContext();ctx.setFillStyle('#243746');ctx.setStrokeStyle('#243746');if(isRest){let code={32:'restWhole',16:'restHalf',8:'restQuarter',4:'rest8th',2:'rest16th',1:'rest32nd'}[d],g=new V.Glyph(code,34),x=17-g.getMetrics().width/2,y=d===32?18:d===16?23:23;g.render(ctx,x,y);if(d===32||d===16){ctx.beginPath();ctx.moveTo(6,y);ctx.lineTo(28,y);ctx.stroke()}}else{let code=d===32?'noteheadWhole':d===16?'noteheadHalf':'noteheadBlack',g=new V.Glyph(code,36),w=g.getMetrics().width,x=9,y=30;g.render(ctx,x,y);if(d!==32){let sx=x+w-1;ctx.beginPath();ctx.setLineWidth(1.3);ctx.moveTo(sx,y-1);ctx.lineTo(sx,4);ctx.stroke();if(d<=4)new V.Glyph({4:'flag8thUp',2:'flag16thUp',1:'flag32ndUp'}[d],32).render(ctx,sx,4)}}let svg=wrapper.querySelector('svg');svg.setAttribute('viewBox','0 0 34 40');svg.setAttribute('aria-hidden','true')}catch(e){let svg=svgEl('svg',{viewBox:'0 0 34 40',width:34,height:40});svg.appendChild(svgEl('ellipse',{cx:13,cy:28,rx:6,ry:4,fill:d>8?'none':'currentColor',stroke:'currentColor','stroke-width':2,transform:'rotate(-20 13 28)'}));if(d<32)svg.appendChild(svgEl('path',{d:'M18 27V4',stroke:'currentColor','stroke-width':2}));wrapper.appendChild(svg)}return wrapper}
 function paintPalette(){let r=paletteIsRest();if(paintedRest===r)return;paintedRest=r;document.querySelectorAll('[data-dur]').forEach(b=>{let d=+b.dataset.dur,label=durationDefs.find(x=>x[0]===d)[1]+' '+(r?'пауза':'нота');b.replaceChildren(musicIcon(d,r));b.title=label;b.setAttribute('aria-label',label)});$('restIcon').replaceChildren(musicIcon(8,true))}
-durationDefs.forEach(([d,label])=>{let b=button('',()=>setDur(d),'sym duration-symbol');b.dataset.dur=d;b.title=label+' нота';b.setAttribute('aria-label',label+' нота');$('durations').appendChild(b)});
+durationDefs.forEach(([d,label])=>{let b=button('',()=>setDur(d,true),'sym duration-symbol');b.dataset.dur=d;b.title=label+' нота';b.setAttribute('aria-label',label+' нота');$('durations').appendChild(b)});
 
 $("toMusic").onclick=()=>revealPianoStaff(true);
 $('newBtn').onclick=newProject;$('openBtn').onclick=()=>{$('fileOpen').accept='.musicxml,.xml,application/vnd.recordare.musicxml+xml,application/xml,text/xml,.json,.mid,.midi,application/json,audio/midi,audio/x-midi';$('fileOpen').click()};$('saveBtn').onclick=saveProject;$('downloadProject').onclick=saveProject;$('exportBtn').onclick=exportDialog;$('printBtn').onclick=printScore;$('helpBtn').onclick=help;$('closeModal').onclick=close;$('modal').addEventListener('click',e=>{if(e.target===$('modal'))close()});
 $('fileOpen').onchange=e=>{fileRead(e.target.files[0]);e.target.value=''};$('importMidi').onclick=()=>{$('fileOpen').accept='.mid,.midi,audio/midi,audio/x-midi';$('fileOpen').click()};
 $('title').onchange=e=>{checkpoint();score.title=e.target.value.trim()||'Без названия';changed()};$('author').onchange=e=>{checkpoint();score.author=e.target.value;changed()};$('tempo').onchange=e=>{checkpoint();score.tempo=M.clip(Math.round(+e.target.value||100),30,300);changed()};$('key').onchange=e=>changeKeyDialog(e.target.value);$('meter').onchange=e=>{checkpoint();[score.num,score.den]=e.target.value.split('/').map(Number);changed('Размер изменён. Ноты переразложены по тактам.')};
 $('clef').onchange=e=>{checkpoint();score.parts[part].clef=e.target.value;changed('Ключ изменён; высоты не транспонировались.')};$('partName').onchange=e=>{checkpoint();score.parts[part].name=e.target.value.trim()||'Партия';changed()};$('addPart').onclick=()=>{if(score.parts.length>=6)return;checkpoint();score.parts.push({clef:'treble',name:'Партия '+(score.parts.length+1),events:[]});part=score.parts.length-1;cursor=0;sel=null;score.template='custom';changed()};$('deletePart').onclick=()=>{if(score.parts.length<=1)return;confirmAction('Удалить партию','Удалить выбранную партию из проекта? Действие можно отменить.',()=>{checkpoint();score.parts.splice(part,1);part=0;cursor=0;sel=null;score.template='custom';changed()})};
-$('undoBtn').onclick=()=>{if(history.length){boundaryAcknowledged=false;future.push(JSON.stringify(score));score=JSON.parse(history.pop());sel=null;validCursor();changed('Изменение отменено.')}};$('redoBtn').onclick=()=>{if(future.length){history.push(JSON.stringify(score));score=JSON.parse(future.pop());sel=null;validCursor();changed('Изменение возвращено.')}};
+$('undoBtn').onclick=()=>{if(history.length){boundaryAcknowledged=false;restoreStep(history,future);changed('Изменение отменено.')}};$('redoBtn').onclick=()=>{if(future.length){restoreStep(future,history);changed('Изменение возвращено.')}};
 $('entryMode').onclick=()=>{setMode('entry')};$('selectMode').onclick=()=>{setMode('select')};$('prev').onclick=()=>nav(-1);$('next').onclick=()=>nav(1);$('nextBar').onclick=nextBar;$('entryNextBar').onclick=nextBar;$('barlineBtn').onclick=barlineDialog;$('deleteNote').onclick=removeNote;
 $('dot').onclick=()=>{if(inEdit()){let d=selectedBase();if(!d||d===1)return;selectedDuration(d*(selectedDot()?1:1.5));return}if(dur===1)return;dotted=!dotted;renderControls()};$('rest').onclick=()=>{if(inEdit())editRest=!editRest;else rest=!rest;renderControls();status('Выберите знак длительности '+(paletteIsRest()?'паузы.':'ноты.'))};document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{let a=b.dataset.acc;if(inEdit()&&chosen()?.p.length){stop(false);checkpoint();let e=chosen();e.p=e.p.map(p=>M.pitch(p.s,a==='auto'?M.keyAlter(score.key,p.s):+a));remember();preview(e.p,e.d);render();status('Знак выбранной ноты изменён.')}else{acc=a;renderControls()}});
 document.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{let e=chosen(),art=b.dataset.art;if(e){checkpoint();e.art=e.art===art?'':art;changed()}else{pendingArt=pendingArt===art?'':art;renderControls()}});$('slur').onclick=()=>{if(!chosen()?.p.length){status('Выберите ноту, чтобы связать её лигой со следующей.','warn');return}checkpoint();chosen().slur=!chosen().slur;changed()};$('tie').onclick=()=>{if(!chosen()?.p.length)return;checkpoint();chosen().tie=!chosen().tie;changed('Связь действует для следующей ноты той же высоты.')};$('dynamic').onchange=e=>{if(!chosen())return;checkpoint();chosen().dynamic=e.target.value;changed()};
