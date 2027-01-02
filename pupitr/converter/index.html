@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'none'; frame-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<title>Бесплатный аудиоконвертер: MP3, WAV, FLAC · Velar Dream Records</title>
+<link rel="stylesheet" href="/pupitr/converter/converter.css?v=222">
+</head>
+<body>
+<main>
+<div class="top"><span class="brand">VELAR DREAM RECORDS</span><span class="stage">AUDIO STUDIO · V222</span></div>
+<a id="converter-return" href="https://velardream.com/studio/#vmm-recordings" hidden>Вернуться в Velar Dream</a>
+<h1>Аудиоконвертер</h1>
+<p class="intro" id="converter-intro">Конвертируйте MP3, WAV и FLAC, независимо изменяйте тональность и темп или сохраняйте оригинал без изменений. Преобразование выполняется на устройстве. Готовая копия сохраняется в локальную библиотеку по вашему выбору.</p>
+<section class="panel" aria-label="Конвертация файла">
+<label class="drop" id="drop">
+<strong>♫ Выбрать одну или несколько песен</strong>
+<small>Нажмите или перетащите файлы: WAV, FLAC (в том числе Hi-Res), MP3, M4A, AAC или другой аудиоформат, который читает браузер.</small>
+<input id="file" type="file" multiple accept=".mp3,audio/mpeg,audio/mp3,.wav,.flac,.m4a,.aac,.aif,.aiff,.ogg,.opus,.mp4,audio/*" aria-label="Выбрать аудиофайлы">
+</label>
+<details class="file-fallback"><summary>MP3 не выбирается? Открыть все файлы</summary><p class="option-help">Выберите аудиозапись из приложения «Файлы» без фильтра расширений. Если файл в iCloud, сначала дождитесь его загрузки на устройство.</p><input id="file-any" type="file" multiple aria-label="Выбрать файл без фильтра форматов"></details>
+<div id="fileinfo" class="fileinfo" aria-live="polite">Файл пока не выбран.</div>
+<div id="batch-selection" hidden><p class="option-help">Общие настройки применяются ко всем песням. Файлы обрабатываются по очереди. До 20 файлов за один запуск.</p><ol id="batch-files"></ol></div>
+<fieldset>
+<legend><label for="target-format">В какой формат конвертировать?</label></legend>
+<select id="target-format" class="option-select">
+<option value="same" selected>Как у оригинала</option>
+<option value="mp3">MP3 — компактный файл</option>
+<option value="wav">WAV — без сжатия (PCM)</option>
+<option value="flac">FLAC — сжатие без потерь</option>
+</select>
+<p id="quality-hint" class="option-help" aria-live="polite">Выберите подходящий формат.</p>
+</fieldset>
+<fieldset id="music-controls">
+<legend>Тональность и темп</legend>
+<label for="pitch">Тональность: <output id="pitch-label">0 полутонов</output></label>
+<input id="pitch" type="range" min="-12" max="12" step="1" value="0" style="width:100%;accent-color:#f4d795">
+<p class="option-help">Изменяет высоту звука независимо от темпа.</p>
+<label for="tempo">Скорость: <output id="tempo-label">100%</output></label>
+<input id="tempo" type="range" min="50" max="150" step="1" value="100" style="width:100%;accent-color:#f4d795">
+<p class="option-help">Изменяет скорость без намеренного изменения тональности. Сохранение формант не гарантируется.</p>
+<button id="reset-transform" type="button" class="secondary">Сбросить тональность и темп</button>
+</fieldset>
+<div id="original-wrap" hidden><strong>Оригинал</strong><audio id="original-player" controls preload="metadata" style="width:100%;margin:8px 0"></audio></div>
+<fieldset id="mp3-options">
+<legend>Качество MP3</legend>
+<div class="choices">
+<label><input type="radio" name="bitrate" value="128">128 кбит/с</label>
+<label><input type="radio" name="bitrate" value="192" checked>192 кбит/с</label>
+<label><input type="radio" name="bitrate" value="320">320 кбит/с</label>
+</div>
+</fieldset>
+<fieldset id="wav-options" hidden>
+<legend>Разрядность WAV (PCM)</legend>
+<div class="choices">
+<label><input type="radio" name="wav-bits" value="16" checked>16 бит — стандарт</label>
+<label><input type="radio" name="wav-bits" value="24">24 бита — студийное качество</label>
+</div>
+</fieldset>
+<fieldset id="flac-options" hidden>
+<legend>Разрядность FLAC</legend>
+<div class="choices">
+<label><input type="radio" name="flac-bits" value="16" checked>16 бит</label>
+<label><input type="radio" name="flac-bits" value="24">24 бита</label>
+</div>
+<label for="flac-compression" class="option-help">Степень сжатия FLAC (на качество звука не влияет)</label>
+<select id="flac-compression" class="option-select">
+<option value="0">Быстрое кодирование (уровень 0)</option>
+<option value="5" selected>Сбалансированное (уровень 5)</option>
+<option value="8">Максимальное сжатие (уровень 8)</option>
+</select>
+</fieldset>
+<fieldset id="rate-options" hidden>
+<legend><label for="target-rate">Частота дискретизации WAV / FLAC</label></legend>
+<select id="target-rate" class="option-select">
+<option value="original" selected>Оставить исходную частоту (рекомендуется)</option>
+<option value="44100">44,1 кГц</option>
+<option value="48000">48 кГц</option>
+<option value="96000">96 кГц</option>
+</select>
+<p class="option-help">Увеличение частоты или разрядности не улучшает качество уже сжатой записи.</p>
+</fieldset>
+<div class="actions"><button id="convert" class="primary" type="button" disabled>Конвертировать</button><button id="cancel" class="secondary" type="button" disabled>Отменить</button></div>
+<div class="status" id="status" role="status" aria-live="polite">Ожидание файла.</div>
+<progress id="progress" value="0" max="100" aria-label="Прогресс конвертации" hidden></progress>
+<div id="batch-results" hidden><strong>Результаты пакетной обработки</strong><p id="batch-summary" role="status" class="option-help"></p><progress id="batch-progress" value="0" max="100" aria-label="Общий прогресс"></progress><div id="batch-output"></div><p class="option-help" id="converter-batch-help">Скачивайте файлы по одному или сохраните их в библиотеку «Пюпитра».</p></div>
+<button id="save-batch" type="button" class="secondary" hidden>Сохранить все готовые в Пюпитр</button>
+<div id="result-wrap" hidden><strong>Результат</strong><audio id="result-player" controls preload="metadata" style="width:100%;margin:8px 0"></audio></div>
+<a id="download" class="download" href="#" hidden download>Скачать готовый файл</a>
+<span id="save-one"></span><p id="library-info" role="status" hidden></p>
+</section>
+<div class="facts">
+<p><strong>MP3</strong> — маленький размер для повседневного прослушивания и обмена. 128, 192 или 320 кбит/с; кодирование с потерями.</p>
+<p><strong>WAV</strong> — несжатый PCM 16 или 24 бит. Для редактирования и архива; обычно занимает больше места.</p>
+<p><strong>FLAC</strong> — сжатие без потерь, 16 или 24 бит. Подходит для хранения исходного качества, если не уменьшать разрядность и частоту.</p>
+<p><strong>Локальная обработка</strong> — файл остаётся в браузере. Для M4A/AAC и других форматов входное декодирование зависит от устройства. Старый iPad может не справиться с большими файлами. DRM и ссылки на стриминг не поддерживаются.</p>
+</div>
+<footer>Конвертируйте только файлы, на которые у вас есть права. Аудио обрабатывается на устройстве; библиотеки загружаются отдельно, исходные файлы не отправляются на сервер. <span id="converter-cloud-note">Готовые файлы попадут в облако «Пюпитра» только если вы нажмёте «Сохранить».</span> MP3 — <a href="https://github.com/zhuker/lamejs">lamejs (LGPL-3.0)</a>, FLAC — <a href="https://github.com/mmig/libflac.js">libflac.js (MIT)</a> и <a href="https://github.com/eshaz/wasm-audio-decoders">FLAC-декодер (MIT)</a>. Преобразование MP3 → FLAC/WAV не восстанавливает потерянное качество. Для изменения высоты и темпа используется SoundTouchJS из студии вокалиста (LGPL-2.1); максимальное качество зависит от записи и настроек. Максимальный исходный файл — 120 МБ, продолжительность — 45 минут.</footer>
+</main>
+<script src="vendor/lame.min.js"></script>
+<script src="audio-converter.js?v=222"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'none'; frame-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11181d"><title>Телесуфлёр · Пюпитр</title>
+<link rel="icon" href="/pupitr/icon.svg"><link rel="stylesheet" href="/pupitr/prompter/prompter.css?v=24">
+<script src="/pupitr/prompter/camera.js?v=20" defer></script>
+<script src="/pupitr/prompter/prompter.js?v=24" defer></script>
+</head><body>
+<main id="blocked" class="setup"><a class="button" href="/pupitr/">← Пюпитр</a><p>Подготавливаем локальный телесуфлёр.</p><noscript>Для прокрутки текста нужен JavaScript.</noscript></main>
+<main id="setup" class="setup" hidden>
+<header><a class="button" href="/pupitr/">← Пюпитр</a><h1>Телесуфлёр</h1></header>
+<p>Вставьте текст, настройте размер и скорость. При запуске будет три секунды, чтобы посмотреть в камеру.</p>
+<details id="toastBank" hidden class="toast-bank">
+<summary>🎅 Тосты Деда Мороза · 14 карточек</summary>
+<p class="hint">Нажми на название, чтобы открыть тост крупным текстом. Твои черновики не изменятся.</p>
+<div id="toastCards" class="toast-cards"></div>
+</details>
+<div class="field script-select"><label for="scriptSlot">Мои тексты</label><select id="scriptSlot"></select></div>
+<label class="editorLabel" for="scriptTitle">Название</label>
+<input id="scriptTitle" class="script-title" type="text" maxlength="80" placeholder="Например, Тост за команду" autocomplete="off">
+<label class="editorLabel" for="script">Текст для чтения</label>
+<textarea id="script" rows="9" maxlength="70000" spellcheck="false" placeholder="Вставьте текст поздравления или речи…"></textarea>
+<div class="settings">
+<div class="field"><label for="speed">Скорость</label><input id="speed" type="range" min="10" max="140" step="1" value="34"><output id="speedValue" for="speed"></output></div>
+<div class="field"><label for="size">Размер текста</label><input id="size" type="range" min="22" max="88" step="2" value="40"><output id="sizeValue" for="size"></output></div>
+</div>
+<div class="buttons"><button class="primary" id="start" type="button" disabled>Начать чтение</button>
+<button id="videoMode" type="button" disabled>Запись с суфлёром</button></div>
+<p class="hint" id="videoSupport" role="status" hidden></p>
+<div class="sync-panel" aria-label="Локальное сохранение текстов">
+<p class="hint" id="saveStatus" role="status">Тексты хранятся на устройстве.</p>
+<button id="syncNow" type="button">Скачать тексты</button> <button id="importTexts" type="button">Открыть тексты</button><input id="importTextsFile" type="file" accept=".json" hidden>
+<div id="conflict" class="conflict" hidden>
+<p>Этот текст менялся на другом устройстве. Твоя версия остаётся в поле выше. Сравни и выбери, какую сохранить.</p>
+<details><summary>Посмотреть версию из облака</summary><pre id="cloudCopy"></pre></details>
+<div class="buttons"><button id="keepLocal" type="button">Оставить этот текст</button><button id="useCloud" type="button">Взять из облака</button></div>
+</div></div>
+<p class="hint">Тексты читаются без интернета и не отправляются на сервер. Скачайте резервную копию перед очисткой браузера.</p>
+</main>
+<section id="reading" class="reading" aria-label="Режим чтения" hidden>
+<div id="paper" class="paper" tabindex="0" aria-label="Прокручиваемый текст"><div id="copy" class="copy"></div></div>
+<div class="guide" aria-hidden="true"></div>
+<div class="camera-preview" id="cameraPreview" hidden><video id="cameraImage" muted autoplay playsinline aria-label="Предпросмотр камеры"></video></div><div class="countdown" id="countdown" role="status" hidden></div>
+<div class="controls">
+<div class="quick-controls">
+<div id="cameraControls" class="camera-controls" hidden>
+<button id="take" class="record-button" type="button" aria-label="Начать запись">Запись</button>
+<button id="stopTake" type="button" class="record-button" aria-label="Остановить запись" hidden>Стоп</button>
+<span id="takeClock" aria-label="Длительность записи" hidden>0:00</span>
+</div>
+<button class="primary" id="play" type="button">Пауза</button>
+<details id="readingMore" class="reading-more">
+<summary id="readingMoreLabel" aria-controls="readingPanel">Ещё</summary>
+<div id="readingPanel" class="reading-panel">
+<div id="cameraPanel" hidden>
+<p id="cameraStatus" class="hint" role="status"></p>
+<div id="takeResult" hidden><details><summary>Посмотреть дубль</summary><video id="takeFilePreview" controls playsinline preload="none"></video><p class="hint" id="takeFormat" hidden></p></details>
+<div class="panel-actions"><a class="button primary" id="downloadTake">Скачать видео</a><button type="button" id="shareTake" hidden>Поделиться…</button><button type="button" id="deleteTake" class="delete-take">Удалить дубль</button></div></div>
+<div class="camera-options" id="cameraOptions">
+<label>Камера<select id="cameraFacing"><option value="user">Передняя</option><option value="environment">Задняя</option></select></label>
+<label>Качество<select id="cameraQuality"><option value="720">HD 720p</option><option value="1080" selected>Full HD 1080p</option><option value="2160">4K 2160p</option></select></label>
+</div>
+<p id="cameraFormat" class="hint" role="status" hidden></p>
+</div>
+<div class="panel-actions"><button id="restart" type="button">Сначала</button><button id="edit" type="button">К тексту</button><button id="previewToggle" type="button" hidden>Скрыть камеру</button></div>
+<div class="field"><label for="liveSpeed">Скорость</label><input id="liveSpeed" type="range" min="10" max="140" step="1" value="34"><output id="liveValue" for="liveSpeed"></output></div>
+</div>
+</details>
+</div>
+<p id="cameraNotice" class="hint camera-notice" role="status" hidden></p>
+</div>
+</section>
+</body></html>

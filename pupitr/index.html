@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'none'; frame-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#11181d"><title>Пюпитр</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><link rel="manifest" href="/pupitr/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/pupitr/icon-180.png"><link rel="icon" type="image/svg+xml" href="/pupitr/icon.svg"><link rel="stylesheet" href="/pupitr/style.css?v=22"><script defer src="/pupitr/backup.js"></script><script defer src="/pupitr/app.js?v=guest1"></script></head>
+<body>
+<header class="top"><div class="brand"><b>♫</b><span>Пюпитр</span></div><div class="header-actions"><span id="status" role="status"></span><button id="logout" hidden>Выйти</button></div></header>
+<main id="login" hidden></main>
+<main id="home" hidden>
+<h1 id="homeTitle" tabindex="-1">Главное меню</h1><p>Бесплатный гостевой режим Velar Dream: фонограммы и тексты хранятся только в этом браузере. Облако и доступ с других устройств пока не подключены.</p>
+<div class="home-grid">
+<button class="home-card home-primary" id="homePlayer"><span class="home-icon" aria-hidden="true">▶</span><strong>Плеер</strong><span>Фонограмма, текст, темп и тональность</span></button>
+<button class="home-card" id="showPrompter"><span class="home-icon" aria-hidden="true">▤</span><strong>Телесуфлёр</strong><span>Прокрутка текста и запись с камеры</span></button>
+<button class="home-card" id="showConverter" aria-haspopup="dialog"><span class="home-icon" aria-hidden="true">⇄</span><strong>Аудиоконвертер</strong><span>Преобразование аудиофайлов</span></button>
+<button class="home-card" id="homeLibrary" aria-haspopup="dialog"><span class="home-icon" aria-hidden="true">♫</span><strong>Мои песни</strong><span>Выбрать песню из библиотеки</span></button>
+<button class="home-card" id="homeAdd" aria-haspopup="dialog"><span class="home-icon" aria-hidden="true">＋</span><strong>Добавить песню</strong><span>Загрузить фонограмму и добавить текст</span></button>
+</div><div class="card" style="padding:16px;margin-top:12px"><h2>Резервная копия песен</h2><p>До 256 МБ за одну копию. Сохраняйте исходные файлы отдельно.</p><button id="backupExport" type="button">Скачать копию</button> <button id="backupImport" type="button">Открыть копию</button><input id="backupInput" type="file" accept=".velarbackup" hidden></div>
+</main>
+<main id="workspace" hidden>
+<button id="goHome" class="back-home">Главное меню</button>
+<section class="stage card" aria-label="Плеер и текст"><div class="player">
+<div class="player-head"><div class="track-heading"><span class="overline">ФОНОГРАММА</span><h1 id="title" tabindex="-1">Выберите песню</h1></div><button id="edit" hidden>Изменить</button></div>
+<div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="0" value="0" step=".1" aria-label="Позиция воспроизведения" disabled><span id="duration">0:00</span></div>
+<div class="transport">
+<div class="transport-row">
+<button class="primary" id="play" aria-label="Воспроизвести" disabled><span id="playIcon" aria-hidden="true">▶</span><span class="transport-label" id="playLabel">Воспроизвести</span></button>
+<button id="stop" aria-label="Стоп" disabled><span aria-hidden="true">■</span><span class="transport-label">Стоп</span></button>
+<button id="showLibrary" aria-haspopup="dialog">Песни</button>
+</div>
+<div class="transport-row">
+<button id="quickAdd" aria-label="Добавить песню"><span aria-hidden="true">＋</span><span class="transport-label">Добавить песню</span></button>
+<button id="fullscreen" aria-pressed="false" aria-label="Режим выступления"><span id="fullscreenIcon" aria-hidden="true">⛶</span><span class="transport-label">На весь экран</span></button>
+</div>
+</div>
+<fieldset class="audio-adjust" id="audioAdjust" disabled aria-label="Настройки фонограммы">
+<div class="audio-adjust-row">
+<label for="pitchShift">Тональность</label><output id="pitchValue" for="pitchShift">0 полутонов</output>
+<input id="pitchShift" type="range" min="-6" max="6" step="1" value="0" aria-valuetext="0 полутонов">
+</div>
+<div class="audio-adjust-row">
+<label for="tempoRate">Темп</label><output id="tempoValue" for="tempoRate">100%</output>
+<input id="tempoRate" type="range" min="75" max="125" step="1" value="100" aria-valuetext="100%">
+</div>
+<button type="button" id="resetAudioAdjust">Сбросить</button>
+<p id="audioAdjustNotice" role="status" hidden></p>
+</fieldset>
+<p class="notice" id="playerMessage" role="status" hidden></p>
+</div><div class="lyricbar"><h2>Текст песни</h2><div class="views"><button id="large" aria-pressed="true">Крупно</button><button id="columns" aria-pressed="false">2 столбца</button></div></div>
+<div id="sheet" class="large-lyrics" tabindex="0"><div id="lyrics">Здесь появится текст выбранной песни.</div></div></section>
+</main>
+<dialog id="library" aria-labelledby="libraryTitle"><div class="library-head"><div><h2 id="libraryTitle">Песни</h2><span id="count"></span></div><button id="closeLibrary" aria-label="Закрыть список песен">✕</button></div><div id="songs"></div><button id="add" class="primary">＋ Добавить песню</button></dialog>
+<dialog id="editor"><form id="songForm" class="edit-form"><div class="player-head"><h2 id="editorTitle">Добавить песню</h2><button type="button" id="close" aria-label="Закрыть">✕</button></div><label>Название<input name="title" maxlength="160" required></label><label>Фонограмма<input name="audio" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.opus"></label><label>Текст песни<textarea name="lyrics" rows="9" maxlength="100000"></textarea></label><p class="error" id="editError" role="alert"></p><div class="dialog-actions"><button type="button" id="remove" hidden>Удалить</button><button class="primary" id="save">Сохранить</button></div></form></dialog>
+<dialog id="converterDialog" aria-labelledby="converterTitle"><div class="library-head"><h2 id="converterTitle">Аудиоконвертер</h2><button id="closeConverter" aria-label="Закрыть конвертер">✕</button></div><iframe title="Конвертер фонограмм" id="converterFrame" referrerpolicy="no-referrer"></iframe></dialog>
+<audio id="audio" preload="metadata"></audio></body></html>
