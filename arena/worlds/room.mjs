@@ -1,7 +1,7 @@
 import {resolveRound,newRacer,COLORS,rank} from './engine.mjs';
 const API='https://studio.velardream.com/arena-api';
 export class RoomClient {
- constructor(fetcher=fetch,root=API){this.fetcher=fetcher;this.root=root;this.code='';this.host='';this.revision=0;}
+ constructor(fetcher=(input,init)=>fetch(input,init),root=API){this.fetcher=fetcher;this.root=root;this.code='';this.host='';this.revision=0;}
  async request(path,method='GET',body){let h={};if(body!==undefined)h['Content-Type']='application/json';if(this.host)h.Authorization='Bearer '+this.host;let res=await this.fetcher(this.root+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});let j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'network');return j;}
  path(a){return '/rooms/'+encodeURIComponent(this.code)+'/'+a}
  async create(mode,state){let j=await this.request('/rooms','POST',{mode,state});if(!/^[A-HJ-NP-Z2-9]{10}$/.test(j.code)||!/^[a-f0-9]{64}$/.test(j.host))throw Error('room response');this.code=j.code;this.host=j.host;this.revision=j.revision||0;return j}

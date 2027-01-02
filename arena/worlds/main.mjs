@@ -1,7 +1,7 @@
 import {RaceSession,newRacer,COLORS,rank,winners,VEHICLES} from './engine.mjs';
 import {WORLDS,QUALIFY,VEHICLE_LABELS} from './packs.mjs';
 import {Scene} from './scene.mjs';
-import {RoomClient,AutoQrRace} from './room.mjs';
+import {RoomClient,AutoQrRace} from './room.mjs?v=20270102-rc2a';
 import {validPhotoMeta,cropRect,cropPortrait} from './avatar.mjs';
 const $=s=>document.querySelector(s),el=(tag,cls,text)=>{let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n},safeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>('0'+x.toString(16)).slice(-2)).join('');
 function setText(s,text){$(s).textContent=text}function visible(s,yes){$(s).hidden=!yes}function empty(s){let n=$(s);while(n.firstChild)n.removeChild(n.firstChild);return n}function add(n,tag,cls,text){let c=el(tag,cls,text);n.appendChild(c);return c}const sec=ms=>{let n=Math.max(0,Math.ceil(ms/1000));return ('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2)};
