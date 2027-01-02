@@ -174,7 +174,7 @@ function changeKeyDialog(value){
  let error=document.createElement('p');error.className='key-change-error';error.hidden=true;wrap.append(error);
  let cancel=button('Отмена',close);cancel.id='keyCancel';wrap.append(cancel);body.append(wrap);modal('Изменение тональности',body)
 }
-function newProject(){let g=document.createElement('div');g.className='template-grid';[['voice','𝄞 Вокальная партия','Один нотный стан с текстом'],['piano','🎹 Фортепиано','Правая и левая руки'],['song','♫ Вокал + фортепиано','Мелодия и аккомпанемент'],['bass','𝄢 Басовая партия','Один стан в басовом ключе']].forEach(([id,label,desc])=>{let b=button('',()=>{const go=()=>{checkpoint();useScore(M.create(id));status('Новый проект: выберите длительность и коснитесь стана.');close();revealPianoStaff()};if(score.parts.some(p=>p.events.length))confirmAction('Новый проект','Сначала сохраните текущий проект, если он ещё нужен. Открыть новый?',go);else go()},'template');let strong=document.createElement('strong');strong.textContent=label;let sp=document.createElement('span');sp.textContent=desc;b.append(strong,sp);g.appendChild(b)});modal('Выберите партитуру',g)}
+function newProject(){let g=document.createElement('div');g.className='template-grid';[['voice','𝄞 Вокальная партия','Один нотный стан с текстом'],['piano','🎹 Фортепиано','Правая и левая руки'],['song','♫ Вокал + фортепиано','Мелодия и аккомпанемент'],['bass','𝄢 Басовая партия','Один стан в басовом ключе']].forEach(([id,label,desc])=>{let b=button('',()=>{const go=()=>{checkpoint();useScore(M.create(id));status('Новый проект: выберите длительность и коснитесь стана.');close();revealPianoStaff()};if(score.speech?.length||score.parts.some(p=>p.events.length))confirmAction('Новый проект','Сначала сохраните текущий проект, если он ещё нужен. Открыть новый?',go);else go()},'template');let strong=document.createElement('strong');strong.textContent=label;let sp=document.createElement('span');sp.textContent=desc;b.append(strong,sp);g.appendChild(b)});modal('Выберите партитуру',g)}
 let mediaUrl=null,mediaGeneration=0,mediaData=null,mediaMode=null,mediaTimer=null,startedGeneration=-1;
 function audioStatus(text,ok=false){let el=$('audioStatus');el.textContent=text;el.classList.toggle('ready',ok)}
 function getAudio(){if(!audioCtx||audioCtx.state==='closed'||audioCtx.state==='interrupted'){let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Этот браузер не поддерживает звук.');if(audioCtx)try{audioCtx.close().catch(()=>{})}catch(e){}audioCtx=new AC()}try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});return audioCtx}
@@ -450,7 +450,7 @@ function renderScore(viewportSnap=null,keepViewport=true,pdfOptions=null){
   try {
   let available=$('paperViewport').clientWidth||800;let small=available<520,focused=focusEnabled();let barsPer=focused?2:4;let width=pdfOptions?pdfOptions.width:Math.floor(PAGE_PX-PAGE_MARGIN_PX*2);if(!pdfOptions)applyPaperDimensions(available);let B=M.barLength(score),total=pdfOptions?pdfOptions.total:M.scoreDisplayBars(score,printLayout),firstBar=0,lastBar=total;let all=score.parts.map(p=>M.segments(score,p,total));let spacing=(focused&&!printLayout?22:small&&!printLayout?18:0)+(score.parts.length===1?138:score.parts.length===2?120:113),ht=score.parts.length*spacing+44,drawnByPart=score.parts.map(()=>[]);let margin=18;
   for(let first=firstBar;first<lastBar;){
-    let bars=[],sum=0;for(let offset=0;offset<barsPer&&first+offset<lastBar;offset++){let item=prepareMeasure(first+offset,offset===0,all,B,spacing,focused,small,total);if(bars.length&&sum+item.plan.width>width-margin*2)break;bars.push(item);sum+=item.plan.width;}
+    let bars=[],sum=0;for(let offset=0;offset<barsPer&&first+offset<lastBar;offset++){if(offset&&score.speech?.some(s=>s.at===first+offset))break;let item=prepareMeasure(first+offset,offset===0,all,B,spacing,focused,small,total);if(bars.length&&sum+item.plan.width>width-margin*2)break;bars.push(item);sum+=item.plan.width;}
     let vertical=verticalSystem(bars,spacing,ht,all,B,first===0),systemHeight=vertical.height;let num=bars.length,actualWidth=Math.max(width,Math.ceil(sum+margin*2));let widths=window.ScoreSpacing.allocate(bars.map(b=>b.plan.width),actualWidth-margin*2);let holder=document.createElement('div');holder.className='system';holder.dataset.startBar=first;holder.dataset.endBar=first+num-1;stage.appendChild(holder);let renderer=new V.Renderer(holder,V.Renderer.Backends.SVG);renderer.resize(actualWidth,systemHeight);let ctx=renderer.getContext();let svg=holder.querySelector('svg');svg.setAttribute('viewBox','0 0 '+actualWidth+' '+systemHeight);svg.style.width='100%';svg.style.height='auto';let sysInfo={svg,marks:[],zones:[]};newRendered.push(sysInfo);if(first===0)svgText(svg,20,16,'♩ = '+score.tempo,{'font-size':13,'font-weight':600,'class':'score-tempo'},'Темп: '+score.tempo+' четвертных долей в минуту. Чем больше число, тем быстрее музыка.');
     let x=margin;
     for(let b=0;b<num;b++){let {bi,arr,voices,noteLists,ticks,plan,prefix,right}=bars[b],measureWidth=widths[b];if(b===num-1){if(right==='repeat_start')arr.forEach(st=>st.setEndBarType(V.Barline.type.SINGLE));if(right==='repeat_both')arr.forEach(st=>st.setEndBarType(V.Barline.type.REPEAT_END));}
@@ -482,7 +482,7 @@ function renderScore(viewportSnap=null,keepViewport=true,pdfOptions=null){
   drawnByPart.forEach(marks=>{for(let i=0;i<marks.length-1;i++){let a=marks[i],b=marks[i+1];if(!a.seg.event.p.length||!b.seg.event.p.length)continue;if(a.seg.more&&a.index===b.index){drawContinuation(a,b);continue}let tie=a.seg.more||(a.seg.event.tie&&a.index+1===b.index&&JSON.stringify(a.seg.event.p)===JSON.stringify(b.seg.event.p)),slur=a.seg.event.slur&&!a.seg.more&&b.index===a.index+1;if(!tie&&!slur)continue;if(a.svg===b.svg){let y=Math.min(...a.n.getYs(),...b.n.getYs())-9,dy=Math.min(18,Math.max(9,(b.x-a.x)/11));a.svg.appendChild(scoreArcHint(svgEl('path',{d:'M '+a.x+' '+y+' Q '+((a.x+b.x)/2)+' '+(y-dy)+' '+b.x+' '+y,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}),tie))}else{let y=Math.min(...a.n.getYs())-9,by=Math.min(...b.n.getYs())-9,ax=a.x,bx=b.x,w=a.svg.viewBox.baseVal.width;a.svg.appendChild(scoreArcHint(svgEl('path',{d:'M '+ax+' '+y+' Q '+Math.min(w-8,ax+15)+' '+(y-10)+' '+(w-8)+' '+(y-6),fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}),tie));b.svg.appendChild(scoreArcHint(svgEl('path',{d:'M 10 '+(by-6)+' Q '+Math.max(15,bx-11)+' '+(by-10)+' '+bx+' '+by,fill:'none',stroke:'#25313a','stroke-width':1.3,'pointer-events':'none'}),tie))}}});
   // Keep the old DOM mounted until the new score is fully built. Replacing once
   // avoids a momentarily short document (Safari otherwise clamps page scroll to 0).
-  wrap.replaceChildren(...stage.childNodes);if(pdfOptions)return newRendered.map(s=>s.svg);rendered=newRendered;if(!printLayout){lastLayoutKey=layoutFingerprint();renderScoreNav();}
+  speechSheets(stage,width,pdfOptions,newRendered);wrap.replaceChildren(...stage.childNodes);if(pdfOptions)return newRendered.map(s=>s.svg);rendered=newRendered;if(!printLayout){lastLayoutKey=layoutFingerprint();renderScoreNav();}
   }catch(err){stage.remove();throw err}finally{wrap.style.minHeight=oldHeight}
   restoreViewport(snap);positionQuickLyric();
 }
@@ -539,7 +539,98 @@ function saveProject(){
  actions.appendChild(button('Выделить всё',()=>{selectAll();tell('Нажмите и удерживайте выделенный текст, затем выберите «Копировать».')}));
  box.append(actions,info,text);backupPanel(box);tell(canShare?'Выберите удобный способ резервного сохранения.':'Системное меню файлов недоступно. Можно скачать или скопировать JSON целиком.');modal('Резервная копия проекта',box);
 }
-function exportDialog(){let l=document.createElement('div');l.className='exportlist';[['Текст песни · DOCX','Извлечь слова или назначить слоги',wordsDialog],['Скачать MIDI (.mid)','Ноты всех партий, темп и размер',()=>saveFile(basename()+'.mid',M.exportMidi(score),'audio/midi')],['Скачать MusicXML (.musicxml)','Открывается в профессиональных нотных редакторах',()=>saveFile(basename()+'.musicxml',M.exportXml(score),'application/vnd.recordare.musicxml+xml')],['Скачать проект (.json)','Для продолжения редактирования здесь',saveProject],['Скачать PDF (.pdf)','Партитура или выбранная партия, A4 без окна печати',downloadPdfDialog]].forEach(([title,desc,fn])=>{let b=button(title,()=>{close();try{fn()}catch(e){status(e.message,'error')}});let s=document.createElement('small');s.textContent=desc;b.appendChild(s);l.appendChild(b)});modal('Экспорт партитуры',l)}
+// Shared performance directions, independent of the MIDI timeline.
+function speechDialog(index=-1){
+ if(recording){status('Сначала завершите запись.','warn');return}
+ stop(false);if(quickLyrics){quickCommit();quickEnd();render()}
+ const list=score.speech||[],old=list[index],count=M.scoreDisplayBars(score,true)
+ const box=document.createElement('div');box.className='backup-dialog'
+ function field(tag,label,id){
+  const l=document.createElement('label'),el=document.createElement(tag)
+  l.className='block';el.id=id;l.append(label,el);box.append(l);return el
+ }
+ const pick=field('select','Блок','speechPick')
+ pick.add(new Option('＋ Новый блок','-1'))
+ list.forEach((s,i)=>pick.add(new Option((i+1)+'. '+s.kind+' · '+s.text.slice(0,34),i)))
+ pick.value=index;pick.onchange=()=>{if((body.value!==(old?.text||'')||where.value!==initial||kind.value!==(old?.kind||'Речь'))&&!confirm('Отменить изменения в этом блоке?')){pick.value=index;return}speechDialog(+pick.value)}
+ const kind=field('select','Обозначение','speechKind')
+ for(const k of ['Речь','Речитатив'])kind.add(new Option(k,k))
+ kind.value=old?.kind||'Речь'
+ const where=field('select','Место во всех партиях','speechPlace')
+ for(let i=0;i<count;i++)where.add(new Option(i?'Перед тактом '+(i+1):'В начале',i))
+ where.add(new Option('В конце','end'))
+ const initial=String(old?.at??Math.min(activeMeasure,count-1));where.value=initial
+ const body=field('textarea','Текст без нот и озвучивания','speechBody')
+ body.rows=6;body.maxLength=4000;body.value=old?.text||'';body.style.width='100%'
+ const info=document.createElement('p');info.setAttribute('role','status')
+ info.textContent='Сохраняется в JSON, печати и PDF. Не занимает долей. До 4000 знаков.';box.append(info)
+ function apply(remove){
+  const items=list.slice()
+  if(remove)items.splice(index,1)
+  else{
+   if(!body.value.trim()){info.textContent='Введите текст.';body.focus();return}
+   items[index<0?items.length:index]={at:where.value==='end'?'end':+where.value,kind:kind.value,text:body.value}
+  }
+  const next={...score,speech:items};if(!items.length)delete next.speech
+  try{M.validate(next)}catch(e){info.textContent=e.message;return}
+  checkpoint();score=next;close();changed(remove?'Блок удалён.':'Речевой текст сохранён.')
+ }
+ box.append(button('Применить',()=>apply(false),'primary'),button('Отмена',close))
+ if(old)box.append(button('Удалить блок',()=>{if(confirm('Удалить этот речевой блок?'))apply(true)}))
+ modal('Речитатив / речевой текст',box)
+}
+$('speechBtn').onclick=()=>speechDialog()
+function speechSheets(stage,width,pdf,systems){
+ if(!score.speech?.length)return
+ const alone=!score.parts.some(p=>p.events.length)
+ if(alone&&printLayout){stage.replaceChildren();systems.length=0}
+ const ctx=document.createElement('canvas').getContext('2d')
+ ctx.font='18px sans-serif'
+ const ordered=score.speech.map((s,i)=>({...s,i})).sort((a,b)=>(a.at==='end'?257:a.at)-(b.at==='end'?257:b.at))
+ for(const s of ordered){
+  const anchor=s.at==='end'?null:stage.querySelector('[data-start-bar="'+s.at+'"]')
+  const lines=[]
+  for(const row of s.text.split('\n')){
+   let line=''
+   for(const token of row.match(/\S+|\s+/gu)||[]){
+    if(line&&ctx.measureText(line+token).width>width-88){lines.push(line);line=''}
+    for(const c of token){
+     if(ctx.measureText(line+c).width>width-88){lines.push(line);line=''}
+     line+=c
+    }
+   }
+   lines.push(line)
+  }
+  for(let n=0;n<lines.length;n+=10){
+   const group=document.createElement('div'),chunk=lines.slice(n,n+10)
+   group.style.breakInside='avoid';group.className='speech-sheet'
+   const svg=svgEl('svg',{viewBox:'0 0 '+width+' '+(50+25*chunk.length),'font-family':'sans-serif'})
+   svg.style.width='100%';svg.style.display='block'
+   svg.append(svgEl('text',{x:20,y:23,'font-size':16,'font-weight':700,fill:'#185454'},s.kind+(n?' · продолжение':'')))
+   chunk.forEach((t,i)=>svg.append(svgEl('text',{x:20,y:49+25*i,'font-size':18,'xml:space':'preserve',fill:'#152128'},t)))
+   group.append(svg);stage.insertBefore(group,anchor)
+   if(pdf){const pos=systems.findIndex(v=>anchor?.contains(v.svg));systems.splice(pos<0?systems.length:pos,0,{svg})}
+   if(!printLayout){
+    group.tabIndex=0;group.role='button';group.style.cursor='pointer'
+    group.onclick=()=>speechDialog(s.i)
+    group.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();group.click()}}
+   }
+  }
+ }
+}
+$('removeBars').onclick=()=>{
+ if(recording||$('fragmentScope').value!=='all'){setText('fragmentStatus','Завершите запись и выберите «Все партии».');return}
+ const first=+$('fragmentStart').value,last=+$('fragmentEnd').value
+ try{
+  const next=M.removeBars(score,first,last),prior=JSON.stringify(score)
+  confirmAction('Удалить такты '+first+'–'+last+'?', 'Во всех партиях ноты и паузы этих тактов будут удалены. Речь сохранится перед следующим тактом или в конце. Отменить можно кнопкой ↶.',()=>{
+   if(recording||JSON.stringify(score)!==prior){status('Проект изменился. Выберите такты заново.','warn');return}
+   quickEnd();checkpoint();score=next;sel=null;mode='entry';activeMeasure=Math.min(first-1,M.scoreDisplayBars(score,true)-1)
+   cursor=score.parts[part].events.length;changed('Такты удалены. Речевые блоки сохранены.')
+  })
+ }catch(e){setText('fragmentStatus',e.message)}
+}
+function exportDialog(){let l=document.createElement('div');l.className='exportlist';if(score.speech?.length){let p=document.createElement('p');p.textContent='Речевые блоки входят только в JSON, PDF и печать. MIDI, MusicXML и текст песни их пропускают.';l.append(p)}[['Текст песни · DOCX','Извлечь слова или назначить слоги',wordsDialog],['Скачать MIDI (.mid)','Ноты всех партий, темп и размер',()=>saveFile(basename()+'.mid',M.exportMidi(score),'audio/midi')],['Скачать MusicXML (.musicxml)','Открывается в профессиональных нотных редакторах',()=>saveFile(basename()+'.musicxml',M.exportXml(score),'application/vnd.recordare.musicxml+xml')],['Скачать проект (.json)','Для продолжения редактирования здесь',saveProject],['Скачать PDF (.pdf)','Партитура или выбранная партия, A4 без окна печати',downloadPdfDialog]].forEach(([title,desc,fn])=>{let b=button(title,()=>{close();try{fn()}catch(e){status(e.message,'error')}});let s=document.createElement('small');s.textContent=desc;b.appendChild(s);l.appendChild(b)});modal('Экспорт партитуры',l)}
 // Render clean notation into a detached container. All global editor state is
 // restored synchronously before rasterization or any asynchronous file operation.
 function pdfSystems(snapshot,selected,landscape){
@@ -605,7 +696,7 @@ async function openMusicXML(file,request){
   },'primary'));view.append(row);modal('Предпросмотр MusicXML',view)
  }catch(e){fail(e.message||'Не удалось прочитать партитуру.')}
 }
-function fileRead(f){if(!f)return;const request=++xmlRequest;if(/\.(musicxml|xml|mxl)$/i.test(f.name)||/xml/i.test(f.type))return openMusicXML(f,request);if(f.size>8000000){status('Выберите файл до 8 МБ.','error');return}let go=()=>{const reader=new FileReader();reader.onerror=()=>status('Не удалось прочитать файл.','error');reader.onload=()=>{try{let out;if(/\.midi?$/i.test(f.name)){const grid=$('midiGrid').value==='1'?1:2;let r=M.importMidi(reader.result,grid);out=r.score;out.title=r.title?out.title:f.name.replace(/\.midi?$/i,'');checkpoint();useScore(out);status('MIDI импортирован: '+r.tracks+' партий.'+(r.warning?' Упрощено '+r.warning+' перекрывающихся событий. Проверьте нотацию.':' Ритм округлён до 1/'+(32/grid)+'.'),r.warning?'warn':'')}else{out=M.validate(JSON.parse(reader.result));checkpoint();useScore(out)}}catch(e){status(e.message,'error')}};if(/\.midi?$/i.test(f.name))reader.readAsArrayBuffer(f);else reader.readAsText(f)};if(score.parts.some(p=>p.events.length))confirmAction('Открыть файл','Открытие файла заменит текущий проект. Скачайте его заранее, если он ещё нужен.',go);else go()}
+function fileRead(f){if(!f)return;const request=++xmlRequest;if(/\.(musicxml|xml|mxl)$/i.test(f.name)||/xml/i.test(f.type))return openMusicXML(f,request);if(f.size>8000000){status('Выберите файл до 8 МБ.','error');return}let go=()=>{const reader=new FileReader();reader.onerror=()=>status('Не удалось прочитать файл.','error');reader.onload=()=>{try{let out;if(/\.midi?$/i.test(f.name)){const grid=$('midiGrid').value==='1'?1:2;let r=M.importMidi(reader.result,grid);out=r.score;out.title=r.title?out.title:f.name.replace(/\.midi?$/i,'');checkpoint();useScore(out);status('MIDI импортирован: '+r.tracks+' партий.'+(r.warning?' Упрощено '+r.warning+' перекрывающихся событий. Проверьте нотацию.':' Ритм округлён до 1/'+(32/grid)+'.'),r.warning?'warn':'')}else{out=M.validate(JSON.parse(reader.result));checkpoint();useScore(out)}}catch(e){status(e.message,'error')}};if(/\.midi?$/i.test(f.name))reader.readAsArrayBuffer(f);else reader.readAsText(f)};if(score.speech?.length||score.parts.some(p=>p.events.length))confirmAction('Открыть файл','Открытие файла заменит текущий проект. Скачайте его заранее, если он ещё нужен.',go);else go()}
 // Keep the original pitch until release even when the layout or octave changes.
 const physicalKeys=new Map(),screenKeys=new Set()
 function pianoKey(e){
@@ -661,7 +752,7 @@ function toggleRecord(){if(recording){finishRecord();return}if(playing)stop(fals
 function startRecord(){let ac;try{ac=getAudio()}catch(e){status(e.message,'error');return}releaseInputs();$('recordBtn').focus({preventScroll:true});recording=true;recordNotes=[];recordHeld={};recordStart=performance.now();if(ac.state!=='running')audioStatus('Метроном ожидает разрешения браузера. Запись нот продолжится и без звука.');let beat=60000/score.tempo*4/score.den,count=0;let tick=()=>{if(!recording)return;try{tone(count%score.num===0?1450:850,ac.currentTime+.005,.052,count%score.num===0?.10:.055,'tick')}catch(e){}count++};tick();recordTimer=setInterval(tick,beat);renderControls();status('Идёт запись: нажимайте и удерживайте клавиши пианино.','warn')}
 function finishRecord(){if(!recording)return;releaseInputs();recording=false;clearInterval(recordTimer);if(!recordNotes.length){renderControls();status('Нет записанных нот.');return}let q=60000/score.tempo/8,notes=recordNotes.map(n=>({m:n.m,t:Math.max(0,Math.round(n.start/q/2)*2),end:Math.max(2,Math.round(n.end/q/2)*2)})).sort((a,b)=>a.t-b.t||a.m-b.m),groups=[];for(let n of notes){let g=groups[groups.length-1];if(!g||g.t!==n.t){g={t:n.t,end:Math.max(n.end,n.t+2),p:[]};groups.push(g)}else g.end=Math.max(g.end,n.end);if(g.p.length<8&&!g.p.some(x=>M.midi(x)===n.m))g.p.push(M.fromMidiInKey(n.m,score.key))}
  checkpoint();let p=score.parts[part],t=M.length(p),B=M.barLength(score);if(t%B)ensureBar(p,Math.ceil(t/B));let pos=0;for(let i=0;i<groups.length;i++){let g=groups[i],gap=g.t-pos;if(gap>0){while(gap>0){let l=Math.min(gap,384);p.events.push(M.event([],l));gap-=l}}let length=Math.max(2,Math.min(g.end,groups[i+1]?.t??g.end)-g.t);while(length>384){p.events.push(M.event(g.p,384,{tie:true}));length-=384}p.events.push(M.event(g.p,length));pos=g.t+Math.max(2,Math.min(g.end,groups[i+1]?.t??g.end)-g.t)}cursor=p.events.length;sel=null;try{M.validate(score)}catch(e){score=JSON.parse(history.pop());render();status(e.message,'warn');return}changed('Запись добавлена. Ритм округлён до 1/16; проверьте перекрытия и длительности.')}
-function help(){let box=document.createElement('div');let entries=[['1. Создание','Новый → вокал, фортепиано или вокал с аккомпанементом. Выберите тональность, размер и темп.'],['2. Ввод нот','Выберите длительность, затем нажмите на нужную линию/промежуток нотного стана или клавишу пианино. C D E F G A B на клавиатуре компьютера также работают.'],['3. Правки','Коснитесь существующей ноты — она выделится, не изменится. Стрелками вверх/вниз изменяйте высоту, знаками длительности — ритм. Нажмите «Новая нота» или «Ввод» для продолжения. На компьютере можно перетащить ноту вверх/вниз. «Аккорд» добавляет высоту к выбранной ноте.'],['4. Такты','На телефоне показываются два активных такта; кнопка «Вся партитура» возвращает полный вид, по четыре такта в строке. Клавиатура закреплена внизу. Стрелки переключают фрагмент, номер такта открывает его напрямую. «Следующий такт» оставляет свободное место отмеченным красным. Откройте «Фрагмент», укажите диапазон тактов и скопируйте. Вставка сдвигает существующие такты, не заменяя их. Если нота не помещается в такт, редактор продолжит её лигой в следующий; при занятых долях спросит, сдвинуть ли следующие ноты. Красная отметка показывает незаполненную длительность; заполните её нотой или паузой.'],['5. Запись','«Запись» — удерживайте C D E F G A B или клавиши пианино под метроном. По завершении партия добавится в конец; ритм округляется.'],['6. Текст и печать','Кнопка A открывает ввод текста под нотами, Enter перейдёт к следующей ноте. В «Вид» можно скрыть номера тактов; + и − увеличивают или уменьшают только лист. 🎮 открывает геймпад, «Редактор» возвращает назад. «Экспорт» → «Скачать PDF»: выберите всю партитуру или текущую партию и ориентацию A4, подготовьте файл и скачайте. Печать — отдельная команда.'],['7. Файлы','MIDI импортирует до шести партий, округляет длительности и упрощает перекрытия. MusicXML доступен для внешнего редактора. JSON сохраняет правимые данные.']];entries.forEach(([h,t])=>{let p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=h;p.append(strong,document.createElement('br'),document.createTextNode(t));box.append(p)});modal('Как пользоваться',box)}
+function help(){let box=document.createElement('div');let entries=[['Речитатив / речевой текст','«Речь» рядом с A добавляет общую реплику без нот перед тактом или в конце. Нажмите блок для правки. Сохраняйте JSON. В PDF и печати речь видна, в MIDI, MusicXML и тексте песни её нет. В меню копирования удаление тактов доступно для всех партий с подтверждением.'],['1. Создание','Новый → вокал, фортепиано или вокал с аккомпанементом. Выберите тональность, размер и темп.'],['2. Ввод нот','Выберите длительность, затем нажмите на нужную линию/промежуток нотного стана или клавишу пианино. C D E F G A B на клавиатуре компьютера также работают.'],['3. Правки','Коснитесь существующей ноты — она выделится, не изменится. Стрелками вверх/вниз изменяйте высоту, знаками длительности — ритм. Нажмите «Новая нота» или «Ввод» для продолжения. На компьютере можно перетащить ноту вверх/вниз. «Аккорд» добавляет высоту к выбранной ноте.'],['4. Такты','На телефоне показываются два активных такта; кнопка «Вся партитура» возвращает полный вид, по четыре такта в строке. Клавиатура закреплена внизу. Стрелки переключают фрагмент, номер такта открывает его напрямую. «Следующий такт» оставляет свободное место отмеченным красным. Откройте «Фрагмент», укажите диапазон тактов и скопируйте. Вставка сдвигает существующие такты, не заменяя их. Если нота не помещается в такт, редактор продолжит её лигой в следующий; при занятых долях спросит, сдвинуть ли следующие ноты. Красная отметка показывает незаполненную длительность; заполните её нотой или паузой.'],['5. Запись','«Запись» — удерживайте C D E F G A B или клавиши пианино под метроном. По завершении партия добавится в конец; ритм округляется.'],['6. Текст и печать','Кнопка A открывает ввод текста под нотами, Enter перейдёт к следующей ноте. В «Вид» можно скрыть номера тактов; + и − увеличивают или уменьшают только лист. 🎮 открывает геймпад, «Редактор» возвращает назад. «Экспорт» → «Скачать PDF»: выберите всю партитуру или текущую партию и ориентацию A4, подготовьте файл и скачайте. Печать — отдельная команда.'],['7. Файлы','MIDI импортирует до шести партий, округляет длительности и упрощает перекрытия. MusicXML доступен для внешнего редактора. JSON сохраняет правимые данные.']];entries.forEach(([h,t])=>{let p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=h;p.append(strong,document.createElement('br'),document.createTextNode(t));box.append(p)});modal('Как пользоваться',box)}
 // UI bindings
 M.KEYS.forEach((k,i)=>{let ru={Cb:'До♭',Gb:'Соль♭',Db:'Ре♭',Ab:'Ля♭',Eb:'Ми♭',Bb:'Си♭',F:'Фа',C:'До',G:'Соль',D:'Ре',A:'Ля',E:'Ми',B:'Си','F#':'Фа♯','C#':'До♯'}[k];$('key').add(new Option(ru+' мажор',k+'|major'))});M.KEYS.forEach(k=>{let relative={Cb:'Ля♭',Gb:'Ми♭',Db:'Си♭',Ab:'Фа',Eb:'До',Bb:'Соль',F:'Ре',C:'Ля',G:'Ми',D:'Си',A:'Фа♯',E:'До♯',B:'Соль♯','F#':'Ре♯','C#':'Ля♯'}[k];$('key').add(new Option(relative+' минор',k+'|minor'))});
 let durationDefs=[[32,'целая'],[16,'половинная'],[8,'четвертная'],[4,'восьмая'],[2,'шестнадцатая'],[1,'тридцать вторая']];
@@ -796,7 +887,7 @@ if(gamePadQuery.addEventListener)gamePadQuery.addEventListener('change',queueLay
 durationDefs.forEach(([d,label])=>{let b=button('',()=>setDur(d),'sym duration-symbol');b.appendChild(musicIcon(d,false));b.dataset.padDur=d;b.setAttribute('aria-label',label+' нота');$('padDurations').appendChild(b)});
 $('padUp').onclick=()=>{if(inEdit()){movePitch(1,false);return}padPitch=M.clip(padPitch+1,0,62);padUpdate();preview([M.pitch(padPitch,acc==='auto'?M.keyAlter(score.key,padPitch):+acc)])};$('padDown').onclick=()=>{if(inEdit()){movePitch(-1,false);return}padPitch=M.clip(padPitch-1,0,62);padUpdate();preview([M.pitch(padPitch,acc==='auto'?M.keyAlter(score.key,padPitch):+acc)])};$('padSharp').onclick=()=>{acc=acc==='1'?'auto':'1';padUpdate()};$('padFlat').onclick=()=>{acc=acc==='-1'?'auto':'-1';padUpdate()};$('padNatural').onclick=()=>{acc=acc==='0'?'auto':'0';padUpdate()};$('padConfirm').onclick=()=>{if(inEdit()||score.parts[part].events[cursor]&&!score.parts[part].events[cursor].placeholder){mode='entry';sel=null;cursor=score.parts[part].events.length}rest=false;enterPitch(M.pitch(padPitch,acc==='auto'?M.keyAlter(score.key,padPitch):+acc))};$('padRest').onclick=()=>insert([]);$('padDot').onclick=()=>{if(dur!==1){dotted=!dotted;renderControls()}};$('padDelete').onclick=removeNote;$('padNextBar').onclick=nextBar;
 $('padMinus').onclick=()=>$('minusZoom').click();$('padPlus').onclick=()=>$('plusZoom').click();$('padPrev').onclick=()=>nav(-1);$('padNext').onclick=()=>nav(1);
-scoreGuideBridge.setPad=on=>setPad(on);scoreGuideBridge.autoPad=()=>{autoPad();renderScore()};scoreGuideBridge.empty=()=>score.parts.every(p=>p.events.every(e=>e.placeholder));
+scoreGuideBridge.setPad=on=>setPad(on);scoreGuideBridge.autoPad=()=>{autoPad();renderScore()};scoreGuideBridge.empty=()=>!score.speech?.length&&score.parts.every(p=>p.events.every(e=>e.placeholder));
 window.addEventListener('resize',queueLayoutResize,{passive:true});if(window.innerWidth<=650)zoom=1;autoPad();renderPiano();syncDockHeight();syncScoreNavTop();render();
 })();
 
@@ -899,6 +990,7 @@ document.getElementById('leavePad').addEventListener('click',()=>{
  ['#selectMode','Выбор и правка','Нажмите «Выбор», затем ноту. Стрелки меняют высоту, ⌫ удаляет, ↶ отменяет. «Новая нота» возвращает к вводу. Если длинная нота выходит за такт, она продлится лигой в следующий. При уже занятых долях редактор спросит, сдвинуть ли следующие ноты.'],
  ['#barlineBtn','Такты и репризы','«Такт +1» переводит к следующему такту. Кнопка с тактовой чертой открывает выбор черты и знаков повтора.'],
  ['#fragmentMenuBtn','Копирование тактов','В конце второй ленты задайте первый и последний такты. Скопируйте их и укажите, после какого такта вставить фрагмент.'],
+ ['#speechBtn','Речь без нот','Выберите «Речь» рядом с A. Поместите текст в начале, перед тактом или в конце. Нажмите блок на листе для правки. Речь входит в JSON, PDF и печать и не звучит.'],
  ['#quickLyricBtn','Текст песни','Кнопка A открывает компактный ввод текста под нотами, даже в режиме «Лист». Выберите ноту, впишите слог и нажмите Enter или «Слог →» для перехода к следующей ноте.'],
  ['#minusZoom','Масштаб нотного листа','− и + изменяют только размер нотного листа, а панели остаются на месте. 100% — исходный масштаб.'],
  ['#viewMenuBtn','Номера тактов','Цифры над нотными строками — номера тактов. В меню «Вид» можно снять галочку «Номера тактов». Включите подсказки через «?», чтобы узнать значение нотных обозначений.'],
@@ -933,7 +1025,7 @@ document.getElementById('leavePad').addEventListener('click',()=>{
  }
  hintIndicator()
  function hideTip(){clearTimeout(timer);tip.hidden=true;if(tipTarget&&tipTarget.getAttribute('aria-describedby')===tip.id)tipTarget.removeAttribute('aria-describedby');tipTarget=null}
- const tips={newBtn:'Выбрать состав нового проекта',openBtn:'Открыть JSON, MIDI или MusicXML',saveBtn:'Скачать проект JSON',exportBtn:'Скачать MIDI, MusicXML, текст DOCX или PDF',printBtn:'Напечатать ноты. Для скачивания PDF используйте Экспорт',entryMode:'Вводить новые ноты',selectMode:'Выбрать ноту для правки',rest:'Паузы. Затем нажмите длительность для вставки',play:'Прослушать партитуру',stop:'Остановить воспроизведение',lyric:'Слог для выбранной ноты',helpBtn:'Обучение, подсказки и справка',voiceTone:'Тембр ввода и воспроизведения',meter:'Размер такта',key:'Тональность произведения',tempo:'Удары в минуту',title:'Название произведения',author:'Автор музыки',clef:'Ключ текущей партии',applyLyric:'Применить слог и перейти дальше',resumeEntry:'Продолжить ввод',focusToggle:'Изменить число видимых тактов',minusZoom:'Масштаб нотного листа: уменьшить лист. Панель управления останется на месте.',plusZoom:'Масштаб нотного листа: увеличить лист. Панель управления останется на месте.',padMinus:'Масштаб нотного листа: уменьшить лист.',padPlus:'Масштаб нотного листа: увеличить лист.',viewMenuBtn:'Вид нотного листа: показать или скрыть номера тактов.',showBarNumbers:'Показывать номера тактов в редакторе. Печать не меняется.'}
+ const tips={speechBtn:'Речитатив или речь без нот. Выберите место и введите текст.',newBtn:'Выбрать состав нового проекта',openBtn:'Открыть JSON, MIDI или MusicXML',saveBtn:'Скачать проект JSON',exportBtn:'Скачать MIDI, MusicXML, текст DOCX или PDF',printBtn:'Напечатать ноты. Для скачивания PDF используйте Экспорт',entryMode:'Вводить новые ноты',selectMode:'Выбрать ноту для правки',rest:'Паузы. Затем нажмите длительность для вставки',play:'Прослушать партитуру',stop:'Остановить воспроизведение',lyric:'Слог для выбранной ноты',helpBtn:'Обучение, подсказки и справка',voiceTone:'Тембр ввода и воспроизведения',meter:'Размер такта',key:'Тональность произведения',tempo:'Удары в минуту',title:'Название произведения',author:'Автор музыки',clef:'Ключ текущей партии',applyLyric:'Применить слог и перейти дальше',resumeEntry:'Продолжить ввод',focusToggle:'Изменить число видимых тактов',minusZoom:'Масштаб нотного листа: уменьшить лист. Панель управления останется на месте.',plusZoom:'Масштаб нотного листа: увеличить лист. Панель управления останется на месте.',padMinus:'Масштаб нотного листа: уменьшить лист.',padPlus:'Масштаб нотного листа: увеличить лист.',viewMenuBtn:'Вид нотного листа: показать или скрыть номера тактов.',showBarNumbers:'Показывать номера тактов в редакторе. Печать не меняется.'}
  // The transparent score hit areas continue to receive clicks and drags as before.
  // Read the underlying glyph without changing pointer-events or forwarding clicks.
  function underlyingGlyph(e){
@@ -1022,7 +1114,7 @@ document.getElementById('leavePad').addEventListener('click',()=>{
     action('guideManual','Справка',()=>{close();manual()})
    }
    action('guideDownloadManual','Скачать инструкцию PDF',()=>{
-    const link=document.createElement('a');link.href='manual.pdf?v=20270101-1';link.download='Velar-Dream-Score-Guide-RU.pdf';document.body.append(link);link.click();link.remove()
+    const link=document.createElement('a');link.href='manual.pdf?v=20270102-speech1';link.download='Velar-Dream-Score-Guide-RU.pdf';document.body.append(link);link.click();link.remove()
    })
    action('guideSkip',welcome?'Пропустить':'Закрыть',close)
   }
