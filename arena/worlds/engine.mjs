@@ -1,0 +1,17 @@
+// Pure authoritative round-scoring helpers. No protected content or network dependencies.
+export const VEHICLES=['snowmobile','sled','reindeer','car','rover'];
+export const COLORS=['#f57753','#59c4f2','#f8c15a','#74d7a2','#b498f1','#ec80ba','#e3edf3','#68b1a7'];
+export function norm(v){return String(v==null?'':v).trim().toLowerCase().replace(/\s+/g,' ')}
+export function newRacer(id,name,vehicle,color){return {id:String(id),name:String(name).slice(0,60),vehicle:VEHICLES.indexOf(vehicle)>=0?vehicle:'car',color:color,steps:0,points:0,condition:'ready',last:'none'}}
+export function resolveRound(racers,responses,question,target){let key=norm(question.answer),seen={};for(const r of responses||[]){if(r&&r.id!=null&&!Object.prototype.hasOwnProperty.call(seen,String(r.id)))Object.defineProperty(seen,String(r.id),{value:String(r.value||''),enumerable:true});}return racers.map(r=>{let has=Object.prototype.hasOwnProperty.call(seen,r.id)&&norm(seen[r.id])!=='',right=has&&norm(seen[r.id])===key;return Object.assign({},r,{steps:Math.min(target,r.steps+(right?1:0)),points:r.points+(right?10:0),condition:right?'ready':has?'pit':r.condition,last:right?'correct':has?'wrong':'missing'});});}
+export function rank(racers){let r=racers.slice().sort((a,b)=>b.steps-a.steps||b.points-a.points||a.name.localeCompare(b.name));let last=-1,place=0;return r.map((v,i)=>{if(v.steps!==last){last=v.steps;place=i+1}return Object.assign({},v,{place})})}
+export function winners(racers){let a=rank(racers);return a.filter(r=>r.place===1)}
+export class LocalRace {
+ constructor(questions,racers,opts={}){if(!questions.length||!racers.length)throw Error('empty race');this.questions=questions;this.racers=racers.map(r=>Object.assign({},r));this.round=0;this.phase='lobby';this.answers=[];this.endsAt=0;this.revealUntil=0;this.revealMs=opts.revealMs||3500;this.bot=opts.bot||null;this.target=questions.length;this.feedback='';this.botAt=0;}
+ get q(){return this.questions[this.round]}
+ start(now){if(this.phase!=='lobby')return false;this.open(now);return true}
+ open(now){this.phase='question';this.answers=[];this.endsAt=now+this.q.seconds*1000;this.botAt=now+Math.round(this.q.seconds*500);this.feedback='';}
+ answer(id,value,now){if(this.phase!=='question'||now>=this.endsAt||this.answers.some(r=>r.id===id)||!this.racers.some(r=>r.id===id)||this.q.options.indexOf(value)<0)return false;this.answers.push({id,value});return true}
+ tick(now){if(this.phase==='question'){if(this.bot&&now>=this.botAt&&this.botAt<this.endsAt&&!this.answers.some(a=>a.id===this.bot)){let correct=this.round%3!==0,choice=correct?this.q.answer:this.q.options.find(x=>x!==this.q.answer);this.answer(this.bot,choice,this.botAt)}if(now>=this.endsAt){this.racers=resolveRound(this.racers,this.answers,this.q,this.target);this.phase='revealed';this.revealUntil=now+this.revealMs;return 'revealed'}}else if(this.phase==='revealed'&&now>=this.revealUntil){if(this.round+1>=this.questions.length){this.phase='finished';return 'finished'}this.round++;this.open(now);return 'question'}return null}
+ snapshot(){return {phase:this.phase,round:this.round+1,target:this.target,endsAt:this.endsAt,revealUntil:this.revealUntil,racers:this.racers.map(r=>Object.assign({},r)),question:this.phase==='question'?{text:this.q.text,options:this.q.options.slice()}:null,result:this.phase==='revealed'?{answer:this.q.answer,responded:this.answers.map(a=>Object.assign({},a))}:null}}
+}
