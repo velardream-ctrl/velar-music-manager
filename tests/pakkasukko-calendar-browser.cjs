@@ -13,7 +13,7 @@ const browserType = {chromium, webkit, firefox}[process.env.RUN205_ENGINE || 'ch
       page.on('response', r => {if (r.url().startsWith(app) && r.status() >= 400) problems.push(r.status() + ' ' + r.url());});
       page.on('request', r => {if (!r.url().startsWith(origin + '/') && !/^(data:|blob:)/.test(r.url())) outside.push(r.url());});
       await page.route('**/*', r => r.request().url().startsWith(origin + '/') || /^(data:|blob:)/.test(r.request().url()) ? r.continue() : r.abort());
-      await page.goto(app, {waitUntil:'networkidle'});
+      await page.goto(app + '?lang=ru', {waitUntil:'networkidle'});
       assert.match(await page.title(), /Новогодний фотокалендарь \d+/);
       const canvas = page.locator('#calendar');
       const original = await canvas.evaluate(c => c.toDataURL());
@@ -31,7 +31,15 @@ const browserType = {chromium, webkit, firefox}[process.env.RUN205_ENGINE || 'ch
       assert.match(await page.locator('#saved-image').getAttribute('src'), /^data:image\/png/);
       assert.equal(await canvas.evaluate(c => c.width), 1748);
       assert.equal(await canvas.evaluate(c => c.height), 2480);
-      await page.goto(app + 'standard.html', {waitUntil:'networkidle'});
+      await page.locator('#calendar-language').selectOption('fi');
+      assert.equal(await page.locator('html').getAttribute('lang'), 'fi');
+      assert.match(await page.title(), /valokuvakalenteri 2028/);
+      assert.equal(await page.locator('#slot2').isVisible(), true);
+      assert.equal(await page.locator('#year-input').inputValue(), '2028');
+      await page.locator('#calendar-language').selectOption('en');
+      assert.match(await page.title(), /New Year photo calendar 2028/);
+      assert.equal(await page.locator('#slot2').isVisible(), true);
+      await page.goto(app + 'standard.html?lang=ru', {waitUntil:'networkidle'});
       await page.locator('#save-pdf').click();
       assert.match(await page.locator('#open-pdf').getAttribute('href'), /^blob:/);
       await page.locator('#save-png').click();
