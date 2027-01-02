@@ -731,7 +731,7 @@ function renderAppUpdate() {
 function renderSettings() {
   heading('Настройка', 'Все программы', () => navigate('home'), 'Редактирование');
   renderAppUpdate();
-  screen.append(button('Фонотека и метки', () => openCatalog(null))); screen.append(guestBackupPanel());
+  screen.append(button('Фонотека и метки', () => openCatalog(null))); screen.append(guestBackupPanel()); if(window.VelarArtist) VelarArtist.mount(screen,'pult',{produce:artistPultExport,apply:artistPultImport});
   screen.append(el('p', 'muted', 'До ' + maxProgramTracks + ' фонограмм в каждой программе. Выбирайте их из общей библиотеки.'));
   const grid = el('div', 'grid');
   for (const show of shows) {
@@ -3230,3 +3230,5 @@ function guestBackupPanel(){
  }catch(e){toast(e.message||'Некорректный файл; текущие данные не изменены');}};
  return panel;
 }
+function artistPultExport(){return {format:'velar-pult-metadata-v1',value:metadata(shows,catalogTracks(shows,syncState.catalog),syncState.effects||defaultEffects)};}
+async function artistPultImport(project){if(!project||project.format!=='velar-pult-metadata-v1'||!validGuestLibrary(project.value))throw Error('Неверный формат Пульта');const m=project.value;if(m.catalog.some(t=>!cachedAudio.get(t.id)))throw Error('Копия содержит фонограммы, которых нет на устройстве. Восстановите полную локальную резервную копию; прежние данные не изменены.');if(!confirm('Заменить текущие программы и настройки? Перед продолжением рекомендуем скачать полную локальную резервную копию.'))return 'Отменено';if(!await change((programs,catalog,effects)=>{programs.splice(0,programs.length,...m.shows);catalog.splice(0,catalog.length,...m.catalog.map(t=>({...t,file:cachedAudio.get(t.id)})));effects.splice(0,effects.length,...(m.effects||defaultEffects));}))throw Error('Настройки не изменены');return 'Настройки восстановлены, локальные файлы сохранены.';}
