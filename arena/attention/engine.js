@@ -1,7 +1,7 @@
 'use strict';
 (function(root){
 function shuffle(a,rng=Math.random){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const zones=[{x:100,y:52,r:24},{x:240,y:61,r:24},{x:404,y:54,r:25},{x:116,y:176,r:30},{x:340,y:153,r:28},{x:459,y:173,r:28},{x:194,y:265,r:24},{x:402,y:275,r:26}];
+const zones=[{x:288,y:536,r:47},{x:258,y:840,r:32},{x:1207,y:629,r:40},{x:1496,y:692,r:46},{x:1658,y:460,r:35},{x:1540,y:852,r:28},{x:1127,y:595,r:39},{x:522,y:624,r:32}];
 function init({mode='difference',size=5,names=['Игрок'],seconds=0,theme='winter',now=Date.now(),rng=Math.random}={}){
 if(!['difference','memory'].includes(mode))throw Error('mode');
 if(!(mode==='difference'?[5,8]:[8,12,18]).includes(size))throw Error('size');
